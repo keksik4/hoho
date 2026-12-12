@@ -36,6 +36,7 @@ import { useTrace } from './useTrace.ts'
 
 import type { NegotiationProgress } from './negotiationState.ts'
 
+const EventSearch = lazy(() => import('./EventSearch.tsx').then(module => ({ default: module.EventSearch })))
 const Negotiation = lazy(() => import('./Negotiation.tsx').then(module => ({ default: module.Negotiation })))
 const examples = [
   { value: 'buy', label: 'Przykład 1', icon: <Headphones /> },
@@ -74,6 +75,8 @@ export function App() {
   const [people, setPeople] = useState<GiftPerson[]>([])
   const [previewing, setPreviewing] = useState(false)
   const [showId, setShowId] = useState(0)
+  const [ticketProgress, setTicketProgress] = useState<NegotiationProgress>()
+  const [ticketLocked, setTicketLocked] = useState(false)
   const [negotiating, setNegotiating] = useState(false)
   const [negotiation, setNegotiation] = useState<NegotiationProgress>()
   const [continueShow, setContinueShow] = useState(false)
@@ -120,6 +123,8 @@ export function App() {
     setPreviewing(false)
     setShowNotice('')
     setShowId(0)
+    setTicketLocked(false)
+    setTicketProgress(undefined)
     setNegotiating(false)
     setNegotiation(undefined)
     setContinueShow(false)
@@ -174,7 +179,7 @@ export function App() {
   }, [requests])
 
   function navigate(next?: Stop, nextMode: Mode = 'assist') {
-    if (operation.writing) return
+    if (operation.writing || ticketLocked) return
     operation.clear()
     clearSelection()
     if ((next ?? nextMode) === 'transfer') setItemId(gifts?.find(t => t.id === 'G200')?.id ?? gifts?.[0]?.id ?? '')
@@ -186,7 +191,7 @@ export function App() {
   }
 
   function startShow(target: Stop, giftMode = false) {
-    if (!snapshot || operation.phase || operation.result?.proposal || operation.refresh) return
+    if (!snapshot || ticketLocked || operation.phase || operation.result?.proposal || operation.refresh) return
     if (setup) closeSettings()
     if (target === 'transfer' && !giftMode) {
       navigate(target)
@@ -258,7 +263,8 @@ export function App() {
 
   const user = snapshot?.wallet.user
   const pauseLabel = paused ? 'Włącz animacje' : 'Wstrzymaj animacje'
-  const writing = operation.writing
+  const writing = operation.writing || ticketLocked
+  const findingTickets = !example && mode === 'verify'
   const lensLabel = inside ? 'Wróć do widoku użytkownika' : 'Zobacz, co dzieje się w środku'
   const product = snapshot?.products.find(p => p.id === productId) ?? snapshot?.products[0]
   const gifts = snapshot?.wallet.items.filter(item => item.kind === 'gift')
@@ -266,7 +272,7 @@ export function App() {
   const plan = operation.result?.giftPlan
   const credit = operation.result?.proposal?.gift
   const present = user === 'ola' && unwrap ? gifts?.find(t => t.id === unwrap && t.giftPlan?.recipient === 'ola') : undefined
-  const offer = snapshot?.offers.find(item => item.id === offerId) ?? snapshot?.offers[0]
+  const offer = findingTickets ? undefined : snapshot?.offers.find(item => item.id === offerId) ?? snapshot?.offers[0]
   const scene = operation.result?.evidence.reason === 'CANCELLED' ? undefined : operation.result?.decision
   const canStart = !!snapshot && !operation.phase && !operation.result?.proposal && !operation.refresh
   const selectedProduct = operation.result?.product?.id ?? (operation.submitted?.intent.kind === 'buy' ? operation.submitted.intent.productId : undefined)
@@ -283,7 +289,7 @@ export function App() {
   const guest = people[operation.family.slots.length ? operation.family.person : operation.focusItem?.suggestion?.personIndex ?? 0]
   const inlineWallet = !negotiating && !receipt && (!!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer')
   const awaitingIdea = !example && mode === 'assist' && !operation.result && !operation.error && !previewing
-  const view = negotiating ? 'negotiation' : purchasing || showModels ? 'product' : dashboard ? 'results' : awaitingIdea && !operation.family.slots.length ? 'front'
+  const view = findingTickets ? 'events' : negotiating ? 'negotiation' : purchasing || showModels ? 'product' : dashboard ? 'results' : awaitingIdea && !operation.family.slots.length ? 'front'
     : !example && (operation.result?.catalog || operation.result?.references?.length) ? 'results' : 'task'
   const actions = [modes[0], ...modes.slice(1).sort((a, b) => {
     const rank = (v: Mode) => v === 'assist' || !prefs.actions.includes(v) ? 5 : prefs.actions.indexOf(v)
@@ -291,7 +297,7 @@ export function App() {
   })]
   const fields = { product, gift, offer, setProductId, setItemId, setOfferId }
 
-  const monitor = { active: inside, paused, snapshot, step, operation, trace, negotiating, negotiation, ...fields }
+  const monitor = { active: inside, paused, snapshot, step, operation, trace, negotiating, negotiation, tickets: findingTickets ? ticketProgress : undefined, ...fields }
 
   return (
     <div className={'app' + (paused ? ' paused' : '')} data-season={season} data-step={step} data-example={example ?? 'home'} data-gifts={dashboard}
@@ -327,7 +333,7 @@ export function App() {
               {inside ? <PanelsTopLeft /> : <Layers />}
             </button>}
             {user && <button className="icon cards-shortcut" type="button" data-testid={inlineWallet ? undefined : 'cards'}
-              aria-haspopup="dialog" data-tip="Moje karty" disabled={!!operation.phase || !!operation.result?.proposal}
+              aria-haspopup="dialog" data-tip="Moje karty" disabled={ticketLocked || !!operation.phase || !!operation.result?.proposal}
               onClick={() => setWalletOpen(true)}>
               <span className="sr-only">Moje karty i zamówienia</span>
               <WalletCards />{!!gifts?.length && <span aria-hidden>{gifts.length}</span>}
@@ -371,13 +377,16 @@ export function App() {
               <div className="bench">
                 <Inspector side="sources" {...monitor} snapshot={snapshot} />
                 <div ref={consoleRef} className="user-view">
-                  {!example && !purchasing && (previewing && !operation.submitted
+                  {!example && !purchasing && !findingTickets && (previewing && !operation.submitted
                     ? <PreviewStage close={() => setPreviewing(false)} choose={preview} paused={paused || !!setup || choosing} />
-                    : <Welcome guest={guest} winter={winter} draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
+                    : <Welcome trace={trace} guest={guest} winter={winter} draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
                   <div className="desk">
                     <div className="workspace">
-                      <section className="surface" aria-label="Asystent zakupowy">
-                        {negotiating ? <div className="trade">
+                      <section className="surface" aria-label={findingTickets ? 'Bilety' : 'Asystent zakupowy'}>
+                        {findingTickets ? <Suspense fallback={<Busy>Wczytuję wyszukiwarkę…</Busy>}>
+                          <EventSearch key={user} user={snapshot.wallet.user} winter={winter} paused={paused}
+                            onProgress={setTicketProgress} onLock={setTicketLocked} />
+                        </Suspense> : negotiating ? <div className="trade">
                           <Suspense fallback={<Busy>Otwieram rozmowę…</Busy>}>
                             <Negotiation product={snapshot.products.find(p => p.id === 'speaker')} key={showId} paused={paused} onProgress={setNegotiation} onClose={() => {
                               navigate()

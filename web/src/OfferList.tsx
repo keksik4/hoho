@@ -36,7 +36,7 @@ export function OfferList({ deals, pick }: { deals: Deal[]; pick?: Deal }) {
   return (
     <div className="offer-list" role="group" aria-label="Porównanie cen">
       <div className="offer-list-grid">
-        {deals.map(deal => {
+        {deals.toSorted((a, b) => Number(b.dealId === pick?.dealId) - Number(a.dealId === pick?.dealId)).map(deal => {
           const picked = deal.dealId === pick?.dealId
           const checked = deal.checkedAt && date.format(new Date(deal.checkedAt))
           const shipping = deal.fulfilment === 'shipping' || (deal.fulfilment === undefined && deal.shippingGrosz > 0)

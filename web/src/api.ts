@@ -19,7 +19,7 @@ const amount = (v: unknown): v is number => typeof v === 'number' && Number.isSa
 const decision = (v: unknown) => v === 'allow' || v === 'review' || v === 'deny'
 const list = <T>(v: unknown, check: Validator<T>): v is T[] => Array.isArray(v) && v.every(check)
 
-function isCheck(v: unknown): v is Check {
+export function isCheck(v: unknown): v is Check {
   return record(v) && string(v.label) && string(v.value)
     && (v.status === 'pass' || v.status === 'warn' || v.status === 'block')
     && (v.source === 'registry' || v.source === 'policy' || v.source === 'model')
@@ -214,7 +214,7 @@ function isHighlight(v: unknown): v is NonNullable<Result['highlights']>[number]
   return record(v) && amount(v.start) && amount(v.end) && v.end > v.start && string(v.label)
 }
 
-async function request<T>(path: string, validate: Validator<T>, body?: object, signal?: AbortSignal): Promise<T> {
+export async function request<T>(path: string, validate: Validator<T>, body?: object, signal?: AbortSignal): Promise<T> {
   const timeout = AbortSignal.timeout(45_000)
   let response: Response
   let data: unknown

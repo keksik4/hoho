@@ -1,6 +1,5 @@
 import type { CatalogItem, CatalogOffer, Deal, Result } from '../../shared/shop.ts'
 import type { TraceStep } from '../../shared/trace.ts'
-
 import { deliveryUnknown } from '../../shared/shipping.ts'
 import { paymentNames } from './checkout.ts'
 import { pln } from './logic.ts'
@@ -94,8 +93,20 @@ export function responseSteps(result: Result): Step[] {
   return items
 }
 
-// Restrict the browser to the quoted deal during checkout. No guessed
-// links, cross-product photos or invented shipping for unknown fulfilment.
+// Playback can trail reality. A superseded spinner must stop immediately,
+// even while its successor is still waiting to be revealed.
+export function settleSteps(steps: Step[], complete: boolean, failed = false): Step[] {
+  return steps.map((step, index) => {
+    if (step.status !== 'active') return step
+    const next = steps[index + 1]
+    if (!next && !complete && !failed) return step
+    if (failed || next?.status === 'block') return { ...step, status: 'block' }
+    if (!next || next.status === 'warn') return { ...step, status: 'warn' }
+    return { ...step, status: 'pass' }
+  })
+}
+
+// No guessed links, cross-product photos or invented shipping for unknown fulfilment.
 function listing(d: Deal): CatalogOffer[] {
   if (!d.checkedAt || !d.url || d.safety?.status === 'blocked') return []
   return [{ store: d.merchant, priceGrosz: d.baseGrosz, url: d.url, checkedAt: d.checkedAt,
@@ -105,12 +116,17 @@ function listing(d: Deal): CatalogOffer[] {
 
 export function previewItem(result?: Result, focus?: CatalogItem): CatalogItem | undefined {
   const { product, proposal, receipt, catalog } = result ?? {}
-  if (catalog) return catalog.items.find(item => item.id === focus?.id) ?? catalog.items[0]
+  if (catalog && !product) return catalog.items.find(item => item.id === focus?.id) ?? catalog.items[0]
   if (!product) return focus
-  const selected = proposal?.deal ?? (receipt && product.deals.find(d =>
-    d.merchant === receipt.merchant && d.url === receipt.url && d.totalGrosz === receipt.totalGrosz))
-  const offers = selected ? listing(selected) : receipt ? [] : product.deals.flatMap(listing)
+  // The quote can have more current offers than the original search,
+  // including for a web listing discovered during this run.
+  const picked = proposal?.deal?.dealId
+  const deals = receipt ? product.deals.filter(d => d.merchant === receipt.merchant &&
+    d.url === receipt.url && d.totalGrosz === receipt.totalGrosz).slice(0, 1)
+    : product.deals.toSorted((a, b) => Number(b.dealId === picked) - Number(a.dealId === picked))
+  const offers = deals.flatMap(listing)
   if (!offers.length) return
   const original = focus?.id === product.id && focus.title === product.title ? focus : undefined
-  return { ...(original ?? { category: '', brand: '', features: [] }), id: product.id, title: product.title, offers }
+  return { ...(original ?? { category: product.id.startsWith('web-') ? 'web' : '', brand: '', features: [] }),
+    id: product.id, title: product.title, offers }
 }

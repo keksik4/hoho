@@ -4,7 +4,7 @@ import type { CatalogItem, Item, Offer, Product, Snapshot } from '../../shared/s
 import type { OfferSafety } from '../../shared/safety.ts'
 import type { Mode } from './logic.ts'
 import { pln } from './logic.ts'
-import { previewItem, protection, responseSteps, securityChecks, traceSteps, type Step } from './inspectorSteps.ts'
+import { previewItem, protection, responseSteps, securityChecks, settleSteps, traceSteps, type Step } from './inspectorSteps.ts'
 import type { NegotiationProgress } from './negotiationState.ts'
 import type { Operation } from './useOperation.ts'
 import type { Trace } from './useTrace.ts'
@@ -70,7 +70,9 @@ function Waiting({ busy, text }: { busy?: boolean; text: string }) {
 }
 
 // Playback only reveals steps already delivered. It never reissues the request.
-function Timeline({ items, paused, complete, live }: { items: Step[]; paused: boolean; complete: boolean; live?: boolean }) {
+function Timeline({ items, paused, complete, live, failed }: {
+  items: Step[]; paused: boolean; complete: boolean; live?: boolean; failed?: boolean
+}) {
   const box = useRef<HTMLOListElement>(null)
   const reduced = useSyncExternalStore(subscribe, () => motion.matches)
   const [limit, setLimit] = useState(1)
@@ -103,17 +105,13 @@ function Timeline({ items, paused, complete, live }: { items: Step[]; paused: bo
     </div>
     <ol className="stream" ref={box} aria-live="polite" aria-label="Przebieg zadania"
       onScroll={event => { event.currentTarget.dataset.scrolled = String(event.currentTarget.scrollTop > 5) }}>
-      {items.slice(0, shown).map(({ label, status: state, value, source }, i) => {
-        const next = i + 1 < shown ? items[i + 1] : undefined
-        const status = state === 'active' && source === 'model' && next?.source === 'model' && next.label === 'Rozpoznano'
-          ? 'pass' : state
-        return <li key={label + i} data-status={status} data-source={source} aria-current={i === shown - 1 ? 'step' : undefined}>
+      {settleSteps(items, complete, failed).slice(0, shown).map(({ label, status, value, source }, i) =>
+        <li key={label + i} data-status={status} data-source={source} aria-current={i === shown - 1 ? 'step' : undefined}>
           <Marker status={status} />
           <div><div className="step-name"><b>{label}</b>{source && <small>{sources[source]}</small>}</div>
             {value && <p>{value}</p>}
           </div>
-        </li>
-      })}
+        </li>)}
     </ol>
   </div>
 }
@@ -125,7 +123,8 @@ function Assistant({ operation, trace, paused }: Props) {
   const entries = family.active ? [] : trace.entries
   const last = entries.at(-1)
   if (last) return <Timeline key={last.runId} items={traceSteps(entries, result)} paused={paused}
-    complete={last.phase === 'finish'} live={trace.connected && !!phase && last.phase !== 'finish'} />
+    complete={last.phase === 'finish' || !!result && !phase} failed={!!error}
+    live={trace.connected && !!phase && last.phase !== 'finish'} />
   if (phase) return <Waiting busy text={family.active ? 'Szukam pomysłów dla tej osoby' : 'Czekam na wynik'} />
   if (result) return <Timeline key={result.evidence.id} items={responseSteps(result)} paused={paused} complete />
   return <Waiting text={error ? 'Nie udało się dokończyć zadania.' : 'Wyślij prośbę, żeby zobaczyć kolejne kroki.'} />
