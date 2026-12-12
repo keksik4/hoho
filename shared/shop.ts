@@ -149,6 +149,11 @@ export type Proposal = {
   deal?: Deal;
   gift?: GiftUse;
 };
+/** A read-only merchant listing. It cannot be used as a proposal or a product identifier. */
+export type Reference = {
+  kind: 'reference'; title: string; store: string; url: string; checkedAt: string;
+  priceGrosz?: number | undefined; imageUrl?: string | undefined;
+};
 export type Result = {
   decision: Decision;
   explanation: string;
@@ -158,6 +163,7 @@ export type Result = {
   proposal?: Proposal;
   product?: Product;
   catalog?: CatalogSearch;
+  references?: Reference[];
   giftPlan?: GiftPlan;
   receipt?: Receipt;
   offer?: Offer;

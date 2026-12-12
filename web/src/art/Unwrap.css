@@ -1,0 +1,103 @@
+.unwrap {
+  --uw-time: 1.65s;
+  position: relative;
+  display: grid;
+  gap: 16px;
+  margin-top: 15px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.uw-scene { display: block; width: 100%; height: auto; border-radius: 17px; user-select: none }
+.uw-details { display: grid; gap: 16px; min-width: 0 }
+.uw-message {
+  margin: 0;
+  white-space: pre-line;
+  text-wrap: pretty;
+  font-size: 16px;
+  color: var(--body);
+}
+.unwrap .uw-action {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  color: #fff;
+  font-size: 16px;
+  background: linear-gradient(118deg, #4263ed, var(--blue));
+  box-shadow: inset 0 1px #ffffff57, 0 4px 10px #2545ae20;
+}
+.unwrap .uw-action:active:enabled { transform: none; box-shadow: inset 0 2px 6px #15369291 }
+.uw-action[aria-disabled] { cursor: progress }
+/* The illustration and the caption form a single keyboard and touch target. */
+.unwrap[data-open=false] .uw-action::before { content: ''; position: absolute; inset: 0 }
+.uw-action svg { transition: transform .31s var(--spring) }
+@media (hover: hover) {
+  .uw-action:not([aria-disabled]):hover { box-shadow: inset 0 1px #ffffff57, 0 5px 14px #2545ae48 }
+  .uw-action:hover svg { transform: translateX(3px) }
+  .unwrap[data-open=false]:hover .uw-loop { transform: translateY(-4px) scale(1.05) }
+}
+.uw-box { transform-origin: 270px 274px }
+.uw-lid { transform-origin: 270px 136px }
+.uw-loop { transition: transform .37s var(--spring) }
+.unwrap[data-open=true] .uw-loop {
+  transition: none;
+  transform: translate(-104px, 191px) rotate(-9deg) scale(.68, .47);
+  animation: uw-loosen var(--uw-time) ease-in-out both;
+}
+.unwrap[data-open=true] .uw-lid {
+  transform: translate(-258px, 132px) rotate(-13deg) scale(.49);
+  animation: uw-lift var(--uw-time) var(--ease) both;
+}
+.unwrap[data-open=true] .uw-box {
+  transform: translate(-203px, 66px) rotate(6deg) scale(.46);
+  animation: uw-aside var(--uw-time) var(--ease) both;
+}
+.unwrap[data-open=true] .uw-card {
+  transform: translate(237px, 143px) rotate(-6deg);
+  animation: uw-take var(--uw-time) var(--ease) both;
+}
+.unwrap[data-open=true] .uw-hand { animation: uw-hand var(--uw-time) var(--ease) both }
+.unwrap[data-ready=true] :is(.uw-card,.uw-hand,.uw-box,.uw-lid,.uw-loop) { animation: none }
+
+@keyframes uw-loosen {
+  0% { transform: none }
+  11% { transform: translate(0, 6px) scale(.89) }
+  27% { transform: translate(-93px, -16px) rotate(-24deg) }
+  45% { transform: translate(-166px, 69px) rotate(-63deg) scale(.86) }
+  65% { transform: translate(-123px, 193px) rotate(-9deg) scale(.72,.39) }
+  77% { transform: translate(-111px, 183px) rotate(-11deg) scale(.69,.54) }
+}
+@keyframes uw-lift {
+  0%, 19% { transform: none }
+  28% { transform: translate(0, 5px) }
+  45% { transform: translate(-67px, -78px) rotate(-16deg) }
+  67% { transform: translate(-260px, 107px) rotate(-46deg) scale(.57) }
+  80% { transform: translate(-254px, 141px) rotate(-9deg) scale(.49) }
+}
+@keyframes uw-aside {
+  0%, 43% { transform: none }
+  53% { transform: scale(1.03, .95) }
+  81% { transform: translate(-208px, 69px) rotate(8deg) scale(.44) }
+}
+@keyframes uw-take {
+  0%, 36% { transform: translate(261px, 200px) scale(.49); opacity: 0 }
+  43% { opacity: 1 }
+  58% { transform: translate(251px, 112px) rotate(-10deg) scale(.65) }
+  83% { transform: translate(231px, 137px) rotate(-8deg) scale(1.02) }
+}
+@keyframes uw-hand {
+  0%, 48% { transform: translate(480px, 160px) }
+  68% { transform: none }
+}
+@media (max-width: 400px) {
+  .unwrap, .uw-details { gap: 13px }
+  .uw-message { font-size: 15px }
+}
+@media (max-height: 490px) and (min-width: 520px) {
+  .unwrap { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; margin-top: 8px }
+  .uw-details { gap: 11px }
+  .uw-message, .unwrap .uw-action { font-size: 14px }
+}
+.unwrap[data-paused=true] * { animation: none !important; transition: none !important }
+@media (prefers-reduced-motion: reduce) {
+  .unwrap * { animation: none !important; transition: none !important }
+}

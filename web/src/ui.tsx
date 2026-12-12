@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AlertCircle, BadgeCheck, CheckCircle2, ChevronDown, CircleHelp, CircleX, Info, LoaderCircle, RotateCw, ShieldX, X } from 'lucide-react'
+import { AlertCircle, BadgeCheck, CheckCircle2, ChevronRight, CircleHelp, CircleX, Info, LoaderCircle, RotateCw, ShieldX, X } from 'lucide-react'
 import type { Check, Result } from '../../shared/shop.ts'
 import { still } from './glass/controls.tsx'
 
@@ -31,7 +31,7 @@ export function Issue({ message, retry, refresh }: { message: string; retry?: ()
 const titles: Record<string, string> = {
   PURCHASED: 'Zamówienie przyjęte',
   TRANSFERRED: 'Karta przekazana',
-  TERMS_CHANGED: 'Zakup zatrzymany. Cena się zmieniła',
+  TERMS_CHANGED: 'Warunki się zmieniły',
   OVER_BUDGET: 'Cena przekracza limit',
   NO_FUNDS: 'Brakuje środków na zakup',
   CLARIFY: 'Uzupełnij prośbę',
@@ -66,13 +66,24 @@ export function Checks({ items }: { items?: Check[] }) {
   )
 }
 
-export function Proof({ items }: { items?: Check[] }) {
-  if (!items?.length) return null
+export function Proof({ items, signals, quote }: {
+  items?: Check[]
+  signals?: string[]
+  quote?: { result: Result; text: string }
+}) {
+  const [open, setOpen] = useState(false)
+  if (!items?.length && !signals?.length && !quote) return null
   return (
-    <details className="proof">
-      <summary>Co sprawdzono ({items.length}) <ChevronDown size={18} /></summary>
-      <Checks items={items} />
-    </details>
+    <div className="proof">
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        Co sprawdzono{items?.length ? ' (' + items.length + ')' : ''}<ChevronRight />
+      </button>
+      {open && <Modal title="Co sprawdzono" close={() => setOpen(false)}>
+        {quote && <MarkedText {...quote} />}
+        {!!signals?.length && <ul>{signals.map((signal, i) => <li key={i}>{signal}</li>)}</ul>}
+        <Checks items={items} />
+      </Modal>}
+    </div>
   )
 }
 
@@ -86,19 +97,19 @@ export function MarkedText({ result, text }: { result: Result; text: string }) {
           <mark title={mark.label}>{text.slice(mark.start, mark.end)}</mark>
         </span>
       ))}{text.slice(marks.at(-1)?.end)}</blockquote>
-      <figcaption>{[...new Set(marks.map(h => h.label))].join(' · ')}</figcaption>
+      <figcaption>{[...new Set(marks.map(h => h.label))].join(' ')}</figcaption>
     </figure>
   )
 }
 
-export function Outcome({ result, text }: { result: Result; text?: string }) {
+export function Outcome({ result, text, inline = false }: { result: Result; text?: string; inline?: boolean }) {
   const neutral = result.evidence.reason === 'CANCELLED'
   const { icon: Icon, label } = neutral ? { icon: Info, label: 'Anulowano' } : decisions[result.decision]
   const checks = result.checks ?? result.evidence.checks ?? []
   const blockers = checks.filter(check => check.status === 'block' && check.source === 'registry')
-  const other = checks.filter(check => !blockers.includes(check))
-  const signals = result.signals.filter(s => !checks.some(c => s === c.label + ': ' + c.value)
-    && !result.highlights?.some(mark => text && mark.label === s))
+  const signals = [...new Set([...(result.highlights ?? []).map(mark => mark.label), ...result.signals])]
+    .filter(s => !checks.some(c => s === c.label + ': ' + c.value))
+  const quote = text && result.highlights?.length ? { text, result } : undefined
   const section = useRef<HTMLElement>(null)
   useEffect(() => {
     const node = section.current
@@ -113,10 +124,10 @@ export function Outcome({ result, text }: { result: Result; text?: string }) {
       aria-label="Decyzja" data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
       <h3><Icon />{titles[result.evidence.reason] || label}</h3>
       <p>{result.explanation}</p>
-      {text && <MarkedText result={result} text={text} />}
+      {quote && !inline && text && text.length <= 230 && <MarkedText {...quote} />}
       <Checks items={blockers} />
-      {signals.length > 0 && <ul>{signals.map((s, i) => <li key={i}>{s}</li>)}</ul>}
-      <Proof items={other} />
+      {signals.length > 0 && <p className="signal">{signals.slice(0, 2).join(' ')}</p>}
+      <Proof items={checks} signals={signals} quote={quote} />
       <div className="fine">
         {result.evidence.writes === 0 ? 'Portfel bez zmian' : 'Zapisano w rejestrze'}
         <span aria-hidden> · </span> Zmienione wpisy <b>{result.evidence.writes}</b>

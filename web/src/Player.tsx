@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Captions, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react'
+import { Captions, Headphones, Pause, Play, RotateCcw, ShieldCheck, Volume2, VolumeX } from 'lucide-react'
 import type { DialogueLine } from '../../shared/shop.ts'
 import { caption, isDialogue } from './dialogue.ts'
 import { Modal } from './ui.tsx'
@@ -8,7 +8,8 @@ import './player.css'
 const speakers = { fan: 'Fanka', guide: 'Przewodnik' }
 type Playback = 'start' | 'playing' | 'paused' | 'finished' | 'failed'
 
-export function Player() {
+export function Player({ autoplay = false }: { autoplay?: boolean }) {
+  const started = useRef(false)
   const [lines, setLines] = useState<DialogueLine[]>([])
   const [index, setIndex] = useState(0)
   const [position, setPosition] = useState(0)
@@ -84,6 +85,12 @@ export function Player() {
       if (generation.current === token) setState('failed')
     })
   }
+  useEffect(() => {
+    if (autoplay && !started.current && lines.length > 0) {
+      started.current = true
+      play(0)
+    }
+  }, [autoplay, lines])
   function toggle() {
     if (playing) {
       generation.current++
@@ -105,23 +112,14 @@ export function Player() {
         if (audio.current?.hasAttribute('src')) setState('failed')
       }} />
       <div className="row radio-title">
-        <b>Rozmowa demonstracyjna · głosy <a href="https://elevenlabs.io" target="_blank" rel="noreferrer">ElevenLabs</a></b>
+        <b>Rozmowa demo · głosy <a href="https://elevenlabs.io" target="_blank" rel="noreferrer">ElevenLabs</a></b>
         <span>DE / PL</span>
       </div>
       {line && cue && (
         <>
           <div className="speech">
             <div className="portrait" aria-hidden>
-              {line.speaker === 'fan' ? (
-                <svg viewBox="0 0 56 56" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path fill="#94394a" d="M7 39V24Q7 6 27 6T49 24V45Q29 58 7 39Z" />
-                  <path fill="#ffbf8b" d="M13 25Q27 22 32 13Q35 21 43 23V32Q43 46 28 46T13 32Z"/>
-                  <path d="M22 28v3m13-3v3m-10 5q3 4 7 0" fill="none"/>
-                  <path d="M6 26Q8 4 27 4T50 26" fill="none" strokeWidth="4" />
-                  <rect x="3" y="24" width="9" height="14" rx="4" fill="white" />
-                  <rect x="44" y="24" width="9" height="14" rx="4" fill="white" />
-                </svg>
-              ) : <img alt="" src="/ticket.svg" />}
+              {line.speaker === 'fan' ? <Headphones /> : <ShieldCheck />}
             </div>
             <div>
               <span className="speaker">{speakers[line.speaker]} · {index + 1}/{lines.length}</span>

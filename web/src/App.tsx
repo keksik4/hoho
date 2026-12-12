@@ -1,19 +1,33 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, Maximize, MessageCircle, Pause, Play, RotateCcw, ScanLine, ShoppingBag, Ticket, UserRound } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, ShoppingBag, Ticket, UserRound, WalletCards } from 'lucide-react'
 import type { Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { GlassTabs, still } from './glass/controls.tsx'
-import { steps, names } from './logic.ts'
+import { steps, names, pln } from './logic.ts'
 import type { Account, Mode, Stop } from './logic.ts'
 import { press } from './motion.ts'
 import { useOperation } from './useOperation.ts'
+import { WalletPanel } from './WalletPanel.tsx'
+import { Unwrap } from './art/Unwrap.tsx'
 import { Busy, Issue, Modal } from './ui.tsx'
 import { Wallet } from './Wallet.tsx'
 import { Trade } from './Trade.tsx'
+import { AgentJourney } from './art/AgentJourney.tsx'
+import { TicketArrival } from './art/WinterTicket.tsx'
 import { Panorama } from './Panorama.tsx'
 import { Player } from './Player.tsx'
-import { Examples, Hello } from './Examples.tsx'
+import { Examples } from './Examples.tsx'
+import { PreferencesDialog } from './PreferencesDialog.tsx'
+import { defaults, isNewVisitor, readPreferences, storePreferences } from './preferences.ts'
+import type { Preferences } from './preferences.ts'
+import { ProductStage } from './ProductStage.tsx'
+import { PreviewStage } from './PreviewStage.tsx'
+import { exampleRequest, headphoneSearch, shortcut } from './presentation.ts'
+import { Brand, Snow } from './Season.tsx'
+import { Fullscreen } from './Fullscreen.tsx'
+import { Welcome } from './Welcome.tsx'
 import { Inspector } from './Inspector.tsx'
+import { useWalletSync } from './useWalletSync.ts'
 import { useTrace } from './useTrace.ts'
 
 const examples = [
@@ -41,36 +55,81 @@ export function App() {
   const [inside, setInside] = useState(false)
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failure, setFailure] = useState('')
+  const [walletOpen, setWalletOpen] = useState(false)
+  const [unwrap, setUnwrap] = useState<string>()
   const [reset, setReset] = useState(false)
   const [choosing, setChoosing] = useState(false)
+  const [prefs, setPrefs] = useState<Preferences>(defaults)
+  const [setup, setSetup] = useState<'first' | 'editing' | undefined>(() => isNewVisitor() ? 'first' : undefined)
+  const [draft, setDraft] = useState('')
+  const [previewing, setPreviewing] = useState(false)
+  const [showId, setShowId] = useState(0)
+  const [continueShow, setContinueShow] = useState(false)
+  const [showNotice, setShowNotice] = useState('')
   const [paused, setPaused] = useState(false)
   const [requests] = useState(latestRequest)
-  const channel = useRef<BroadcastChannel | null>(null)
   const consoleRef = useRef<HTMLDivElement>(null)
   const trace = useTrace(snapshot?.wallet.user)
-  const operation = useOperation(snapshot, setSnapshot, trace)
+  const operation = useOperation(snapshot, setSnapshot, trace, change => sync(change))
+  const sync = useWalletSync(snapshot, operation, setSnapshot, () => void load(), () => {
+    trace.conflict()
+    setContinueShow(false)
+  })
   const step = example ?? mode
 
+  function saveSettings(next: Preferences) {
+    if (!snapshot) return
+    storePreferences(snapshot.wallet.user, next)
+    setPrefs(next)
+    setSetup(undefined)
+  }
+
+  function closeSettings() {
+    if (setup === 'first') saveSettings(prefs)
+    else setSetup(undefined)
+  }
+
   function clearSelection() {
+    setDraft('')
+    setPreviewing(false)
+    setShowNotice('')
+    setShowId(0)
+    setContinueShow(false)
     setProductId('headphones')
     setItemId('G200')
     setOfferId('suspect')
+  }
+
+  function preview(name?: string) {
+    if (!name && previewing && !operation.submitted) return
+    setPreviewing(true)
+    setDraft(headphoneSearch(name))
+  }
+  function editDraft(text: string) {
+    setPreviewing(false)
+    setDraft(text)
   }
 
   async function load(action: 'state' | 'reset' | Account = 'state') {
     const task = requests.begin()
     operation.clear()
     setSnapshot(undefined)
+    setWalletOpen(false)
+    setUnwrap(undefined)
     setReset(false)
     setChoosing(false)
+    setSetup(value => value === 'editing' ? undefined : value)
     setFailure('')
     clearSelection()
     try {
       const next = action === 'state' ? await api.state(task.signal)
         : action === 'reset' ? await api.reset() : await api.session(action)
       if (!task.current()) return
-      if (action !== 'state') channel.current?.postMessage('changed')
+      if (action !== 'state') sync('session')
       setSnapshot(next)
+      setItemId(next.wallet.items.find(item => item.kind === 'gift' && item.id === 'G200')?.id ?? next.wallet.items.find(item => item.kind === 'gift')?.id ?? '')
+      setPrefs(readPreferences(next.wallet.user))
+      if (action === 'ola') setUnwrap(next.wallet.items.find(t => t.kind === 'gift' && t.giftPlan?.recipient === 'ola')?.id)
       if (action === 'reset') {
         setInside(false)
         navigate(undefined)
@@ -82,34 +141,49 @@ export function App() {
 
   useEffect(() => {
     void load()
-    if ('BroadcastChannel' in window) {
-      const bus = new BroadcastChannel('encore-wallet')
-      bus.onmessage = () => void load()
-      channel.current = bus
-    }
-    const resume = (event: PageTransitionEvent) => { if (event.persisted) void load() }
-    window.addEventListener('pageshow', resume)
-    return () => {
-      channel.current?.close()
-      requests.cancel()
-      window.removeEventListener('pageshow', resume)
-    }
+    return requests.cancel
   }, [requests])
-
-  useEffect(() => {
-    if (operation.result?.evidence.writes) channel.current?.postMessage('changed')
-  }, [operation.result])
 
   function navigate(next?: Stop, nextMode: Mode = 'assist') {
     if (operation.writing) return
     operation.clear()
     clearSelection()
+    if (!next && nextMode === 'buy' && prefs.interests[0]) setProductId(prefs.interests[0])
+    if ((next ?? nextMode) === 'transfer') setItemId(gifts?.find(t => t.id === 'G200')?.id ?? gifts?.[0]?.id ?? '')
     setExample(next)
     setChoosing(false)
     setMode(nextMode)
     history.replaceState(null, '', next ? '#example-' + (steps.indexOf(next) + 1) : location.pathname + location.search)
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
+
+  function startShow(target: Stop) {
+    if (!snapshot || operation.phase || operation.result?.proposal || operation.refresh) return
+    if (setup) closeSettings()
+    const request = exampleRequest(target, snapshot)
+    if (!request) {
+      setChoosing(false)
+      setShowNotice(target === 'transfer' ? 'Ten prezent wymaga karty G200 na koncie Maxa. Przełącz konto lub przywróć stan początkowy.'
+        : 'Brakuje danych tego przykładu. Możesz przywrócić stan początkowy.')
+      return
+    }
+    navigate(target)
+    setShowId(showId + 1)
+    setContinueShow(target === 'buy')
+    operation.ask(request)
+  }
+
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    const target = shortcut(event)
+    if (!target || event.defaultPrevented || (!choosing && setup !== 'first' && document.querySelector('dialog[open]'))) return
+    event.preventDefault()
+    startShow(target)
+  })
+  useEffect(() => {
+    const handle = (event: KeyboardEvent) => onShortcut(event)
+    window.addEventListener('keydown', handle)
+    return () => window.removeEventListener('keydown', handle)
+  }, [])
 
   // The lens changes layout only. Audio, forms, trace and consent all stay mounted.
   function inspect() {
@@ -132,30 +206,62 @@ export function App() {
   const lensLabel = inside ? 'Wróć do widoku użytkownika' : 'Zobacz, co dzieje się w środku'
   const product = snapshot?.products.find(p => p.id === productId) ?? snapshot?.products[0]
   const gifts = snapshot?.wallet.items.filter(item => item.kind === 'gift')
-  const gift = gifts?.find(item => item.id === itemId) ?? gifts?.[0]
+  const gift = gifts?.find(item => item.id === itemId)
+  const plan = operation.result?.giftPlan
+  const credit = operation.result?.proposal?.gift
+  const present = user === 'ola' && unwrap ? gifts?.find(t => t.id === unwrap && t.giftPlan?.recipient === 'ola') : undefined
   const offer = snapshot?.offers.find(item => item.id === offerId) ?? snapshot?.offers[0]
   const scene = operation.result?.evidence.reason === 'CANCELLED' ? undefined : operation.result?.decision
+  const canStart = !!snapshot && !operation.phase && !operation.result?.proposal && !operation.refresh
+  const selectedProduct = operation.result?.product?.id ?? (operation.submitted?.intent.kind === 'buy' ? operation.submitted.intent.productId : undefined)
+  const showModels = example === 'buy' && !!operation.result && (
+    selectedProduct === 'headphones' || selectedProduct === 'sony-wh-ch720n' ||
+    operation.result.catalog?.items.some(item => item.id === 'sony-wh-ch720n'))
+  const actions = [modes[0], ...modes.slice(1).sort((a, b) => {
+    const rank = (v: Mode) => v === 'assist' || !prefs.actions.includes(v) ? 5 : prefs.actions.indexOf(v)
+    return rank(a.value) - rank(b.value)
+  })]
   const fields = { product, gift, offer, setProductId, setItemId, setOfferId }
 
   return (
     <div className={'app' + (paused ? ' paused' : '')} data-step={step} data-example={example ?? 'home'}
-      data-inside={inside} data-status={scene} onClickCapture={press}>
+      data-inside={inside} data-status={scene} data-phase={operation.phase} data-result={operation.result?.evidence.reason ?? (operation.error ? 'error' : undefined)} onClickCapture={press}>
+      <Snow paused={paused} />
       <a className="skip" href="#content">Przejdź do treści</a>
       <header className="bar">
-        {example ? <button type="button" className="brand" aria-label="Asystent" disabled={writing} onClick={() => navigate()}>
-          <ArrowLeft /><img width="46" height="46" src="/guard.svg" alt="" /><span>Asystent</span>
-        </button> : <div className="brand">
-          <img width="46" height="46" src="/guard.svg" alt="" /><span>Encore Guard</span>
+        {example ? <div className="back-tools">
+          <button type="button" className="brand" aria-label="Asystent" disabled={writing} onClick={() => navigate()}>
+            <ArrowLeft /><span>Asystent</span>
+          </button>
+          <button className="show" type="button" disabled={!canStart} onClick={() => startShow(example)}
+            aria-label="Uruchom pokaz" data-tip={'Uruchom pokaz · Alt+' + (steps.indexOf(example) + 1)}>
+            <Play /><span>Pokaz</span>
+          </button>
+        </div> : <div className="brand">
+          <Brand />
         </div>}
         {example ? <GlassTabs options={examples} value={example} disabled={writing}
           onValueChange={next => { if (next !== example) navigate(next) }} />
-          : <button type="button" className="examples-link" aria-haspopup="dialog" disabled={writing}
-            onClick={() => setChoosing(true)}>Przykłady <ChevronDown /></button>}
+          : <div className="home-tools">
+            <button type="button" className="examples-link settings-link" aria-label="Ustawienia" aria-haspopup="dialog" disabled={writing || !snapshot}
+              onClick={() => setSetup('editing')}><Settings2 /><span>Ustawienia</span></button>
+            <button type="button" className="examples-link" aria-haspopup="dialog" disabled={writing || !snapshot}
+              onClick={() => setChoosing(true)}>Przykłady <ChevronDown /></button>
+          </div>}
         <div className="controls">
+          {snapshot && <button type="button" className="peek" aria-pressed={inside} onClick={inspect} aria-label={lensLabel} data-tip={lensLabel}>
+            {inside ? <PanelsTopLeft /> : <Layers />}
+            <span key={lensLabel}>{lensLabel}</span>
+          </button>}
+          <span className="divider" />
+          <Fullscreen />
           <button type="button" className="icon glass motion" aria-label={pauseLabel}
             data-tip={pauseLabel} onClick={() => setPaused(!paused)}>{paused ? <Play /> : <Pause />}</button>
-          <button type="button" className="icon glass" aria-label="Zresetuj demo" data-tip="Zresetuj demo"
+          <button type="button" className="icon glass" aria-label="Zresetuj demo" data-tip="Przywróć stan początkowy"
             disabled={!snapshot || writing} onClick={() => setReset(true)}><RotateCcw /></button>
+          {user && <button className="icon glass manage-profile" type="button" aria-label="Karty i zamówienia"
+            data-tip="Karty i zamówienia" aria-haspopup="dialog" disabled={!!operation.phase || !!operation.result?.proposal}
+            onClick={() => setWalletOpen(true)}><WalletCards /></button>}
           {user && (
             <div className="account glass select">
               <UserRound />
@@ -172,29 +278,38 @@ export function App() {
       </header>
       <main id="content">
         {failure ? <Issue message={failure} retry={() => void load()} /> : !snapshot
-          ? <Busy>Otwieram portfel…</Busy> : (
+          ? <Busy>Odczytuję karty i zamówienia…</Busy> : (
             <>
               <div className="bench">
-                <Inspector side="sources" active={inside} snapshot={snapshot} step={step} operation={operation} trace={trace} {...fields} />
+                <Inspector side="sources" active={inside} paused={paused} snapshot={snapshot} step={step} operation={operation} trace={trace} {...fields} />
                 <div ref={consoleRef} className="user-view">
+                  {!example && (previewing && !operation.submitted
+                    ? <PreviewStage close={() => setPreviewing(false)} choose={preview} paused={paused || !!setup || choosing} />
+                    : <Welcome draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
                   <div className="desk">
                     <div className="workspace">
-                      {!example && <Hello phase={operation.phase} decision={scene} />}
                       <section className="surface" aria-label="Asystent zakupowy">
-                        {!example && <GlassTabs options={modes} label="Działania" value={mode} disabled={writing}
+                        {!example && <GlassTabs options={actions} label="Działania" value={mode} disabled={writing}
                           onValueChange={next => { if (mode !== next) navigate(undefined, next) }} />}
-                        <Trade key={step + user + (example ?? '')} snapshot={snapshot} step={step} guided={!!example}
+                        <Trade preferences={prefs} draft={draft} onDraft={editDraft} preview={preview} presenting={!!showId} continueShow={continueShow}
+                          key={step + user + (example ?? '') + showId} snapshot={snapshot} step={step} guided={!!example}
                           operation={operation} {...fields} switchTo={load} navigate={navigate} />
                       </section>
                     </div>
                     <div className="support">
-                      {example && <div className="scene-box">
-                        <Panorama step={example} phase={operation.phase} decision={scene} product={product?.id}
-                          sender={user} reason={operation.result?.evidence.reason} />
+                      {showModels ? <ProductStage paused={paused} inside={inside} /> : example && <div className="scene-box">
+                        {showId > 0 && (example === 'buy' || (example === 'transfer' && operation.submitted?.intent.kind === 'assist'))
+                          ? <AgentJourney destination="buy" winter={example === 'transfer' ? 'black' : false} product={example === 'transfer' ? 'jbl-tune-730bt' : 'headphones'} phase={operation.phase}
+                            reason={operation.result?.evidence.reason} decision={scene} paused={paused} interrupted={!!operation.error} sender={user} />
+                          : <Panorama step={example} phase={operation.phase} decision={scene} product={product?.id}
+                            sender={user} reason={operation.result?.evidence.reason} />}
+                        {example === 'verify' && !!showId && <TicketArrival key={showId} sender={user} paused={paused} />}
                         {example === 'verify' && <span className="scale-tag">Scenariusz · 3 dni / 500 tys. odwiedzin</span>}
                       </div>}
-                      {example === 'verify' && <Player key={'audio-' + user} />}
+                      {example === 'verify' && <Player key={'audio-' + user + showId} autoplay={!!showId} />}
                       <Wallet key={user} snapshot={snapshot} compact={!!example || inside}
+                        comparing={!!plan || operation.result?.proposal?.intent.kind === 'buy'} matchedId={credit?.itemId ?? plan?.itemId}
+                        manage={() => setWalletOpen(true)} unwrap={setUnwrap}
                         disabled={writing || !!operation.result?.proposal} onTransfer={id => {
                           navigate(example ? 'transfer' : undefined, 'transfer')
                           setItemId(id)
@@ -202,23 +317,39 @@ export function App() {
                     </div>
                   </div>
                 </div>
-                <Inspector side="decision" active={inside} snapshot={snapshot} step={step} operation={operation} trace={trace} {...fields} />
+                <Inspector side="decision" active={inside} paused={paused} snapshot={snapshot} step={step} operation={operation} trace={trace} {...fields} />
               </div>
-              <button type="button" className="peek" aria-pressed={inside} onClick={inspect} aria-label={lensLabel}>
-                {inside ? <Maximize /> : <Layers />}
-                <span key={lensLabel}>{lensLabel}</span>
-              </button>
             </>
           )}
       </main>
+      {snapshot && walletOpen && <WalletPanel snapshot={snapshot} close={() => setWalletOpen(false)} update={next => {
+        if (next.wallet.user !== snapshot.wallet.user) return
+        operation.clear()
+        setSnapshot(next)
+        sync('result')
+      }} />}
+      {present?.giftPlan && <Modal title="Prezent od Maxa" close={() => setUnwrap(undefined)}>
+        <Unwrap valueLabel={pln(present.valueGrosz)} merchant={present.giftPlan.merchant}
+          message={'Dla Ciebie, Olu! Zobacz ' + present.giftPlan.title + '.'}
+          onDone={() => { setUnwrap(undefined); setWalletOpen(true) }} paused={paused} />
+      </Modal>}
+      {setup && user && <PreferencesDialog first={setup === 'first'} user={user} value={prefs}
+        close={closeSettings} save={saveSettings} paused={paused} />}
       {choosing && (
         <Modal title="Wybierz przykład" close={() => setChoosing(false)}>
-          <Examples go={navigate} disabled={writing} />
+          <Examples go={navigate} start={startShow} disabled={writing} canStart={canStart} />
         </Modal>
       )}
+      {showNotice && <Modal title="Nie udało się uruchomić pokazu" close={() => setShowNotice('')}>
+        <p>{showNotice}</p>
+        <div className="actions">
+          <button type="button" className="plain" onClick={() => setShowNotice('')}>Wróć</button>
+          <button type="button" className="small" onClick={() => { setShowNotice(''); setReset(true) }}>Przejdź do resetu</button>
+        </div>
+      </Modal>}
       {reset && (
-        <Modal title="Zresetować demo?" close={() => setReset(false)}>
-          <p>Wrócisz do Maxa z początkowym saldem i kartami. Utracisz zmiany z tego pokazu.</p>
+        <Modal title="Przywrócić stan początkowy?" close={() => setReset(false)}>
+          <p>Wrócisz do konta Maxa z początkowymi kartami. Zmiany kart, historia i zamówienia obu osób znikną.</p>
           <div className="actions">
             <button type="button" className="plain" onClick={() => setReset(false)}>Anuluj</button>
             <button type="button" className="small" onClick={() => void load('reset')}>Przywróć stan początkowy</button>

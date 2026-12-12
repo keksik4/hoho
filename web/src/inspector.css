@@ -3,13 +3,13 @@
 .monitor { display: none; font-size: 15px; min-width: 0; position: relative; color: #233554 }
 [data-inside="true"] .bench { grid-template-columns: minmax(0,1fr) minmax(0,2.1fr) minmax(0,1fr); gap: clamp(18px,2.35vw,41px) }
 [data-inside="true"] .monitor { display: block; position: sticky; top: 16px }
-.monitor-body { display: grid; gap: 15px; max-height: calc(100svh - 172px); overflow: auto; scrollbar-width: thin; padding: 3px 4px 16px; animation: reveal .6s var(--ease) backwards }
+.monitor-body { display: grid; gap: 15px; max-height: calc(100svh - var(--bar) - 48px); overflow: auto; scrollbar-width: thin; padding: 3px 4px 16px; animation: reveal .6s var(--ease) backwards }
 .decision .monitor-body { --arrive: -42px }
 .monitor h2 { font-size: clamp(19px,1.58vw,26px) }
 .monitor h3 { font-size: 18px; line-height: 1.17; gap: 7px }
 .monitor h3 svg { width: 19px }
-.monitor-result, .source-list { display: grid; gap: 11px; padding: 16px; border-radius: 20px; border: 1px solid #c6d1de }
-.monitor-result { animation: flip-in .43s var(--ease) backwards }
+.monitor-result, .source-list { display: grid; gap: 11px; padding: 16px; border-radius: 16px; border: 1px solid #d5deeb }
+.monitor-result { font-size: 14px; animation: flip-in .43s var(--ease) backwards }
 .source-list { background: #ffffffc7 }
 .mini-product { padding-top: 6px; border-top: 1px solid #dfe4ea }
 .mini-product b { white-space: nowrap }
@@ -18,26 +18,60 @@
 .supplier:nth-child(3) { animation-delay: .12s }
 .supplier:nth-child(4) { animation-delay: .24s }
 .supplier > span { display: block; margin-top: 3px; color: var(--body) }
-.merchant, .connection, .flow-map { display: flex; align-items: center; gap: 7px; font-weight: 720; font-size: 16px }
+.merchant, .connection, .flow-map { display: flex; align-items: center; gap: 7px; font-weight: 630; font-size: 16px }
 .merchant svg { flex: none; width: 31px; height: 31px }
 .flow-map { justify-content: space-evenly; padding: 10px 0; background: #fff3da; border-radius: 12px }
 .connection { font-size: 14px; color: #95331d }
 .connection[data-ready=true] { color: #046347 }
 .trace-wait { display: grid; gap: 10px; color: var(--body); padding: 22px; background: #fff9; border-radius: 16px; border: 1.5px dashed #b6c1d3 }
-.stream { list-style: none; padding: 0 5px 0 0; overflow-y: auto; max-height: 32svh; min-height: 6rem; scrollbar-width: thin }
-.stream li { position: relative; padding: 2px 6px 12px 23px; animation: appear .32s var(--ease); --tone: #2e69eb }
-.stream li::before { content: ''; position: absolute; top: 5px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--tone) }
-.stream li:not(:last-child)::after { content: ''; position: absolute; top: 20px; left: 7px; bottom: -1px; border-left: 2px dotted #8ea0ba }
-.stream li[data-status=pass] { --tone: #10945f }
-.stream li[data-status=warn] { --tone: #d18a1f }
-.stream li[data-status=block] { --tone: #d22a25; color: #912722 }
-.stream li .row { font-size: 13px; color: var(--body); font-weight: 650 }
+.progress-log {
+  min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 9px 10px 11px 12px;
+  background: #ffffffef; border: 1px solid #d5deeb; border-radius: 17px;
+}
+.trace-controls { font-size: 13px; font-weight: 540; color: var(--body); min-height: 30px }
+.trace-controls button { border-radius: 8px; min-height: 30px; padding: 0 6px; font-size: 13px; font-weight: 610; color: var(--blue); gap: 4px }
+.trace-controls button:hover { background: #edf2ff }
+.trace-controls button svg { width: 14px; height: 14px }
+.stream { list-style: none; padding: 0 4px 0 0; overflow-y: auto; overflow-x: clip; scrollbar-width: thin; scrollbar-color: #cbd5e7 transparent; overscroll-behavior: contain }
+.stream li { position: relative; padding: 1px 5px 13px 32px; animation: appear .26s var(--ease); --tone: #2e55cc; --pale: #e6ecff; font-size: 14px }
+.stream li:last-child { padding-bottom: 5px }
+.stream li:not(:last-child)::after { content: ''; position: absolute; top: 28px; left: 12px; bottom: 1px; border-left: 1px solid #cbd5e7; transform-origin: top; animation: extend .4s var(--ease) backwards }
+.step-marker {
+  display: grid; place-items: center; position: absolute; left: 1px; top: 2px; width: 22px; height: 22px;
+  background: var(--pale); color: var(--tone); border-radius: 50%; animation: trace-dot .35s var(--spring) backwards;
+}
+.step-marker svg { width: 14px; height: 14px; stroke-width: 2.45 }
+.stream li[data-status=pass] { --tone: #056641; --pale: #d3f4e3 }
+.stream li[data-status=warn] { --tone: #895112; --pale: #fff0c8 }
+.stream li[data-status=block] { --tone: #b52e24; --pale: #ffe1de; color: #912722 }
+.stream li .row { font-size: 12px; color: var(--body); font-weight: 520 }
+.stream li p { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere }
+.stream b { font-size: 15px; font-weight: 650; overflow-wrap: anywhere }
+.stream .merchant { margin-block: 4px; font-size: 15px }
+.stream .merchant svg { width: 24px; height: 24px }
+.stream time { font-variant-numeric: tabular-nums }
+@keyframes trace-dot { from { opacity: 0; transform: scale(.2) } }
+@keyframes extend { from { transform: scaleY(0) } }
+@media (min-width: 961px) {
+  .decision .monitor-body {
+    display: flex; flex-direction: column; height: calc(100svh - var(--bar) - 48px);
+    padding-block: 3px 4px; overflow-y: auto;
+  }
+  .decision .progress-log, .decision .trace-wait { flex: 1 1 0; min-height: 125px }
+  .decision .trace-wait { align-content: center; justify-items: center; text-align: center }
+  .decision .monitor-result { flex: none }
+  .decision .connection { font-size: 13px }
+  .decision .connection svg { width: 16px }
+  .sources .marked blockquote { max-height: 6.1em; font-size: 14px; padding: 8px 10px }
+  .sources .marked figcaption { display: none }
+  .sources .source-list { font-size: 15px }
+}
 .cable { width: clamp(18px,2.35vw,41px); height: 2px; position: absolute; top: 100px; left: 100%; border-top: 2px dashed #93a2c6; overflow: visible }
 .decision .cable { left: auto; right: 100% }
 .cable[data-running=true] i { position: absolute; top: -5px; width: 8px; height: 8px; background: var(--blue); box-shadow: 0 0 15px #4973ff; border-radius: 50%; animation: stream 1s linear infinite }
 @keyframes reveal { from { opacity: 0; transform: translateX(var(--arrive,42px)) scale(.95) } }
 @keyframes stream { from { left: -9%; opacity: 0 } 50% { opacity: 1 } to { left: 110%; opacity: 0 } }
-@media (max-width: 1020px) {
+@media (max-width: 960px) {
   [data-inside="true"] .bench { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px }
   [data-inside="true"] .user-view { grid-area: 1/1/2/-1 }
   [data-inside="true"] .monitor { position: relative; top: 0 }
@@ -51,10 +85,16 @@
   [data-inside="true"] .sources { order: 3 }
   [data-inside="true"] .decision { order: 1 }
   .monitor-body { max-height: 36svh; padding: 12px; background: #f0f5ff; border: 1px solid #c5d3eb; border-radius: 20px }
-  .stream { max-height: none }
+  .stream { max-height: 190px }
 }
-@media (max-height: 780px) {
+@media (min-width: 961px) and (max-height: 820px) {
   .source-list,.monitor-result { gap: 7px; padding: 11px }
-  .monitor-body { gap: 10px; max-height: calc(100svh - 135px) }
-  .stream { max-height: 29svh }
+  .monitor-body { gap: 10px; max-height: calc(100svh - var(--bar) - 32px) }
+  .decision .monitor-body { height: calc(100svh - var(--bar) - 32px) }
+  .decision .monitor-result { padding: 11px 13px; gap: 6px }
+  .monitor h3 { font-size: 17px }
+  .sources .source-list { font-size: 14px }
+  .supplier { padding: 7px 8px }
+  .supplier .merchant svg { width: 26px; height: 26px }
+  .supplier .merchant { font-size: 15px }
 }

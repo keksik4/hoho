@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import type { CheckoutMethod } from './checkout.ts'
 import type { RequestBody, Result, Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { matches } from './logic.ts'
+import type { WalletChange } from './useWalletSync.ts'
 import type { Trace } from './useTrace.ts'
 
-type Command = { kind: 'agent'; body: RequestBody } | { kind: 'cancel' | 'confirm' | 'market'; id: string }
+type Command = { kind: 'agent'; body: RequestBody } | { kind: 'cancel' | 'confirm' | 'market'; id: string; method?: CheckoutMethod; giftItemId?: string }
 export type Phase = Command['kind']
 
-export function useOperation(snapshot: Snapshot | undefined, update: (next: Snapshot) => void, trace: Trace) {
+export function useOperation(
+  snapshot: Snapshot | undefined, update: (next: Snapshot) => void, trace: Trace, notify: (change: WalletChange) => void,
+) {
   const [requests] = useState(latestRequest)
   const [phase, setPhase] = useState<Phase>()
   const [result, setResult] = useState<Result>()
@@ -40,6 +44,7 @@ export function useOperation(snapshot: Snapshot | undefined, update: (next: Snap
     if (command.kind === 'agent') {
       setResult(undefined)
       setSubmitted(command.body)
+      notify('request')
     }
     let answered = false
     try {
@@ -52,7 +57,9 @@ export function useOperation(snapshot: Snapshot | undefined, update: (next: Snap
         return
       }
       const answer = command.kind === 'agent'
-        ? await api.agent(command.body, task.signal) : await api[command.kind](command.id)
+        ? await api.agent(command.body, task.signal) : command.kind === 'confirm'
+          ? await api.confirm(command.id, command.method, command.giftItemId)
+          : await api.cancel(command.id)
       answered = true
       if (!task.current()) return
       setSyncing(true)
@@ -63,19 +70,22 @@ export function useOperation(snapshot: Snapshot | undefined, update: (next: Snap
         clear()
         return
       }
-      if (answer.proposal && (command.kind !== 'agent' || !matches(answer.proposal, command.body.intent, next))) {
+      if (answer.proposal && (command.kind !== 'agent' || !matches(answer.proposal, command.body.intent, next, answer.product))) {
         throw new Error('Dane propozycji i rejestru się różnią. Odśwież portfel i poproś o nową propozycję.')
       }
       setResult(answer)
     } catch (reason) {
       if (!task.current()) return
+      if (!answered) trace.reset()
       // An interrupted confirmation may already have committed. Never replay it.
       const uncertain = answered || command.kind !== 'agent'
       setRefresh(uncertain)
       setResult(undefined)
       setError((uncertain ? 'Sprawdź aktualny stan portfela. ' : '') + describeError(reason))
     } finally {
+      notify(command.kind === 'market' ? 'market' : 'result')
       if (task.current()) {
+        trace.end()
         setPhase(undefined)
         setSyncing(false)
         lock.current = false
@@ -83,8 +93,10 @@ export function useOperation(snapshot: Snapshot | undefined, update: (next: Snap
     }
   }
 
-  function resolve(choice: 'confirm' | 'cancel' | 'market') {
-    if (result?.proposal) void run({ kind: choice, id: result.proposal.id })
+  function resolve(choice: 'confirm' | 'cancel' | 'market', method?: CheckoutMethod, giftItemId?: string) {
+    const offer = result?.proposal
+    if (!offer || (choice === 'confirm' && offer.intent.kind === 'buy' && !method)) return
+    void run({ kind: choice, id: offer.id, ...(method ? { method } : {}), ...(giftItemId ? { giftItemId } : {}) })
   }
 
   return {

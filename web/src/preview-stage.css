@@ -1,0 +1,173 @@
+.preview-stage {
+  --preview-swatch: #36536f;
+  --preview-background: #dce5f4;
+  --hp-radius: 0;
+  display: grid;
+  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
+  align-items: center;
+  isolation: isolate;
+  position: relative;
+  min-width: 0;
+  margin-bottom: clamp(16px, 2.8svh, 29px);
+  scroll-margin-block: 20px;
+  border-radius: 23px;
+  overflow: hidden;
+  color: var(--ink);
+  background-color: var(--preview-background);
+  background-image:
+    radial-gradient(ellipse at 68% 0%, #fff8, transparent 80%),
+    linear-gradient(112deg, #fcfdff 3%, #fff9 38%, transparent 90%);
+  box-shadow: inset 0 0 0 1px #34477212;
+  transition: background-color .46s var(--ease);
+  animation: preview-enter .44s var(--ease) backwards;
+}
+.preview-stage[data-model="1"] { --preview-swatch: #c9c4bd; --preview-background: #e8e4de }
+.preview-stage[data-model="2"] { --preview-swatch: #262831; --preview-background: #dfe1e8 }
+.preview-stage .preview-copy {
+  position: relative;
+  padding: 22px 0 22px clamp(23px, 3.5cqi, 47px);
+  min-width: 0;
+}
+.preview-copy h1 {
+  font-size: clamp(31px, 4.12cqi, 51px);
+  font-weight: 665;
+  line-height: 1.04;
+  letter-spacing: -.05em;
+  animation: preview-name .34s var(--ease) both;
+}
+.preview-copy p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 13px;
+  color: var(--body);
+  font-size: clamp(14px, 1.36cqi, 16px);
+  line-height: 1.3;
+  margin: 11px 0 0;
+}
+.preview-copy p span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-weight: 550;
+  text-transform: capitalize;
+}
+.preview-copy p span::before {
+  content: '';
+  width: .82em;
+  height: .82em;
+  border-radius: 50%;
+  background: var(--preview-swatch);
+  box-shadow: inset 0 0 0 1px #1727481f;
+  animation: preview-swatch .38s var(--spring) both;
+}
+.preview-copy p span::after {
+  content: '';
+  width: 1px;
+  height: 1em;
+  background: #cbd1db;
+  margin-left: 6px;
+}
+.preview-picks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: clamp(17px, 2.7svh, 25px);
+}
+.preview-picks button {
+  width: clamp(62px, 6.6cqi, 78px);
+  aspect-ratio: 1.24;
+  border-radius: 13px;
+  background: #ffffffab;
+  box-shadow: 0 0 0 1px #31497020;
+}
+.preview-picks button img {
+  width: 93%;
+  height: 94%;
+  object-fit: contain;
+  pointer-events: none;
+  transition: transform .33s var(--spring);
+}
+.preview-picks button[aria-checked=true] {
+  background: white;
+  box-shadow: 0 0 0 2px var(--blue), 0 4px 11px #2744b314;
+}
+.preview-picks button[aria-checked=true] img { transform: scale(1.09) }
+.preview-stage .preview-close {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 12px;
+  color: #394661;
+  width: 42px;
+  border-radius: 50%;
+}
+.preview-close svg { transition: transform .35s var(--ease) }
+.preview-object { position: relative; min-width: 0; height: clamp(218px, 33svh, 312px) }
+.preview-object .hp-stage { box-shadow: none; background: transparent }
+.preview-object .hp-dots { display: none }
+.preview-object .hp-stage .hp-prev { left: 9% }
+.preview-object .hp-stage .hp-next { right: 13% }
+.preview-object .hp-stage .hp-motion { left: 9% }
+.preview-object .hp-stage .hp-reset { right: 13% }
+@media (hover: hover) {
+  .preview-picks button:hover { background: white; transform: translateY(-2px) }
+  .preview-picks button:hover img { transform: scale(1.115) }
+  .preview-stage .preview-close:hover { background: #ffffffb3; color: var(--ink) }
+  .preview-close:hover svg { transform: rotate(9deg) }
+}
+@container view (max-width: 800px) {
+  .preview-stage { max-width: 678px; margin-inline: auto; margin-bottom: 15px }
+  .preview-stage .preview-copy { padding-left: 22px }
+  .preview-copy h1 { font-size: clamp(24px, 4.4cqi, 31px) }
+  .preview-copy p { font-size: clamp(12px, 1.94cqi, 13px); gap: 6px }
+  .preview-copy p span::after { margin-left: 1px }
+  .preview-picks button { width: 57px }
+  .preview-stage .preview-close { top: 4px; right: 5px }
+  .preview-object .hp-stage .hp-prev { left: 3% }
+  .preview-object .hp-stage .hp-next { right: 6% }
+}
+@container view (max-width: 628px) {
+  .preview-stage {
+    grid-template-columns: minmax(0,1fr);
+    gap: 0;
+    border-radius: 18px;
+    background-image: linear-gradient(145deg, #fff, #ffffff60 50%, transparent);
+  }
+  .preview-stage .preview-copy { padding: 15px 10px 0 17px }
+  .preview-copy h1 { margin-right: 40px; font-size: clamp(22px, 6.5cqi, 31px) }
+  .preview-copy p { margin-top: 6px; font-size: clamp(12px, 3.54cqi, 14px); gap: 4px 8px }
+  .preview-copy p span { gap: 5px }
+  .preview-copy p span::after { margin-left: 3px }
+  .preview-picks { display: none }
+  .preview-object { height: clamp(216px, 58cqi, 282px) }
+  .preview-object .hp-dots { display: flex }
+  .preview-object .hp-stage .hp-prev, .preview-object .hp-stage .hp-motion { left: 4% }
+  .preview-object .hp-stage .hp-next, .preview-object .hp-stage .hp-reset { right: 4% }
+}
+@container view (max-width: 295px) {
+  .preview-copy p { flex-direction: column; align-items: flex-start }
+  .preview-copy p span::after { display: none }
+}
+/* A landscape phone or the narrow central panel between the two inspectors. */
+@media (max-height: 430px), (min-width: 961px) {
+  @container view (440px <= width <= 628px) {
+    .preview-stage { grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr) }
+    .preview-stage .preview-copy { padding: 14px 0 14px 17px }
+    .preview-copy h1 { margin-right: 0; font-size: clamp(20px, 4.2cqi, 25px) }
+    .preview-copy p { flex-direction: column; align-items: flex-start; font-size: 13px }
+    .preview-copy p span::after { display: none }
+    .preview-object { height: min(216px, 64svh) }
+  }
+}
+@media (min-width: 961px) {
+  @container view (440px <= width <= 628px) {
+    .preview-picks { display: flex; gap: 8px; margin-top: 15px }
+    .preview-object .hp-dots { display: none }
+  }
+}
+@keyframes preview-enter { from { opacity: 0; transform: translateY(8px) } }
+@keyframes preview-name { from { opacity: .25; transform: translateX(6px) } }
+@keyframes preview-swatch { from { transform: scale(.33) } }
+.preview-stage[data-paused=true], .preview-stage[data-paused=true] * { transition: none; animation: none }

@@ -58,6 +58,7 @@ export function interestsIn(message: string, model: Assessment): Inspiration | u
   if (/nie (?:mam pomysłu|wiem co)|zaproponuj coś|jakiś prezent|pomysł na prezent/iu.test(message)) {
     return { interests: ['home', 'gaming', 'music', 'reading'], limitGrosz };
   }
+  return undefined;
 }
 
 // Only the server can bind a proposal to a catalog entry or to a card the current user owns.

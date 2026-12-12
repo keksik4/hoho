@@ -1,0 +1,167 @@
+.agent-journey {
+  --j-stage: #b985e2;
+  --j-spring: cubic-bezier(.27, 1.53, .41, 1);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  contain: paint;
+  pointer-events: none;
+  background: linear-gradient(177deg, #bee6fa 0%, #e0f2f7 34%, #fff8df 64%);
+}
+.agent-journey .j-frame, .agent-journey .object-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.agent-journey .object-art { overflow: visible }
+
+/* Snow belongs to the city walk. Restore the warm pavement at the concert. */
+.j-frost { opacity: var(--j-cover, 1); transition: opacity .65s ease }
+.j-bloom { opacity: var(--j-flowers, 0); transition: opacity .65s ease }
+.agent-journey[data-place=verify]:not([data-striding]) {
+  --j-cover: 0;
+  --j-flowers: 1;
+  --j-paving: #ddbe9f;
+}
+.agent-journey[data-striding] .j-pom {
+  transform-origin: -59px -188px;
+  animation: journey-pom .29s ease-in-out infinite alternate;
+}
+@keyframes journey-pom { from { transform: rotate(-9deg) } to { transform: rotate(12deg) } }
+.agent-journey.j-ticket-arrival {
+  position: absolute;
+  left: .5%;
+  bottom: max(14%, 35px);
+  width: auto;
+  height: 48%;
+  aspect-ratio: 278 / 282;
+  background: none;
+}
+.j-ticket-arrival[data-striding] .j-ticket-thought { display: none }
+
+/* Ambient movement on the promenade. */
+.agent-journey .j-clouds { animation: journey-drift 29s ease-in-out infinite alternate }
+.agent-journey .j-flock { animation: journey-birds 31s -13s linear infinite; transform: translate(95px, 43px) }
+.agent-journey .j-tram { animation: journey-ride 24s -10s linear infinite; transform: translate(178px, 0) }
+.agent-journey .j-carriage { animation: journey-carriage .42s ease-in-out infinite alternate }
+.agent-journey .j-leaves { transform-origin: 0 -49px; animation: journey-breeze 4.5s ease-in-out infinite alternate }
+.agent-journey .j-pigeon { transform-origin: 0 -6px; animation: journey-peck 4s ease-in-out infinite }
+.agent-journey [data-stop] > g:last-child .j-pigeon { animation-delay: -1.32s }
+
+/* The procedural walk moves parent joints. Idle motion stays on local children. */
+.agent-journey .j-eyes { transform-box: fill-box; transform-origin: center; animation: journey-blink 4.48s infinite }
+.agent-journey .j-head { transform-origin: 0 -113px; animation: journey-look 6.5s ease-in-out infinite }
+.agent-journey .j-pack { transform-origin: -24px -92px }
+.agent-journey .j-breathe { transform-origin: 0 -57px; animation: journey-breathe 3s ease-in-out infinite }
+.agent-journey .j-partner .j-eyes { animation-delay: -1.75s }
+.agent-journey .j-partner .j-head { animation-delay: -1.37s }
+.agent-journey .j-partner .j-breathe { animation-delay: -.64s }
+.agent-journey :is(.j-grin, .j-frown, .j-phone, .j-barrier, .j-scanner) { display: none }
+.agent-journey .j-near-arm, .agent-journey .j-far-arm, .agent-journey .j-wrist {
+  transition: transform .42s var(--j-spring);
+}
+.agent-journey .j-near-arm { transform: rotate(13deg) }
+.agent-journey .j-far-arm { transform: rotate(-15deg) }
+.agent-journey[data-striding] .j-lead :is(.j-breathe,.j-head) { animation: none }
+.agent-journey[data-striding] .j-lead :is(.j-near-arm,.j-far-arm) { transform: none }
+.agent-journey[data-striding] .j-pack { animation: journey-pack .3s ease-in-out infinite alternate }
+.agent-journey[data-striding] :is(.j-gift,.j-parcel) { display: none }
+.agent-journey:not([data-striding]):is([data-place="transfer"], [data-mood="search"], [data-mood="review"], [data-mood="clarify"], [data-mood="interrupted"]) .j-far-arm {
+  transform: rotate(-46deg);
+}
+.agent-journey:not([data-striding]):is([data-place="transfer"], [data-mood="search"], [data-mood="review"], [data-mood="clarify"], [data-mood="interrupted"]) .j-wrist {
+  transform: rotate(-52deg);
+}
+.agent-journey:not([data-striding]):is([data-mood="search"], [data-mood="review"], [data-mood="clarify"]):not([data-place="transfer"]) .j-phone,
+.agent-journey[data-mood="interrupted"] .j-lead .j-phone {
+  display: inline;
+}
+.agent-journey[data-mood="search"] .j-head { animation: journey-scan-head 2.4s ease-in-out infinite }
+.agent-journey[data-mood="deny"] .j-head { animation: journey-no .69s ease-in-out }
+.agent-journey[data-mood="interrupted"] .j-lead .j-head { animation: none; transform: rotate(7deg) }
+.agent-journey[data-mood="interrupted"] .j-smile { display: none }
+.agent-journey[data-mood="interrupted"] .j-frown { display: inline }
+.agent-journey[data-mood="deny"] :is(.j-frown, .j-barrier),
+.agent-journey[data-mood="allow"] .j-grin { display: inline }
+.agent-journey[data-mood="deny"] .j-smile,
+.agent-journey[data-mood="allow"] :is(.j-smile, .j-eyes) { display: none }
+.agent-journey[data-mood="allow"]:not([data-striding]) .j-response { animation: journey-hop .64s ease-out }
+.agent-journey[data-mood="allow"]:not([data-striding]) .j-partner .j-response { animation-delay: .68s }
+.agent-journey[data-purchased="true"] .j-near-arm { transform: rotate(21deg) }
+
+/* State changes follow the decision props. No elapsed time implies a result. */
+.agent-journey .j-reaction { animation: journey-pop .47s var(--j-spring) both }
+.agent-journey .j-search { animation: journey-inspect 1.5s ease-in-out infinite }
+.agent-journey .j-confetti { animation: journey-fizz .67s .08s ease-out both; opacity: 0 }
+.agent-journey .j-gift { animation: journey-pop .37s var(--j-spring) both }
+.agent-journey .j-gift[data-sent="true"] { transform: translate(106px, 2px); animation: journey-give 1.12s ease-in-out both }
+.agent-journey .j-parcel { animation: journey-bag .66s var(--j-spring) both }
+.agent-journey .j-item { animation: journey-pop .51s var(--j-spring) both }
+.agent-journey .object-float { transform-origin: 120px 110px; animation: journey-hover 3.2s ease-in-out infinite }
+.agent-journey[data-mood="search"] .j-scanner { display: inline; animation: journey-scan 1.2s ease-in-out infinite alternate }
+.agent-journey .j-marquee {
+  font: 800 45px/1 var(--display, system-ui, sans-serif);
+  letter-spacing: -2px;
+  paint-order: stroke;
+  stroke-width: 7px;
+  filter: drop-shadow(0 4px #162c50);
+}
+.agent-journey .j-beam { transform-origin: 89px -144px; animation: journey-sweep 3.6s ease-in-out infinite alternate }
+.agent-journey .j-other { transform-origin: 68px -149px; animation-delay: -3.2s }
+.agent-journey .j-bulb { animation: journey-glimmer 2.3s ease-in-out infinite }
+.agent-journey .j-fan { animation: journey-dance .8s ease-in-out infinite }
+.agent-journey[data-mood="allow"] { --j-stage: #33b692 }
+.agent-journey[data-mood="deny"] { --j-stage: #e56061 }
+.agent-journey[data-mood="deny"] :is(.j-fan,.j-beam) { animation-play-state: paused }
+.agent-journey[data-mood="deny"] .j-beam { fill: #ffa16c }
+.agent-journey .j-barrier { animation: journey-alert .5s var(--j-spring) both }
+
+@keyframes journey-drift { from { transform: translateX(-51px) } to { transform: translateX(76px) } }
+@keyframes journey-birds {
+  0% { transform: translate(-1460px, 39px) }
+  31% { transform: translate(-314px, 20px) }
+  50% { transform: translate(218px, 50px) }
+  100% { transform: translate(1460px, 25px) }
+}
+@keyframes journey-ride {
+  0% { transform: translateX(1620px) }
+  35% { transform: translateX(350px); animation-timing-function: ease-out }
+  45%, 56% { transform: translateX(174px); animation-timing-function: ease-in }
+  66% { transform: translateX(-77px) }
+  100% { transform: translateX(-1620px) }
+}
+@keyframes journey-carriage { to { transform: translateY(-.8px) } }
+@keyframes journey-breeze { from { transform: rotate(-1.5deg) } to { transform: rotate(2deg) } }
+@keyframes journey-peck { 26%, 52%, 70% { transform: none } 33%, 43% { transform: rotate(26deg) } 38% { transform: rotate(6deg) } 76% { transform: translateY(-5px) } 84% { transform: none } }
+@keyframes journey-blink { 0%, 74%, 80%, 100% { transform: none } 77% { transform: scaleY(.06) } }
+@keyframes journey-look { 20%, 61% { transform: none } 33%, 45% { transform: rotate(-6deg) } 77%, 89% { transform: rotate(4deg) } }
+@keyframes journey-breathe { 50% { transform: scale(1.005, .98) } }
+@keyframes journey-pack { to { transform: rotate(6deg) } }
+@keyframes journey-scan-head { 34%, 62% { transform: rotate(9deg) } 85% { transform: rotate(-2deg) } }
+@keyframes journey-no { 25%, 66% { transform: rotate(5deg) translateX(4px) } 43%, 84% { transform: rotate(-4deg) translateX(-3px) } }
+@keyframes journey-hop { 12% { transform: scale(1.02, .97) } 46% { transform: translateY(-15px) } 77% { transform: scale(1.02, .97) } }
+@keyframes journey-pop { from { transform: scale(.33) rotate(-17deg); opacity: 0 } }
+@keyframes journey-inspect { 0%, 100% { transform: translate(-3px, 1px) } 43% { transform: translate(4px,-3px) rotate(5deg) } 66% { transform: translate(2px,2px) } }
+@keyframes journey-fizz { from { transform: scale(.54); opacity: .8 } to { transform: scale(1.66); opacity: 0 } }
+@keyframes journey-give {
+  0%, 14% { transform: none }
+  44% { transform: translate(44px,-74px) rotate(17deg) scale(1.23) }
+  68% { transform: translate(94px,-26px) rotate(-6deg) scale(1.08) }
+  86% { transform: translate(109px,8px) rotate(-7deg) }
+}
+@keyframes journey-bag { from { opacity: 0; transform: translate(-32px,-65px) rotate(-14deg) } to { transform: translate(-32px,-55px) } }
+@keyframes journey-hover { 50% { transform: translateY(-7px) rotate(-3deg) } }
+@keyframes journey-scan { from { transform: translateY(-42px) } to { transform: translateY(39px) } }
+@keyframes journey-alert { from { transform: translate(-146px, 45px); opacity: 0 } to { transform: translate(-146px, 12px) } }
+@keyframes journey-sweep { from { transform: rotate(-10deg) } to { transform: rotate(13deg) } }
+@keyframes journey-dance { 45% { transform: translateY(-5px) } }
+@keyframes journey-glimmer { 50% { fill: #ffa457 } }
+.paused .agent-journey *, .agent-journey[data-paused="true"] * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-journey * { animation: none !important; transition: none !important }
+}

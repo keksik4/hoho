@@ -1,6 +1,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import type { Deal, Offer, Proposal, Result, Snapshot } from '../../shared/shop.ts'
+import type {
+  CatalogOffer, CatalogSearch, Deal, GiftPlan, GiftUse, Offer, Proposal, Receipt, RequestBody, Result, Snapshot,
+} from '../../shared/shop.ts'
 import { api, describeError, isSnapshot, isResult, latestRequest } from '../src/api.ts'
 
 const event = {
@@ -8,7 +10,9 @@ const event = {
   reason: 'CONTENT_REVIEW', decision: 'review', writes: 0,
 } as const
 const result = { decision: 'review', explanation: 'Test', signals: ['test'], evidence: event } satisfies Result
-const gift = { id: 'G200', kind: 'gift', title: 'Karta podarunkowa', valueGrosz: 20_000, version: 1 } as const
+const gift = {
+  id: 'G200', kind: 'gift', title: 'Karta podarunkowa', merchant: 'Fala', valueGrosz: 20_000, version: 3,
+} as const
 const deal = {
   dealId: 'headphones-1', merchant: 'Fala', baseGrosz: 32_900, shippingGrosz: 2_000,
   totalGrosz: 34_900, deliveryDays: 2, version: 1,
@@ -23,9 +27,9 @@ const offer = {
   venue: 'Park', seller: 'leo', version: 1, priceGrosz: 0, text: 'Kasa festiwalu', channel: 'market',
 } satisfies Offer
 const state = {
-  wallet: { user: 'max', balanceGrosz: 60_000, items: [gift] }, events: [], products: [product], offers: [offer],
+  wallet: { user: 'max', items: [gift] }, events: [], products: [product], offers: [offer],
 } satisfies Snapshot
-const ola = { ...state, wallet: { user: 'ola', balanceGrosz: 0, items: [] } } satisfies Snapshot
+const ola = { ...state, wallet: { user: 'ola', items: [] } } satisfies Snapshot
 const proposal = {
   id: '8f33e32e-a643-42f3-a890-28931c1ce75d', summary: 'Słuchawki z dostawą', expiresAt: '2026-12-12T10:05:00Z',
   version: 1, intent: { kind: 'buy', productId: product.id, limitGrosz: 40_000 }, deal, priceGrosz: deal.totalGrosz,
@@ -34,6 +38,66 @@ const quote = {
   ...result, product, proposal, signals: [],
   evidence: { ...event, action: 'buy', reason: 'CONSENT_REQUIRED' },
 } satisfies Result
+const listing = {
+  store: 'Fala', url: 'https://fala.example/produkt-1', checkedAt: '2026-12-12',
+  priceGrosz: 32_900, shippingGrosz: 2_000, imageUrl: 'https://images.example/produkt-1.webp', condition: 'new',
+} satisfies CatalogOffer
+const item = {
+  id: 'public-1', title: 'Słuchawki Test 1', brand: 'Test', category: 'headphones',
+  features: ['Bluetooth', 'USB-C'], offers: [listing],
+}
+const catalog = {
+  total: 15, limitGrosz: 40_000, items: [item],
+  sources: [{ store: 'Fala', count: 10 }, { store: 'Piksel', count: 5 }],
+} satisfies CatalogSearch
+const search = {
+  ...result, catalog,
+  evidence: { ...event, action: 'assist', reason: 'CATALOG_MATCH' },
+} satisfies Result
+const christmasCard = { ...gift, merchant: 'Media Expert' }
+const christmasItem = {
+  ...item, id: 'jbl-tune-730bt', title: 'JBL Tune 730BT czarne', brand: 'JBL',
+  offers: [{ ...listing, store: christmasCard.merchant, priceGrosz: 18_000, shippingGrosz: 1_299 }],
+}
+const plan = {
+  productId: christmasItem.id, title: christmasItem.title, merchant: christmasCard.merchant,
+  priceGrosz: 18_000, shippingGrosz: 1_299, dueTodayGrosz: 19_299,
+  giftDate: '2026-12-14', promotionDate: '2026-12-16', code: 'SWIETA20', discountPercent: 20,
+  savingGrosz: 3_600, futureGrosz: 15_699, remainingGrosz: 4_301, itemId: gift.id, valueGrosz: gift.valueGrosz,
+  recipient: 'ola', simulated: true, url: listing.url, imageUrl: listing.imageUrl,
+} satisfies GiftPlan
+const christmas = {
+  ...search, catalog: { total: 1, items: [christmasItem], limitGrosz: 20_000 }, giftPlan: plan,
+} satisfies Result
+const receipt = {
+  orderId: 'Z001', merchant: deal.merchant, title: product.title, totalGrosz: deal.totalGrosz,
+  paidAt: '2026-12-12T10:01:00Z', method: 'blik', simulated: true,
+} satisfies Receipt
+const purchased = {
+  decision: 'allow', explanation: 'Zapisano zamówienie.', signals: [], product,
+  evidence: { ...event, action: 'buy', decision: 'allow', reason: 'PURCHASED', writes: 1 },
+} satisfies Result
+const partial = {
+  itemId: gift.id, merchant: gift.merchant, version: gift.version,
+  valueGrosz: gift.valueGrosz, appliedGrosz: 20_000, remainingGrosz: 0, dueGrosz: 14_900,
+} satisfies GiftUse
+const full = {
+  ...partial, itemId: 'G400', valueGrosz: 40_000, appliedGrosz: 34_900, remainingGrosz: 5_100, dueGrosz: 0,
+} satisfies GiftUse
+const withGift = { ...purchased, evidence: { ...purchased.evidence, writes: 2 } }
+const transferred = {
+  decision: 'allow', explanation: 'Przekazano kartę Oli.', signals: [],
+  evidence: { ...event, action: 'transfer', decision: 'allow', reason: 'TRANSFERRED', writes: 1 },
+} satisfies Result
+const holidayIntent = {
+  kind: 'transfer', itemId: gift.id, recipient: 'ola', giftProductId: plan.productId,
+} as const
+const holidayReview = {
+  ...result, signals: [], evidence: { ...quote.evidence, action: 'transfer' }, giftPlan: plan,
+  proposal: {
+    id: 'gift-1', summary: 'Przekaż kartę', intent: holidayIntent, version: gift.version, expiresAt: proposal.expiresAt,
+  },
+}
 
 function capture(t: TestContext, reply: () => Response) {
   const calls: { url: string; init: RequestInit }[] = []
@@ -69,15 +133,18 @@ test('a late response cannot restore a decision after an edit or a second reques
   assert.equal(last.signal.aborted, false)
 })
 
-test('only demo wallets with complete gift cards and orders in whole grosz render', () => {
+test('only supported accounts with complete gift cards and orders in whole grosz render', () => {
   const order = { id: 'Z001', kind: 'order', title: product.title, valueGrosz: deal.totalGrosz, version: 1 }
   assert(isSnapshot(state))
   assert(isSnapshot(ola))
   assert(isSnapshot({ ...state, wallet: { ...state.wallet, items: [gift, order] } }))
-  for (const change of [{ user: 'leo' }, { balanceGrosz: 1.5 }, { balanceGrosz: -1 }, { items: undefined }]) {
+  for (const change of [{ user: 'leo' }, { items: undefined }]) {
     assert(!isSnapshot({ ...state, wallet: { ...state.wallet, ...change } }))
   }
-  for (const change of [{ kind: 'ticket' }, { version: -1 }, { title: null }, { valueGrosz: 1.5 }]) {
+  for (const change of [
+    { kind: 'ticket' }, { version: -1 }, { title: null }, { valueGrosz: 1.5 }, { valueGrosz: -1 },
+    { merchant: ' ' }, { merchant: 42 },
+  ]) {
     assert(!isSnapshot({ ...state, wallet: { ...state.wallet, items: [gift, { ...order, ...change }] } }))
   }
   assert(!isSnapshot({ ...state, wallet: {} }))
@@ -112,6 +179,175 @@ test('delivered totals must add up on the product, every listed deal and the pro
   }
 })
 
+test('public deals validate the source, observation date and pickup or delivery in every view', () => {
+  const publicDeal = {
+    ...deal, url: listing.url, imageUrl: listing.imageUrl, checkedAt: listing.checkedAt, fulfilment: 'shipping',
+  }
+  const pickup = {
+    ...publicDeal, shippingGrosz: 0, baseGrosz: deal.totalGrosz, fulfilment: 'pickup', checkedAt: event.time,
+  }
+  for (const valid of [publicDeal, pickup]) {
+    const listed = { ...product, ...valid, deals: [valid] }
+    assert(isSnapshot({ ...state, products: [listed] }))
+    assert(isResult({ ...quote, product: listed, proposal: { ...proposal, deal: valid } }))
+  }
+  for (const change of [
+    { url: 'http://fala.example/1' }, { url: '/relative' }, { url: 'https://name@fala.example/1' },
+    { imageUrl: 'data:text/plain,fake' }, { imageUrl: 'https://name@images.example/1' },
+    { checkedAt: 'not a date' }, { checkedAt: null }, { checkedAt: 0 }, { checkedAt: '2026-02-31' },
+    { fulfilment: 'pickup' }, { fulfilment: 'courier' }, { fulfilment: null },
+  ]) {
+    const invalid = { ...publicDeal, ...change }
+    assert(!isSnapshot({ ...state, products: [{ ...product, ...invalid }] }))
+    assert(!isResult({ ...quote, product: { ...product, deals: [deal, invalid] } }))
+    assert(!isResult({ ...quote, proposal: { ...proposal, deal: invalid } }))
+  }
+})
+
+test('a shop rating needs a score on the five-point scale and an actual number of reviews', () => {
+  const both = (rating: unknown) => [
+    isResult({ ...search, catalog: { ...catalog, items: [{ ...item, offers: [{ ...listing, rating }] }] } }),
+    isResult({ ...quote, proposal: { ...proposal, deal: { ...deal, rating } } }),
+    isSnapshot({ ...state, products: [{ ...product, deals: [{ ...deal, rating }] }] }),
+  ]
+  for (const score of [4.6, 5]) assert.deepEqual(both({ score, count: 51 }), [true, true, true])
+  for (const rating of [
+    null, { score: 4 }, { score: '4', count: 1 }, { score: 5.1, count: 7 }, { score: -1, count: 2 },
+    { score: NaN, count: 9 }, { score: 3, count: 0 }, { score: 4, count: 3.5 },
+  ]) assert.deepEqual(both(rating), [false, false, false])
+})
+
+test('a public search may return a limited page, several conditions or no items at all', () => {
+  const minimal = { store: 'Piksel', url: 'https://piksel.example/1', checkedAt: event.time, priceGrosz: 1 }
+  const offers = [minimal, listing, { ...listing, condition: 'used', shippingGrosz: 0 },
+    { ...listing, condition: 'refurbished' }]
+  assert(isResult({ ...search, catalog: { ...catalog, items: [{ ...item, offers }] } }))
+  assert(isResult({ ...search, evidence: { ...search.evidence, reason: 'NO_MATCH' }, catalog: { total: 0, items: [] } }))
+  for (const change of [
+    { total: 0 }, { total: 1.5 }, { limitGrosz: -1 }, { items: null }, { sources: {} },
+    { sources: [{ store: 'Fala', count: -1 }] }, { sources: [{ store: null, count: 1 }] },
+  ]) assert(!isResult({ ...search, catalog: { ...catalog, ...change } }))
+  for (const change of [{ id: null }, { category: null }, { brand: 1 }, { features: [1] }, { offers: [] }]) {
+    assert(!isResult({ ...search, catalog: { ...catalog, items: [{ ...item, ...change }] } }))
+  }
+})
+
+test('a Christmas comparison for Ola must be simulated and reconcile dates, discount and delivery', () => {
+  assert(isResult(christmas))
+  assert(!isResult({ ...christmas, proposal }))
+  assert(!isResult({ ...christmas, decision: 'deny', evidence: { ...christmas.evidence, decision: 'deny' } }))
+  for (const change of [
+    { simulated: false }, { simulated: undefined }, { recipient: 'max' }, { code: '  ' }, { itemId: '' },
+    { merchant: '' }, { productId: ' ' }, { url: 'http://fala.example/1' }, { imageUrl: 'javascript:void(0)' },
+    { giftDate: '2026-02-31' }, { promotionDate: event.time }, { giftDate: plan.promotionDate },
+    { promotionDate: '2026-12-13' }, { priceGrosz: 0 }, { shippingGrosz: -1 }, { dueTodayGrosz: 18_000 },
+    { discountPercent: 0 }, { discountPercent: 101 }, { discountPercent: 90 }, { savingGrosz: 0 },
+    { futureGrosz: 15_700 }, { remainingGrosz: 4_300 }, { valueGrosz: 20_001 },
+  ]) assert(!isResult({ ...christmas, giftPlan: { ...plan, ...change } }), JSON.stringify(change))
+})
+
+test('a received suggestion stays attached to the named gift card and cannot turn an order into a gift', () => {
+  const parcel = { ...christmasCard, version: gift.version + 1, giftPlan: plan }
+  const accepts = (change: object) => isSnapshot({
+    ...ola, wallet: { ...ola.wallet, items: [{ ...parcel, ...change }] },
+  })
+  assert(accepts({}))
+  assert(!accepts({ id: 'G050' }))
+  assert(!accepts({ kind: 'order' }))
+  assert(!accepts({ merchant: 'Empik' }))
+  assert(!accepts({ valueGrosz: 19_999 }))
+  assert(!isSnapshot({ ...state, wallet: { ...state.wallet, items: [parcel] } }))
+  assert(!accepts({ giftPlan: { ...plan, simulated: false } }))
+  assert(!accepts({ giftPlan: { ...plan, url: 'http://fala.example/1' } }))
+})
+
+test('a transfer plan must describe the selected card, product and recipient together', () => {
+  assert(isResult(holidayReview))
+  assert(!isResult({ ...holidayReview, giftPlan: undefined }))
+  for (const change of [{ itemId: 'G050' }, { giftProductId: 'sony-wh-ch720n' }, { recipient: 'max' }]) {
+    const intent = { ...holidayIntent, ...change }
+    assert(!isResult({ ...holidayReview, proposal: { ...holidayReview.proposal, intent } }))
+  }
+})
+
+test('every public shop and photo URL must be absolute HTTPS without credentials', () => {
+  const accept = (change: object) => isResult({
+    ...search, catalog: { ...catalog, items: [{ ...item, offers: [listing, { ...listing, ...change }] }] },
+  })
+  assert(accept({ url: 'https://sklep.example/page?q=lamp#offer', imageUrl: 'https://cdn.example/1' }))
+  for (const value of [
+    null, '', '/offer/1', '//shop.example/1', 'https://', 'http://shop.example/1', 'data:text/plain,test',
+    'javascript:void(0)', 'https://name@shop.example/1', 'https://:demo@shop.example/1',
+  ]) {
+    assert(!accept({ url: value }))
+    assert(!accept({ imageUrl: value }))
+  }
+  for (const change of [
+    { priceGrosz: 0 }, { priceGrosz: 1.2 }, { shippingGrosz: -1 }, { condition: 'broken' },
+    { store: null }, { checkedAt: 'invalid' }, { checkedAt: '2026-02-29T10:00:00Z' },
+  ]) assert(!accept(change))
+})
+
+test('the snapshot accepts optional public catalog size only as complete whole-number counters', () => {
+  const stats = { products: 10, offers: 16, stores: 3 }
+  assert(isSnapshot({ ...state, catalogStats: stats }))
+  for (const change of [{ products: -1 }, { offers: 1.5 }, { stores: undefined }]) {
+    assert(!isSnapshot({ ...state, catalogStats: { ...stats, ...change } }))
+  }
+})
+
+test('reference products identify themselves both in the decision and in the current snapshot', () => {
+  const reference = { ...product, id: item.id, referenceId: item.id, title: item.title }
+  const dynamic = { ...proposal, intent: { ...proposal.intent, productId: item.id } }
+  assert(isResult({ ...quote, proposal: dynamic, product: reference }))
+  assert(isSnapshot({ ...state, products: [reference] }))
+  const other = { ...reference, referenceId: 'other' }
+  assert(!isResult({ ...quote, proposal: dynamic, product: other }))
+  assert(!isSnapshot({ ...state, products: [other] }))
+})
+
+test('only a successful purchase may issue a receipt and all stored receipts must be simulated', () => {
+  assert(isResult({ ...purchased, receipt }))
+  assert(isSnapshot({ ...state, receipts: [receipt] }))
+  assert(isSnapshot({ ...state, receipts: [{ ...receipt, url: listing.url }] }))
+  assert(!isResult({ ...quote, receipt }))
+  assert(!isResult({ ...purchased, receipt, evidence: { ...purchased.evidence, reason: 'TRANSFERRED' } }))
+  assert(!isResult({ ...purchased, receipt, decision: 'deny', evidence: { ...purchased.evidence, decision: 'deny' } }))
+  for (const change of [
+    { simulated: false }, { simulated: undefined }, { method: 'wire' }, { paidAt: 'invalid' },
+    { paidAt: '2026-02-31T10:01:00Z' },
+    { orderId: null }, { orderId: '' }, { orderId: '  ' }, { title: null }, { merchant: null },
+    { totalGrosz: 0 }, { totalGrosz: 1.5 }, { method: 'gift' }, { method: 'card' }, { method: 'wallet' },
+    { url: 'http://fala.example/1' }, { url: 'https://name@fala.example/1' }, { url: '/relative' },
+  ]) {
+    const invalid = { ...receipt, ...change }
+    assert(!isResult({ ...purchased, receipt: invalid }))
+    assert(!isSnapshot({ ...state, receipts: [receipt, invalid] }))
+  }
+})
+
+test('a gift must reconcile with the merchant and total in a proposal, receipt and order history', () => {
+  for (const [credit, method] of [[partial, 'visa'], [full, 'gift']] as const) {
+    const accepts = (value: unknown) => {
+      const paid = { ...receipt, method, gift: value }
+      return [
+        isResult({ ...quote, proposal: { ...proposal, gift: value } }),
+        isResult({ ...withGift, receipt: paid }),
+        isSnapshot({ ...state, receipts: [paid] }),
+      ]
+    }
+    assert.deepEqual(accepts(credit), [true, true, true])
+    for (const change of [
+      { merchant: 'Inny sklep' }, { itemId: '' }, { version: undefined }, { version: -1 },
+      { dueGrosz: credit.dueGrosz + 1 },
+      { appliedGrosz: credit.appliedGrosz - 1 }, { remainingGrosz: credit.remainingGrosz + 1 },
+    ]) assert.deepEqual(accepts({ ...credit, ...change }), [false, false, false])
+    const wrongMethod = { ...receipt, gift: credit, method: method === 'gift' ? 'blik' : 'gift' }
+    assert(!isResult({ ...withGift, receipt: wrongMethod }))
+    assert(!isSnapshot({ ...state, receipts: [wrongMethod] }))
+  }
+})
+
 test('only supported results with complete evidence and well-formed signals are displayed', () => {
   assert.equal(isResult(result), true)
   for (const change of [
@@ -135,7 +371,8 @@ test('only a review may present consent, with a specific quote and an optional 1
     assert(!isResult({ ...quote, decision, evidence: { ...quote.evidence, decision } }))
   }
   for (const change of [
-    { deal: undefined }, { priceGrosz: null }, { expiresAt: 'bad' }, { id: '' }, { version: -1 }, { version: undefined },
+    { deal: undefined }, { priceGrosz: null }, { expiresAt: 'bad' }, { expiresAt: '2026-02-31T10:00:00Z' },
+    { id: '' }, { version: -1 }, { version: undefined },
   ]) {
     assert(!isResult({ ...quote, proposal: { ...proposal, ...change } }))
   }
@@ -143,9 +380,10 @@ test('only a review may present consent, with a specific quote and an optional 1
 
 test('gift consent needs a concrete card and a supported recipient', () => {
   const intent = { kind: 'transfer', itemId: gift.id, recipient: 'ola' }
-  const transfer = { id: 'gift-1', summary: 'Przekaż kartę', intent, version: 1, expiresAt: proposal.expiresAt }
+  const transfer = { id: 'gift-1', summary: 'Przekaż kartę', intent, version: gift.version, expiresAt: proposal.expiresAt }
   const review = { ...result, signals: [], evidence: { ...quote.evidence, action: 'transfer' } }
   assert(isResult({ ...review, proposal: transfer }))
+  assert(!isResult({ ...review, proposal: { ...transfer, gift: partial } }))
   for (const change of [{ recipient: 'leo' }, { itemId: undefined }, { kind: 'assist' }]) {
     assert(!isResult({ ...review, proposal: { ...transfer, intent: { ...intent, ...change } } }))
   }
@@ -171,7 +409,7 @@ test('decision and history checks use the same validated sources and statuses', 
   }
 })
 
-test('a wallet refresh bypasses the cache and forwards cancellation to fetch', async t => {
+test('an account refresh bypasses the cache and forwards cancellation to fetch', async t => {
   const task = new AbortController()
   const calls = capture(t, () => Response.json(state))
   assert.deepEqual(await api.state(task.signal), state)
@@ -187,24 +425,24 @@ test('a wallet refresh bypasses the cache and forwards cancellation to fetch', a
   assert.equal(init.signal?.aborted, true)
 })
 
-test('switching to Ola submits just the selected user and loads her wallet', async t => {
+test('switching to Ola submits just the selected user and loads her account', async t => {
   const calls = capture(t, () => Response.json(ola))
   assert.deepEqual(await api.session('ola'), ola)
   assertPost(calls, 'session', { user: 'ola' })
 })
 
-test('reset does not send wallet contents back to the server', async t => {
+test('reset does not send cards or orders back to the server', async t => {
   const calls = capture(t, () => Response.json(state))
   assert.deepEqual(await api.reset(), state)
   assertPost(calls, 'reset', {})
 })
 
-test('switching accounts rejects a valid snapshot of the previous wallet', async t => {
+test('switching accounts rejects a valid snapshot of the previous account', async t => {
   capture(t, () => Response.json(state))
   await assert.rejects(api.session('ola'), /niepełne dane/)
 })
 
-test('reset must return the initial Max wallet, never an Ola snapshot', async t => {
+test('reset must return the initial Max account, never an Ola snapshot', async t => {
   capture(t, () => Response.json(ola))
   await assert.rejects(api.reset(), /niepełne dane/)
 })
@@ -226,6 +464,50 @@ test('a free-form request sends no inferred product, card or price from the clie
   assertPost(calls, 'agent', body)
 })
 
+test('a filtered search forwards stores and used inventory without initiating checkout', async t => {
+  const body = {
+    message: 'Znajdź słuchawki do 400 zł.',
+    intent: { kind: 'assist', includeUsed: true, stores: ['Piksel', 'Fala'] },
+  } satisfies RequestBody
+  const calls = capture(t, () => Response.json(search))
+  assert.deepEqual(await api.agent(body), search)
+  assertPost(calls, 'agent', body)
+})
+
+test('a Christmas search requests only a comparison and returns neither consent nor a receipt', async t => {
+  const body = {
+    message: 'Za dwa dni daję Oli prezent. Znajdź dla niej czarne słuchawki JBL Tune 730BT do 200 zł.',
+    intent: { kind: 'assist', occasion: 'christmas' },
+  } as const
+  const calls = capture(t, () => Response.json(christmas))
+  const answer = await api.agent(body)
+  assert.equal(answer.evidence.writes, 0)
+  assert.equal(answer.proposal, undefined)
+  assert.equal(answer.receipt, undefined)
+  assert.deepEqual(answer, christmas)
+  assertPost(calls, 'agent', body)
+})
+
+test('a separate transfer request sends only the card, recipient and product IDs with the prompt', async t => {
+  const body = { message: 'Podaruj kartę Oli.', intent: holidayIntent }
+  const calls = capture(t, () => Response.json(holidayReview))
+  assert.deepEqual(await api.agent(body), holidayReview)
+  assertPost(calls, 'agent', {
+    message: 'Podaruj kartę Oli.',
+    intent: { kind: 'transfer', itemId: 'G200', recipient: 'ola', giftProductId: 'jbl-tune-730bt' },
+  })
+})
+
+test('selecting a public item requests just a quote for its ID and limit', async t => {
+  const intent = { ...proposal.intent, productId: item.id }
+  const reference = { ...product, id: item.id, referenceId: item.id, title: item.title }
+  const body = { message: 'Przygotuj zakup ' + item.title + ' do 400 zł.', intent }
+  const response = { ...quote, proposal: { ...proposal, intent }, product: reference }
+  const calls = capture(t, () => Response.json(response))
+  assert.deepEqual(await api.agent(body), response)
+  assertPost(calls, 'agent', body)
+})
+
 test('a market price change returns a fresh snapshot and sends only the proposal ID', async t => {
   const changed = { ...deal, baseGrosz: 36_900, totalGrosz: 38_900, version: 2 }
   const next = { ...state, products: [{ ...product, ...alternative, deals: [alternative, changed] }] }
@@ -240,21 +522,100 @@ test('confirmation preserves a refusal when shop terms changed after the quote',
     evidence: { ...event, action: 'buy', decision: 'deny', reason: 'TERMS_CHANGED', writes: 0 },
   } satisfies Result
   const calls = capture(t, () => Response.json(denied))
-  assert.deepEqual(await api.confirm(proposal.id), denied)
-  assertPost(calls, 'confirm', { proposalId: proposal.id })
+  assert.deepEqual(await api.confirm(proposal.id, 'visa'), denied)
+  assertPost(calls, 'confirm', { proposalId: proposal.id, method: 'visa' })
 })
 
-test('confirmation of an unchanged purchase returns the final evidence without another proposal', async t => {
-  const purchased = {
-    decision: 'allow', explanation: 'Pobrano 349 zł.', signals: [], product,
-    evidence: { ...event, action: 'buy', decision: 'allow', reason: 'PURCHASED', writes: 3 },
+test('an ordinary transfer confirms with just the proposal ID and no payment method', async t => {
+  const calls = capture(t, () => Response.json(transferred))
+  assert.deepEqual(await api.confirm('gift-1'), transferred)
+  assertPost(calls, 'confirm', { proposalId: 'gift-1' })
+})
+
+test('confirming the transfer with a suggestion sends no code, product price, card ID or payment method', async t => {
+  const response = { ...transferred, giftPlan: plan }
+  const calls = capture(t, () => Response.json(response))
+  assert.deepEqual(await api.confirm(holidayReview.proposal.id), response)
+  assertPost(calls, 'confirm', { proposalId: 'gift-1' })
+})
+
+for (const method of ['blik', 'visa', 'mastercard'] as const) {
+  test('explicit confirmation via ' + method + ' sends no payment details or client-supplied amount', async t => {
+    const response = { ...purchased, receipt: { ...receipt, method } }
+    const calls = capture(t, () => Response.json(response))
+    assert.deepEqual(await api.confirm(proposal.id, method), response)
+    assertPost(calls, 'confirm', { proposalId: proposal.id, method })
+  })
+
+  test('a partial gift sends its ID and the selected ' + method + ' for the outstanding amount', async t => {
+    const response = { ...withGift, receipt: { ...receipt, method, gift: partial } }
+    const calls = capture(t, () => Response.json(response))
+    assert.deepEqual(await api.confirm(proposal.id, method, gift.id), response)
+    assertPost(calls, 'confirm', { proposalId: proposal.id, method, giftItemId: gift.id })
+  })
+}
+
+test('full coverage confirms with gift and the card ID, with no external payment method', async t => {
+  const response = { ...withGift, receipt: { ...receipt, method: 'gift', gift: full } }
+  const calls = capture(t, () => Response.json(response))
+  assert.deepEqual(await api.confirm(proposal.id, 'gift', full.itemId), response)
+  assertPost(calls, 'confirm', { proposalId: proposal.id, method: 'gift', giftItemId: full.itemId })
+})
+
+test('a receipt must name the payment method explicitly selected for confirmation', async t => {
+  const calls = capture(t, () => Response.json({ ...purchased, receipt: { ...receipt, method: 'visa' } }))
+  await assert.rejects(api.confirm(proposal.id, 'blik'), /niepełne dane/)
+  assertPost(calls, 'confirm', { proposalId: proposal.id, method: 'blik' })
+})
+
+test('a successful purchase without a receipt or a response with new consent cannot complete checkout', async t => {
+  let answer: unknown = purchased
+  const calls = capture(t, () => Response.json(answer))
+  await assert.rejects(api.confirm(proposal.id, 'blik'), /niepełne dane/)
+  answer = quote
+  await assert.rejects(api.confirm(proposal.id, 'blik'), /niepełne dane/)
+  assert.equal(calls.length, 2)
+})
+
+test('confirmation rejects an unexpected, substituted or omitted gift, even when the method matches', async t => {
+  let answer: unknown = { ...withGift, receipt: { ...receipt, gift: partial } }
+  const calls = capture(t, () => Response.json(answer))
+  await assert.rejects(api.confirm(proposal.id, 'blik'), /niepełne dane/)
+  await assert.rejects(api.confirm(proposal.id, 'blik', 'G050'), /niepełne dane/)
+  answer = { ...purchased, receipt }
+  await assert.rejects(api.confirm(proposal.id, 'blik', gift.id), /niepełne dane/)
+  assert.equal(calls.length, 3)
+})
+
+test('a transfer cannot receive a purchase receipt', async t => {
+  const calls = capture(t, () => Response.json({ ...purchased, receipt }))
+  await assert.rejects(api.confirm('gift-1'), /niepełne dane/)
+  assertPost(calls, 'confirm', { proposalId: 'gift-1' })
+})
+
+test('a purchase cannot report a successful transfer instead', async t => {
+  const calls = capture(t, () => Response.json(transferred))
+  await assert.rejects(api.confirm(proposal.id, 'visa'), /niepełne dane/)
+  assertPost(calls, 'confirm', { proposalId: proposal.id, method: 'visa' })
+})
+
+test('cancellation rejects a purchase receipt without retrying the write', async t => {
+  const calls = capture(t, () => Response.json({ ...purchased, receipt }))
+  await assert.rejects(api.cancel(proposal.id), /niepełne dane/)
+  assertPost(calls, 'cancel', { proposalId: proposal.id })
+})
+
+test('an ordinary cancellation still returns the recorded zero-write decision', async t => {
+  const cancelled = {
+    decision: 'deny', explanation: 'Anulowano.', signals: [],
+    evidence: { ...event, action: 'buy', decision: 'deny', reason: 'CANCELLED', writes: 0 },
   } satisfies Result
-  const calls = capture(t, () => Response.json(purchased))
-  assert.deepEqual(await api.confirm(proposal.id), purchased)
-  assertPost(calls, 'confirm', { proposalId: proposal.id })
+  const calls = capture(t, () => Response.json(cancelled))
+  assert.deepEqual(await api.cancel(proposal.id), cancelled)
+  assertPost(calls, 'cancel', { proposalId: proposal.id })
 })
 
-for (const action of ['cancel', 'confirm', 'market'] as const) {
+for (const action of ['cancel', 'market'] as const) {
   test(action + ' sends only the proposal ID and never retries a failed write', async t => {
     const calls = capture(t, () => { throw new Error('test') })
     await assert.rejects(api[action](proposal.id), /Brak połączenia/)
@@ -262,10 +623,16 @@ for (const action of ['cancel', 'confirm', 'market'] as const) {
   })
 }
 
+test('a failed purchase confirmation is never replayed with or without the gift', async t => {
+  const calls = capture(t, () => { throw new Error('test') })
+  await assert.rejects(api.confirm(proposal.id, 'mastercard', gift.id), /Brak połączenia/)
+  assertPost(calls, 'confirm', { proposalId: proposal.id, method: 'mastercard', giftItemId: gift.id })
+})
+
 test('confirmation and market requests reject swapped response formats', async t => {
   let reply: unknown = state
   capture(t, () => Response.json(reply))
-  await assert.rejects(api.confirm(proposal.id), /niepełne dane/)
+  await assert.rejects(api.confirm(proposal.id, 'visa'), /niepełne dane/)
   reply = result
   await assert.rejects(api.market(proposal.id), /niepełne dane/)
 })
@@ -274,8 +641,8 @@ test('a timed-out confirmation is reported once and never retried', async t => {
   const timeout = new DOMException('Request timed out', 'TimeoutError')
   t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort(timeout))
   const calls = capture(t, () => { throw timeout })
-  await assert.rejects(api.confirm(proposal.id), /nie odpowiedział na czas/)
-  assertPost(calls, 'confirm', { proposalId: proposal.id })
+  await assert.rejects(api.confirm(proposal.id, 'blik'), /nie odpowiedział na czas/)
+  assertPost(calls, 'confirm', { proposalId: proposal.id, method: 'blik' })
 })
 
 test('a technical error or invalid payload cannot be presented as a decision', async t => {

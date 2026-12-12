@@ -126,7 +126,7 @@ export function Panorama({ step, product, sender, phase, decision, reason }: Pro
   return (
     <div className="world" data-scene={step} data-feedback={state} ref={stage}
       onPointerMove={tilt} onPointerLeave={() => tilt()} onPointerCancel={() => tilt()}>
-      <svg key={step} className="landscape" viewBox="0 0 930 600" stroke={ink} strokeWidth="4.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      <svg key={step} className="landscape" viewBox="0 0 930 600" preserveAspectRatio="xMidYMid slice" stroke={ink} strokeWidth="4.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
         {step === 'buy' && <Shop product={product} play={play} />}
         {step === 'transfer' && <Meeting sent={state === 'allow' && reason === 'TRANSFERRED'} reverse={sender === 'ola'} play={play} />}
         {step === 'verify' && <LightShow play={play} />}
