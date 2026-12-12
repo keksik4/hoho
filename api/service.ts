@@ -21,6 +21,7 @@ import type { PublicSearch } from './hosted-search.ts';
 import { eventsWithListings } from './events.ts';
 import { compareBeforePayment, compareElsewhere } from './comparison.ts';
 import { publicAdvisor } from './advisor.ts';
+import { wantsBest } from './productRanking.ts';
 
 export type Safeguards = { visible: Visibility; checkOwnership: VerifyOwnership; consent: Consent };
 export const protections: Readonly<Safeguards> = Object.freeze({
@@ -174,7 +175,7 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
             run.step('registry', 'Wyszukiwanie w sieci', 'Sprawdzam strony produktów', 'active');
             try {
               const online = await webFinder(query, registry.prices, { stores: scope.stores, limitGrosz: intent.limitGrosz,
-                delivery: requestedDelivery(input.message), signal });
+                delivery: requestedDelivery(input.message), ...(wantsBest(input.message) ? { preferBest: true } : {}), signal });
               if (online) ranking = online;
               else onlineNotice = 'Nie udało się potwierdzić produktu i ceny w sklepach. Podaj model lub zmień filtry.';
             } catch (error) {

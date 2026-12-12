@@ -64,6 +64,7 @@ const copy: Record<string, string> = {
   'Osoby z dopasowaniem': 'Recipients with matches', 'Karty podarunkowe': 'Gift cards',
   'Dopasowano bez obciążenia': 'Matched, no charge', 'Bez użycia kart': 'No cards used',
   'Wariant': 'Model', 'Opinie': 'Reviews', 'Brak zweryfikowanych ocen tego modelu': 'No verified ratings for this model',
+  'Dobór do budżetu': 'Budget fit', 'Modele blisko limitu, cechy i dostępne oceny': 'Models near your limit, features and available ratings',
   'Dostawa': 'Shipping', 'Dostawa do sprawdzenia': 'Check shipping', 'Darmowa dostawa': 'Free shipping',
   'dostawa do sprawdzenia': 'check shipping', 'darmowa dostawa': 'free shipping',
   'Wybrano korzystniejszą kartę': 'Better card selected', 'Brak pasującej oferty w tym sklepie': 'No match at this store',

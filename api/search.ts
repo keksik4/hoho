@@ -3,6 +3,7 @@ import { animalTopics, positiveTopics } from '../shared/giftTopics.ts';
 import { check, money } from './checks.ts';
 import { catalogStores, categories, market, selection, type PriceBook } from './market.ts';
 import { rankForProfile } from './productFit.ts';
+import { bestInBudget, phoneMatches, rankingCriteria, rankingLabel, wantsBest } from './productRanking.ts';
 import { deskFilter } from './deskFit.ts';
 import { tvFilter } from './tvFit.ts';
 import type { Refresh } from './public-prices.ts';
@@ -278,6 +279,7 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
     .map(compact).filter(Boolean).slice(0, 10);
   const models = request.match(/\b(?=[a-z\d]*[a-z])(?=[a-z\d]*\d)[a-z\d]{3,}\b/g) ?? [];
   const exact = [...new Set([...keys, ...models.filter(x => !/^\d+(?:zl(?:ot\w*)?|pln|dni)$/.test(x))])]
+    .filter(term => category !== 'phone' || !/^\d+gb$/.test(term))
     .filter(term => !desk?.handled.has(term) && !television?.handled.has(term));
   // In TV searches "OLED 55" is a panel and a diagonal, not a series from the monitor catalog.
   const series = television ? [] : [...request.matchAll(/\b([a-z]{2,}) \d+(?: \d\b)?\b(?! (?:zl(?:ot\w*)?|pln)\b)/g)]
@@ -291,6 +293,7 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
     if (skates && !skates(item, desc)) return false;
     if (desk && !desk.matches(title, desc)) return false;
     if (television && !television.matches(title, desc)) return false;
+    if (category === 'phone' && !phoneMatches(item, request)) return false;
     if (!required.every(pattern => pattern.test(desc))) return false;
     if (adultBike && !/\b(?:dorosl|mesk|damsk)/.test(desc)) return false;
     if (named && !brand.length && !has(normalize(item.brand), named)) return false;
@@ -354,6 +357,7 @@ export async function search(
     ? Math.min(profile.limitGrosz, intent.limitGrosz ?? profile.limitGrosz)
     : intent.limitGrosz;
   const { request, stores } = requestedStores(input);
+  const bestLimit = wantsBest(request) ? limitGrosz : undefined;
   const targets = category === 'pets' ? petInterests(input) : [];
   if (category === 'pets' && !targets.length && options.inspiration && !options.inspiration.others?.length) {
     targets.push(...options.inspiration.interests.filter(tag => tag === 'pets' || tag === 'cats'));
@@ -375,7 +379,8 @@ export async function search(
   let unavailable = false;
   if (refresh && ranked.length) {
     // Limit network cost and never export raw text, wallet attributes or model output.
-    const candidates = ranked.flatMap(p => p.offers).filter(o => o.condition === 'new').slice(0, 6);
+    const priority = bestLimit ? bestInBudget(ranked, bestLimit) : [];
+    const candidates = (priority.length ? priority : ranked).flatMap(p => p.offers).filter(o => o.condition === 'new').slice(0, 6);
     if (candidates.length) {
       let readings: Awaited<ReturnType<Refresh>> | undefined;
       try { readings = await refresh(candidates); } catch { unavailable = true; }
@@ -392,7 +397,8 @@ export async function search(
   const inBudget = ranked.filter(p => limitGrosz === undefined || total(p.offers[0]!) <= limitGrosz);
   const sources = [...counted].map(([store, count]) => ({ store, count }));
   // Personal preferences are evaluated locally, after collecting public price readings.
-  const matched = profile ? rankForProfile(inBudget, profile, request) : inBudget;
+  const suitable = profile ? rankForProfile(inBudget, profile, request) : inBudget;
+  const matched = bestLimit ? bestInBudget(suitable, bestLimit) : suitable;
   const shown = matched.slice(0, 30);
   const best = shown[0]?.offers[0];
   const nearest = ranked[0]?.offers[0];
@@ -421,7 +427,7 @@ export async function search(
   const explanation = best
     ? shown[0]!.suggestion
       ? shown[0]!.title + ' · ' + amount(best) + '. ' + shown[0]!.suggestion.reason + '.'
-      : (unknown || profile ? 'Oferta w ' : 'Najtaniej w ') + best.store + ' · ' + amount(best) + '. Wybierz model, aby sprawdzić szczegóły.'
+      : (unknown || profile || bestLimit ? 'Oferta w ' : 'Najtaniej w ') + best.store + ' · ' + amount(best) + '. Wybierz model, aby sprawdzić szczegóły.'
     : nearest && limitGrosz !== undefined
       ? ranked[0]!.title + ' w ' + nearest.store + ' kosztuje ' + amount(nearest) +
         '. To o ' + money(total(nearest) - limitGrosz) + ' ponad limit. Zmień limit lub filtry.'
@@ -437,6 +443,7 @@ export async function search(
       check('registry', 'Ceny', refreshed ? 'Odczyty ze stron sklepów · ' + refreshed : 'Zapisane odczyty z datą',
         unavailable ? 'warn' : 'pass'),
       ...(limitGrosz ? [check('policy', unknown ? 'Limit symulacji' : 'Limit ceny', money(limitGrosz), best ? 'pass' : 'warn')] : []),
+      ...(bestLimit && matched.length > 1 ? [check('registry', rankingLabel, rankingCriteria, 'pass')] : []),
     ],
   };
 }

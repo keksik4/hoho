@@ -122,6 +122,8 @@ const messages = new Map<string, string>([
   ['Oszczędność', 'Savings'],
   ['Prezent na czas', 'Gift on time'],
   ['Wariant', 'Variant'],
+  ['Dobór do budżetu', 'Budget fit'],
+  ['Modele blisko limitu, cechy i dostępne oceny', 'Models near your limit, features and available ratings'],
   ['Opinie', 'Reviews'],
   ['Brak zweryfikowanych ocen tego modelu', 'No verified ratings for this model'],
   ['Brak pasującej oferty w tym sklepie', 'No matching offer at this store'],

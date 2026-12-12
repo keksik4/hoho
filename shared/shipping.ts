@@ -14,6 +14,17 @@ export function simulatedTotal(offer: CatalogOffer) {
   return offer.priceGrosz - (offer.coupon?.discountGrosz ?? 0) + (offer.shippingGrosz ?? 0);
 }
 
+// Show the same review sample that informed the recommendation. Do not
+// combine possible duplicates from several retailers into a synthetic rating.
+export function ratingSource(offers: CatalogOffer[], limit?: number) {
+  let source: CatalogOffer | undefined;
+  for (const offer of offers) {
+    if (!offer.rating || offer.safety?.status === 'blocked' || (limit !== undefined && simulatedTotal(offer) > limit)) continue;
+    if (offer.rating.count > (source?.rating?.count ?? 0)) source = offer;
+  }
+  return source;
+}
+
 export function deliveryUnknown(deal: Pick<Deal, 'fulfilment'>) {
   return deal.fulfilment === 'unknown' || deal.fulfilment === 'pickup';
 }

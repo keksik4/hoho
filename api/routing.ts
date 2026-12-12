@@ -53,6 +53,24 @@ const recipientNames = {
   max: /(?<![\p{L}\d])ma(?:x|ks)(?:a|owi|em|ie)?(?![\p{L}\d])/iu,
 };
 
+// Keep spoken PLN budgets on the read-only search path. A model-proposed
+// amount alone can never become a user's payment or transfer instruction.
+function searchBudget(input: string) {
+  const thousands = new Map([
+    ['jeden', 1], ['jednego', 1], ['dwa', 2], ['dwóch', 2], ['dwoch', 2],
+    ['trzy', 3], ['trzech', 3], ['cztery', 4], ['czterech', 4], ['pięć', 5], ['pięciu', 5],
+    ['sześć', 6], ['sześciu', 6], ['siedem', 7], ['siedmiu', 7], ['osiem', 8], ['ośmiu', 8],
+    ['dziewięć', 9], ['dziewięciu', 9], ['dziesięć', 10], ['dziesięciu', 10],
+  ]);
+  const normalized = input.toLowerCase().replace(
+    /(?<![\p{L}\d.,+-])(\p{L}+|\d+(?:[.,]\d{1,2})?)\s*(?:tysiąc(?:a|e|y)?|tysięcy|tysiecy|tysiac(?:a|e|y)?|tys\.?|k(?=\s*(?:zł|zl|pln)\b))(?!\p{L}|\d)/gu,
+    (part, number: string) => {
+      const units = thousands.get(number) ?? Number(number.replace(',', '.'));
+      return Number.isFinite(units) ? String(Math.round(units * 1000)) : part;
+    });
+  return statedLimit(normalized);
+}
+
 // Never turn an excluded species into a gift recipient, even when the
 // classifier latched on to the negative part of the sentence.
 function requestedProduct(input: string, model: Assessment) {
@@ -64,6 +82,7 @@ function requestedProduct(input: string, model: Assessment) {
     if (/^(?:rolki|łyżworolki|inline skates|rollerblades)$/.test(word)) return 'skates';
     if (/^(?:toster|toaster)$/.test(word)) return 'toaster';
     if (/^(?:tv|telewizor(?:y)?|televisions?)$/.test(word)) return 'tv';
+    if (/^(?:(?:najlepszy|najtańszy|best|cheapest) )?(?:telefon|smartfon|smartphone|phone)$/.test(word)) return 'phone';
   }
   if (model.productId === 'pets' && !petInterests(input).length && petInterests(input, true).length) return 'unknown';
   return model.productId;
@@ -92,7 +111,7 @@ export function routePurchase(input: string, model: Assessment, formLimit?: numb
     return question('Podaj nazwę produktu i opcjonalnie maksymalną kwotę.');
   }
   const amount = grosz(model.amountPLN ?? '');
-  const stated = statedLimit(input);
+  const stated = searchBudget(input);
   // A toy mouse for a cat is not a computer peripheral.
   const productId = requestedProduct(input, model);
   const animal = (productId === 'unknown' || productId === 'mouse') && petInterests(input).length;

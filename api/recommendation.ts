@@ -56,10 +56,11 @@ export function enrichMatch(ranking: Match, book: PriceBook, items: Item[], chri
   for (const card of cards) {
     const active = gift && gift.itemId === card.id;
     const alternative = offers.some(o => o.store === card.merchant);
+    if (!alternative) continue;
     checks.push(check('registry', 'Karta ' + card.title, active
       ? giftPayment(gift)
       : card.merchant === best.store ? 'Wybrano korzystniejszą kartę'
-        : alternative ? 'Wybrano inny sklep · ' + best.store : 'Brak pasującej oferty w tym sklepie',
+        : 'Wybrano inny sklep · ' + best.store,
       active ? 'pass' : 'warn'));
   }
   const plan = christmas && cards.map(card => giftPlanFor(product.id, card, book)).find(p => !!p);

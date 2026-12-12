@@ -7,6 +7,7 @@ import { check, money } from './checks.ts';
 import { byOfferPrice, shippingNotice, simulatedTotal } from '../shared/shipping.ts';
 import type { CatalogItem } from '../shared/shop.ts';
 import type { Match } from './search.ts';
+import { bestInBudget, rankingCriteria, rankingLabel } from './productRanking.ts';
 
 const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('ł', 'l');
 const clean = (s: string) => fold(s).replace(/[^a-z0-9]+/g, ' ').trim();
@@ -108,6 +109,7 @@ const merchants = ['Komputronik', 'MediaMarkt', 'IKEA', 'Empik', 'Media Expert',
   'x-kom', 'Decathlon', '4F', 'Nike', 'zooplus', 'JBL', 'Sony Centre', 'Thule', 'Czytio.pl', 'Alsen',
   'ABCfitness', 'Skisport', 'Sportano'];
 type Selection = {
+  preferBest?: boolean;
   stores?: string[] | undefined; limitGrosz?: number | undefined; signal?: AbortSignal | undefined;
   delivery?: 'any' | 'known' | 'free';
 };
@@ -117,7 +119,7 @@ export type WebFinder = (query: string, book: PriceBook, options: Selection) => 
 // variants are separate products, even if the two names look similar.
 export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
   const cache = new Map<string, { expires: number; product: WebOffer }>();
-  return async (query, book, { stores, limitGrosz, signal, delivery = 'any' }) => {
+  return async (query, book, { stores, limitGrosz, signal, delivery = 'any', preferBest }) => {
     const allowed = merchants.filter(s => !stores?.length || stores.includes(s));
     if (!allowed.length || signal?.aborted) return;
     const hosts = new Map(allowed.map(s => [shops[s]!, s]));
@@ -176,16 +178,16 @@ export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
     if (signal?.aborted) return;
     const found = products.filter((p): p is WebOffer => !!p)
       .sort((a, b) => byOfferPrice(a.offer, b.offer) || Number(!!b.offer.imageUrl) - Number(!!a.offer.imageUrl));
-    const items: CatalogItem[] = [];
+    const candidates: CatalogItem[] = [];
     const identity = (p: WebOffer) => JSON.stringify([p.brand.toLowerCase(), p.title.toLowerCase(), p.offer.condition]);
     for (const group of Map.groupBy(found, identity).values()) {
       const { title, brand, offer } = group[0]!;
       if (limitGrosz && simulatedTotal(offer) > limitGrosz) continue;
       const offers = group.map(row => row.offer).filter((o, i, all) => all.findIndex(x => x.store === o.store) === i);
       const item = book.remember(title, brand, offers);
-      if (item) items.push(item);
-      if (items.length === 30) break;
+      if (item) candidates.push(item);
     }
+    const items = (preferBest && limitGrosz ? bestInBudget(candidates, limitGrosz) : candidates).slice(0, 30);
     const best = items[0]?.offers[0];
     if (!best) return;
     const storesSeen = new Map<string, number>();
@@ -200,6 +202,7 @@ export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
         check('registry', 'Produkt i cena ze sklepu', best.store + ' · ' + money(best.priceGrosz), 'pass'),
         ...(best.imageUrl ? [check('registry', 'Zdjęcie produktu', best.store, 'pass')] : []),
         ...(limitGrosz ? [check('policy', 'Limit ceny produktu', money(limitGrosz), 'pass')] : []),
+        ...(preferBest && limitGrosz && items.length > 1 ? [check('registry', rankingLabel, rankingCriteria, 'pass')] : []),
       ],
       catalog: { total: items.length, items, sources, ...(limitGrosz ? { limitGrosz } : {}) },
     };

@@ -15,6 +15,7 @@ import { assessItem, descriptionSafety } from './safety.ts';
 import { requestedDelivery, search, storeScope, type Match } from './search.ts';
 import { productUrl } from './web-offer.ts';
 import { productQuery, type WebFinder } from './web-search.ts';
+import { wantsBest } from './productRanking.ts';
 
 type PublicProduct = Pick<CatalogOffer, 'store' | 'url' | 'priceGrosz' | 'checkedAt' | 'condition' | 'shippingGrosz'> & {
   title: string; totalGrosz?: number; imageUrl?: string; imageStore?: string;
@@ -138,7 +139,7 @@ export function publicAdvisor(analyze: Analyzer, refresh?: Refresh, webFinder?: 
       signal?.throwIfAborted();
       if (webFinder && (!ranking || (route.kind === 'search' && ranking.reason === 'NO_MATCH'))) {
         const name = productQuery(query, model);
-        if (name && !unsafe(name)) ranking = await webFinder(name, book, { ...filters, signal });
+        if (name && !unsafe(name)) ranking = await webFinder(name, book, { ...filters, ...(wantsBest(query) ? { preferBest: true } : {}), signal });
       }
       signal?.throwIfAborted();
       const products: PublicProduct[] = [];

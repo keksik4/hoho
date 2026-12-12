@@ -155,7 +155,7 @@ export function rankForProfile(items: CatalogItem[], profile: Inspiration, reque
       ranked.splice(0, ranked.length, ...suitable);
     }
   }
-  if (!/\bnajtan|\bnajnizsz\w* cen/.test(request)) {
+  if (!/\bnajtan|\bnajnizsz\w* cen|\bnajlepsz\w* cen|\b(?:cheapest|lowest price|best price)\b/.test(request)) {
     ranked.sort((a, b) => b.priority - a.priority);
   }
   return ranked.map(({ item, match }) => match

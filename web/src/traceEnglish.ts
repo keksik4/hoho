@@ -112,6 +112,8 @@ const messages = new Map<string, string>([
   ['Wartość karty', 'Card value'],
 
   ['Wariant', 'Variant'],
+  ['Dobór do budżetu', 'Budget fit'],
+  ['Modele blisko limitu, cechy i dostępne oceny', 'Models near your limit, features and available ratings'],
   ['Opinie', 'Reviews'],
   ['Brak potwierdzonych ocen', 'No verified ratings'],
   ['Brak zweryfikowanych ocen tego modelu', 'No verified ratings for this model'],

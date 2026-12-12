@@ -5,7 +5,7 @@ import {
   ArrowRight, ChevronLeft, ChevronRight, Gift, LoaderCircle, SearchX, Star, Ticket, ZoomIn, ZoomOut, BadgeCheck, Plus,
 } from 'lucide-react'
 import type { CatalogItem, CatalogOffer, CatalogSearch, GiftUse } from '../../shared/shop.ts'
-import { byOfferPrice, simulatedTotal as total } from '../../shared/shipping.ts'
+import { byOfferPrice, ratingSource, simulatedTotal as total } from '../../shared/shipping.ts'
 import { validCredit } from './checkout.ts'
 import { GlassActionButton, still } from './glass/controls.tsx'
 import { pln as money } from './logic.ts'
@@ -49,7 +49,7 @@ function Checked({ at, compact }: { at: string; compact?: boolean }) {
 }
 
 function Rating({ offer, showSource }: { offer: CatalogOffer; showSource?: boolean }) {
-  const numbers = new Intl.NumberFormat(t('pl-PL', 'en-GB'))
+  const numbers = new Intl.NumberFormat(t('pl-PL', 'en-GB'), { maximumFractionDigits: 1 })
   const { rating, store } = offer
   if (!rating) return <span className="catalog-rating" title={t('Sklep nie podał oceny w zestawieniu', 'No rating provided by the store')}>{t('Brak ocen', 'No ratings')}</span>
   return (
@@ -152,7 +152,7 @@ function Card({ item, prepare, disabled, limit, maxDeliveryDays, people }: CardP
   const offers = [...item.offers].sort(byOfferPrice)
   const offer = offers.find(o => o.safety?.status !== 'blocked')
   const quote = offer ? limit ?? total(offer) : undefined
-  const rated = offers.find(o => o.rating)
+  const rated = ratingSource(offers, limit)
   const { suggestion } = item
   const index = suggestion?.personIndex
   const person = index !== undefined && Number.isSafeInteger(index) && index >= 0 ? people?.[index]?.trim() : undefined

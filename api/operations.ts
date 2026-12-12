@@ -141,9 +141,8 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
         check('registry', 'Porównane sklepy', `${product.deals.length} · wybrano ${deal.merchant}`, 'pass'),
         ...(deal.coupon ? [check('policy', 'Kod sHoHop', deal.coupon.code + ' · −' + money(deal.coupon.discountGrosz), 'pass')] : []),
         delivery(deal), budgetCheck(deal.totalGrosz, intent.limitGrosz),
-        ...cards.map(card => check('registry', 'Karta ' + card.title,
-          card.id === gift?.itemId ? giftPayment(gift)
-            : card.merchant === deal.merchant ? 'Wybrano korzystniejszą kartę' : 'Inny sklep',
+        ...cards.filter(card => card.merchant === deal.merchant).map(card => check('registry', 'Karta ' + card.title,
+          card.id === gift?.itemId ? giftPayment(gift) : 'Wybrano korzystniejszą kartę',
           card.id === gift?.itemId ? 'pass' : 'warn')),
       ],
     };
