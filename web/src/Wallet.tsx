@@ -3,6 +3,7 @@ import { ArrowRight, ChevronRight, History, Info, Package, WalletCards } from 'l
 import type { Evidence, Item, Snapshot } from '../../shared/shop.ts'
 import { giftStore } from './checkout.ts'
 import { ReceiptCard } from './Payment.tsx'
+import { CardPrint } from './art/CardPrint.tsx'
 import { activity, names, pln, reasons } from './logic.ts'
 import { Checks, decisions, Modal } from './ui.tsx'
 import './wallet.css'
@@ -31,6 +32,7 @@ function GiftFace({ item }: { item: Item }) {
   const name = giftStore(item)
   return (
     <span className="wallet-gift-face" data-store={name}>
+      <CardPrint music={name === 'Media Expert'} />
       {name === 'Empik' ? <img className="gift-wordmark" src="/payment/empik.svg" width="72" height="26" alt="Empik" />
         : name === 'Media Expert' ? <span className="gift-me">media<span> expert</span></span>
         : <span className="gift-issuer">{name ?? item.title}</span>}
@@ -105,7 +107,7 @@ function WalletView({ snapshot, compact = false, onTransfer, disabled, manage, u
                   aria-haspopup="dialog" onClick={() => setDialog({ id: item.id })}>
                   <span className="sr-only">Karta podarunkowa </span>
                   <GiftFace item={item} />
-                  {comparing && <span className="gift-match">{matchedId === item.id ? 'Pasuje do oferty' : 'Poza ofertą'}</span>}
+                  {comparing && <span className="gift-match">{matchedId === item.id ? 'Pasuje' : 'Nie pasuje'}</span>}
                 </button>
               ))}
             </div>

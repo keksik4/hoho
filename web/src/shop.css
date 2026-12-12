@@ -1,0 +1,136 @@
+/* Presentation tools are a native popover, outside the path to a purchase. */
+.utility-menu {
+  margin: 0;
+  position: fixed;
+  inset: calc(var(--bar) - 5px) max(3.2vw,calc((100vw - 1430px) / 2)) auto auto;
+  width: min(292px,94vw);
+  background: white;
+  color: var(--ink);
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 11px 50px #12254124;
+}
+.utility-menu:popover-open { display: grid; animation: appear .24s var(--ease) backwards }
+.utility-menu button { justify-content: flex-start; font-size: 15px; padding: 7px 12px; min-height: 45px }
+.utility-menu button:hover { background: var(--paper); color: var(--blue) }
+.utility-menu button::after { display: none }
+.bar:has(.utility-menu:popover-open) .tools-toggle::after { display: none }
+.bar .season-toggle { margin-left: 5px }
+.season-toggle svg { width: 23px; height: 23px; animation: turn-on .55s var(--spring) }
+@keyframes turn-on { from { transform: rotate(-83deg) scale(.5); opacity: 0 } }
+.bar .icon.season-toggle:hover svg { animation: none; transform: rotate(30deg) }
+.bar .season-toggle svg { transition: transform .42s var(--spring) }
+
+/* Keep an identical outer edge for the illustration, assistant and cards. */
+.app[data-example=home][data-inside=false] .user-view { --cols: minmax(0,1.66fr) minmax(0,1fr); --room: clamp(20px,2.1cqi,30px) }
+@container view (min-width:801px) {
+  .app[data-example=home][data-inside=false] :is(.desk,.welcome) { grid-template-columns: var(--cols); gap: var(--room) }
+  .app[data-inside=false] .welcome { margin-bottom: var(--room) }
+  .app[data-inside=false] .street-view { height: clamp(162px,29svh,256px); mask-image: none }
+  .app[data-inside=false] .scene-box { max-width: none; height: clamp(175px,35svh,320px); width: 100%; aspect-ratio: auto }
+  .app[data-example=home][data-inside=false]:is([data-result],:not([data-step=assist])) .welcome { min-height: 100px; margin-bottom: 15px }
+  .app[data-example=home][data-inside=false]:is([data-result],:not([data-step=assist])) .street-view { height: clamp(98px,16svh,145px) }
+  .hello { padding-left: 1.1cqi }
+  .app[data-inside=false] .hello h1 { font-size: clamp(50px,6.35cqi,78px); line-height: .96 }
+  .app[data-example=home]:is([data-result],:not([data-step=assist])) .hello h1 { font-size: clamp(32px,3.8cqi,47px) }
+}
+@media (min-width:961px) {
+  .app[data-example=home][data-inside=false][data-step=assist]:not([data-result]) main { margin-top: clamp(17px,4.4svh,70px) }
+  .app[data-example=home][data-inside=true][data-step=assist]:not([data-result]) main { margin-top: 14px }
+  .app[data-inside=true] .monitor-body { max-height: calc(100svh - var(--bar) - 48px) }
+}
+@container view (min-width:801px) and (max-width:980px) {
+  .app[data-example=home][data-inside=false] :is(.desk,.welcome) { --cols: minmax(0,1.55fr) minmax(0,1fr) }
+}
+@media (min-width:961px) and (max-height:690px) {
+  .app[data-example=home][data-inside=false][data-step=assist]:not([data-result]) main { margin-top: 15px }
+  .app[data-inside=false] .welcome { margin-bottom: 15px }
+  .app[data-inside=false] .street-view { height: clamp(118px,26svh,166px) }
+  .app[data-inside=false] .hello h1.winter-title { font-size: clamp(46px,8.5svh,60px) }
+}
+@media (max-width: 760px) {
+  .app[data-example=home] .bar { grid-template-columns: 1fr auto; gap: 0; padding-block: 8px 0 }
+  .app[data-example=home] .home-tools { grid-area: 2 / 1 / 3 / -1; justify-self: start }
+  .app[data-example=home] .home-tools button { min-height: 35px }
+  .app[data-example=home] .controls { display: contents }
+  .app[data-example=home] .bar { grid-template-columns: 1fr repeat(4,auto); column-gap: 4px }
+  .app[data-example=home] .controls .peek { grid-column: 3 / 6; grid-row: 2; justify-self: end; padding: 0 10px; height: 33px; min-height: 33px; margin: 3px 0 }
+  .app[data-example=home] .controls .peek span { display: inline }
+  .app[data-example=home] .controls .peek::after { display: none }
+  .app:not([data-example=home]) .account svg:first-child { display: none }
+  .app:not([data-example=home]) .account select { padding: 5px 25px 5px 8px }
+}
+@media (max-width: 420px) {
+  .bar .season-toggle { margin-left: 0 }
+  .app[data-example=home] .bar { column-gap: 1px }
+  .bar .brand { font-size: 17px }
+  .app:not([data-example=home]) .back-tools .brand { font-size: 0; gap: 0; min-width: 34px }
+  .app:not([data-example=home]) .back-tools { gap: 4px }
+}
+@media (max-width: 350px) {
+  .app[data-example=home] .brand .season-mark { display: none }
+  .app[data-example=home] .bar .brand { font-size: 17px }
+  .bar .icon { width: 32px }
+}
+@container view (max-width:800px) {
+  .app[data-example=home] .street-view { mask-image: none; border-radius: 19px }
+  .app[data-example=home] .hello { place-items: center }
+  .app[data-example=home] .hello br { display: none }
+  .app[data-example=home] .hello em { margin-left: .18em }
+  .app[data-example=home] .hello .winter-title { font-size: clamp(22px,7cqi,42px); text-align: center }
+}
+
+/* The + belongs to the prompt. No personal data is submitted in a text draft. */
+.query-field { display: grid; gap: 7px; padding: 11px 13px; border: 1.5px solid var(--line); border-radius: 17px; min-width: 0 }
+.query-field:focus-within { border-color: var(--blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 8%, transparent) }
+.prompt .query-field .composer { padding: 1px 3px; background: transparent }
+.prompt .query-field .composer textarea { min-height: 2.75em; font-size: clamp(17px,1.62cqi,21px) }
+.who-line, .chosen-people, .who-avatars, .who-picker { display: flex; align-items: center }
+.who-line { justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.who-picker { position: relative; margin-left: auto; border-radius: 99px }
+.who-picker .family-plus { margin: 0; min-height: 43px; padding: 5px 10px; background: #edf2ff; transition: background .22s, transform .38s var(--spring) }
+.who-picker[data-selected=false] .family-plus { padding-left: 82px }
+.who-picker[data-selected=false] .family-plus::before { content: 'Dla kogo?'; font-weight: 660; font-size: 15px; padding: 0 8px 0 4px }
+.who-picker .family-plus:hover { transform: translateY(-2px); background: #e4ecff }
+.who-avatars { position: absolute; left: 9px; pointer-events: none; isolation: isolate; z-index: 1 }
+.who-avatars > span { display: block; width: 31px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px #fff; transition: transform .38s var(--spring) }
+.who-avatars > span + span { margin-left: -10px }
+.who-picker:hover .who-avatars > span { transform: translateY(-4px) rotate(-8deg) }
+.who-picker:hover .who-avatars > span:nth-child(2) { transform: translateY(-8px); transition-delay: .04s }
+.who-picker:hover .who-avatars > span:nth-child(3) { transform: translateY(-4px) rotate(8deg); transition-delay: .08s }
+.chosen-people { gap: 6px; flex-wrap: wrap }
+.chosen-person { max-width: 100%; border: 1px solid var(--line); padding: 5px 10px; border-radius: 30px; background: white; font-size: 14px; min-height: 34px }
+.chosen-person span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 18ch }
+.chosen-person svg { width: 15px }
+.people-limit { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px }
+.who-line .return-search { font-size: 14px }
+.query-field .meter { margin-block: 11px }
+.app .trade > .prompt .request-actions .action { width: 100%; --diam: 47px }
+.app .prompt .catalog { border: 0; margin: 0; padding: 0; gap: 6px }
+.prompt .catalog-item { background: var(--paper); min-width: 0 }
+@container view (max-width:540px) {
+  .app .prompt .query-field { padding: 8px; gap: 4px }
+  .who-picker[data-selected=false] .family-plus { padding-left: 63px }
+  .who-avatars > span { width: 24px }
+  .who-avatars > span + span { margin-left: -8px }
+  .who-line { gap: 3px }
+  .who-line .filter-button { font-size: 13px; padding: 4px 8px }
+  .who-picker[data-selected=false] .family-plus::before { font-size: 14px; padding-inline: 3px }
+  .app .prompt .catalog { gap: 4px }
+  .app .prompt .catalog-item { min-height: 49px; font-size: 11px }
+}
+@container view (max-width:363px) {
+  .who-line .filter-button { width: 38px; gap: 0; font-size: 0 }
+  .who-line .return-search { font-size: 0; gap: 0; min-width: 36px }
+  .who-line .return-search svg { width: 21px }
+  .who-line .filter-button[data-filtered=true] { border-color: currentColor }
+  .app .prompt .catalog-item { font-size: 10.5px }
+}
+.journey-guest {
+  position: absolute; bottom: 7%; right: 9%; height: 72%; aspect-ratio: 1;
+  display: grid; place-items: center; pointer-events: none; font-weight: 720; font-size: 32px;
+  animation: appear .5s var(--spring) backwards;
+}
+.journey-guest .family-portrait { width: 74%; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px #fff }
+.store-preview svg.lucide-external-link { display: none }

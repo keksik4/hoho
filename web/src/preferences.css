@@ -92,3 +92,215 @@ dialog.preferences {
 @media (max-width: 350px) and (max-height: 680px) {
   .pref-street { display: none }
 }
+
+.preferences[data-season=classic] .agent-journey {
+  --j-cover: 0;
+  --j-flowers: 1;
+  --j-paving: #ddbe9f;
+}
+.preferences[data-season=classic] .j-cap { display: none }
+
+/* The winter welcome folds into a short illustrated header on small screens. */
+dialog.preferences[data-season=winter][open] {
+  --outline: #64172b;
+  --ivory: #fff9f1;
+  --pine: #075941;
+  --cranberry: #b31f3d;
+  color: #431e27;
+  background: var(--ivory);
+  border: 3px solid var(--outline);
+  box-shadow: 0 5px 0 var(--outline), 0 24px 70px -18px #56172b47;
+}
+.preferences[data-season=winter]::backdrop { background: #fff4e5cf; backdrop-filter: blur(13px) }
+.preferences[data-season=winter] {
+  .pref-start {
+    position: relative;
+    background: linear-gradient(160deg, #d6edf9, #eff9f7 65%);
+    grid-template-rows: auto auto 1fr auto;
+    align-content: stretch;
+    gap: 0;
+    border-right: 3px solid var(--outline);
+    padding: 28px 0 0;
+  }
+  .pref-start .brand { font-size: 23px }
+  .pref-welcome { margin: 30px 0 12px }
+  .pref-start h2 {
+    display: block;
+    font-size: clamp(42px, 5.3vw, 56px);
+    font-weight: 780;
+    line-height: .96;
+    margin-bottom: 0;
+  }
+  .pref-start h2 em { display: block; width: fit-content }
+  .pref-start > p {
+    position: relative;
+    background: var(--ivory);
+    font-size: 14px;
+    line-height: 1.3;
+    text-align: center;
+    text-wrap: balance;
+    padding-block: 0 22px;
+  }
+  .pref-garland { position: absolute; right: 0; top: 0; width: 40%; pointer-events: none }
+  .pref-bauble { transform-box: fill-box; transform-origin: 50% 0; animation: pref-swing 3.2s ease-in-out infinite alternate }
+  .pref-bauble + .pref-bauble { animation-delay: -2s; animation-duration: 2.4s }
+  .pref-street {
+    display: block; position: relative; isolation: isolate;
+    height: auto; min-height: 215px; mask: none; pointer-events: none;
+  }
+  .pref-woods, .pref-snowbank { position: absolute; left: 0; bottom: 0; width: 100%; height: 100% }
+  .pref-portrait { position: absolute; bottom: 4%; animation: pref-rise .58s .1s var(--spring) backwards }
+  .pref-portrait:nth-of-type(1) { width: 46%; left: -4% }
+  .pref-portrait:nth-of-type(2) { width: 52%; left: 22%; animation-delay: .18s }
+  .pref-portrait:nth-of-type(3) { width: 40%; right: -2%; animation-delay: .26s }
+  .pref-snowbank { height: 21%; bottom: -1px }
+  .pref-surprise {
+    position: absolute; top: 1%; right: 8%; width: 14%; aspect-ratio: 1;
+    display: grid; place-items: center; transform: rotate(12deg);
+    background: white; border-radius: 50%; border: 3px solid var(--outline);
+    box-shadow: 0 3px 0 var(--outline);
+    animation: pref-pop .46s var(--spring);
+  }
+  .pref-surprise .pref-art { width: 77%; height: auto }
+
+  .pref-form { padding: 22px clamp(19px, 2.3vw, 32px) 16px; gap: clamp(16px, 2.6svh, 24px) }
+  .pref-heading, .pref-form legend {
+    color: var(--outline); font: 740 21px/1.1 var(--display); letter-spacing: -.025em;
+  }
+  .pref-form legend { margin-bottom: 11px }
+  .plain { color: var(--cranberry); font-family: 'DM Sans Variable', sans-serif; font-weight: 680 }
+  .pref-heading .plain { padding-inline: 12px; border-radius: 20px; font-size: 15px }
+  .pref-heading .plain:hover { background: #fae3e1; text-decoration: none }
+  .pref-choices { gap: 12px }
+  .pref-choices button {
+    font-size: 16px;
+    font-weight: 740;
+    color: var(--outline);
+    min-height: 106px;
+    gap: 5px;
+    line-height: 1.2;
+    background: white;
+    border: 2.5px solid var(--outline);
+    border-radius: 16px;
+    box-shadow: 0 3px 0 var(--outline);
+  }
+  .pref-choices .pref-art { width: 65px; height: auto; stroke-width: 4; transition: transform .36s var(--spring) }
+  .pref-choices.categories { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px }
+  .pref-choices.categories button {
+    padding: 5px 0; min-height: 82px; font-size: clamp(11px, 1.35vw, 13px);
+    flex-direction: column; border-radius: 13px; letter-spacing: -.025em;
+  }
+  .categories .pref-art { width: 41px; height: auto }
+  .pref-choices button:hover { transform: translateY(-2px); background: #fff0d0 }
+  .pref-choices button:hover .pref-art { transform: translateY(-2px) rotate(-8deg) }
+  .pref-choices button[aria-pressed=true] {
+    background: #d3f0de; color: var(--pine); border-color: var(--pine);
+    box-shadow: 0 3px 0 var(--pine);
+  }
+  .pref-choices button[aria-pressed=true] > svg { animation: pref-pop .36s var(--spring) }
+  .pref-choices button > .pref-check {
+    top: -6px; right: -5px; width: 21px; height: 21px; border-radius: 50%;
+    background: var(--pine); color: white; stroke-width: 3.5; padding: 3px;
+  }
+  .pref-used {
+    min-height: 38px; width: fit-content; color: var(--outline); font-weight: 640;
+  }
+  .pref-used > span::first-letter { text-transform: uppercase }
+  .pref-used input {
+    appearance: none; width: 45px; height: 26px; padding: 2px; border: 2.5px solid var(--outline);
+    border-radius: 30px; background: white; cursor: pointer; transition: background .2s;
+  }
+  .pref-used input::before {
+    content: ''; display: block; height: 100%; aspect-ratio: 1; border-radius: 50%;
+    background: var(--outline); transition: transform .32s var(--spring);
+  }
+  .pref-used input:checked { background: var(--pine); border-color: var(--pine) }
+  .pref-used input:checked::before { background: white; transform: translateX(19px) }
+  .pref-actions { gap: 9px }
+  .pref-save {
+    background: var(--pine); border: 2.5px solid #063c30; box-shadow: 0 3px 0 #063c30;
+    min-height: 54px; font-weight: 720; font-size: 18px; border-radius: 15px;
+  }
+  .pref-save svg { color: #ffda7c; stroke-width: 2.8 }
+  .pref-save:hover { background: #096f4f }
+  :is(.pref-save, .pref-choices button):active:enabled { transform: translateY(3px); box-shadow: none }
+}
+@keyframes pref-swing { from { transform: rotate(-5deg) } to { transform: rotate(6deg) } }
+@keyframes pref-rise { from { opacity: 0; transform: translateY(28px) } }
+@keyframes pref-pop { from { opacity: 0; transform: rotate(-24deg) scale(.64) } }
+
+@media (max-width: 760px) {
+  .preferences[data-season=winter] {
+    .pref-start {
+      grid-template-columns: 46% 54%;
+      grid-template-rows: auto 1fr auto;
+      border-right: 0;
+      padding-top: 12px;
+    }
+    .pref-start .brand { grid-column: 1/-1; font-size: 19px; margin-bottom: 8px }
+    .pref-garland { display: none }
+    .pref-welcome { align-self: center; padding: 0 0 14px 16px; margin: 0; z-index: 1 }
+    .pref-start .pref-welcome h2 { font-size: clamp(20px,6.15vw,32px); line-height: 1.02 }
+    .pref-street { min-height: 0; aspect-ratio: 1.8 }
+    .pref-woods { mask: linear-gradient(90deg, transparent, black 20%) }
+    .pref-surprise { top: -19%; left: 11%; width: 16%; border-width: 2px; box-shadow: 0 2px 0 var(--outline) }
+    .pref-snowbank { display: none }
+    .pref-portrait { bottom: -4% }
+    .pref-start > p {
+      grid-column: 1/-1; border-top: 2.5px solid var(--outline); padding: 9px 16px 0;
+      font-size: 13px; text-wrap: balance;
+    }
+    .pref-form { padding: 16px; gap: 16px }
+    .pref-heading { top: 8px; right: 9px }
+    .pref-heading .plain { min-height: 36px }
+    .pref-form legend { font-size: 17px; margin-bottom: 9px }
+    .pref-choices { gap: 9px }
+    .pref-choices button { min-height: 79px; font-size: 14px; gap: 2px; border-radius: 13px }
+    .pref-choices .pref-art { width: 48px }
+    .pref-choices.categories { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 10px 7px }
+    .pref-choices.categories button {
+      grid-column: span 2; min-height: 60px; padding: 4px 0; font-size: 13px;
+    }
+    .pref-choices.categories button:nth-child(n+4) { grid-column: span 3; flex-direction: row; gap: 8px; min-height: 46px }
+    .categories .pref-art { width: 32px }
+    .pref-choices button > .pref-check { width: 18px; height: 18px; padding: 2px }
+    .pref-save { min-height: 48px; font-size: 16px }
+    .pref-actions { gap: 7px }
+  }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .preferences[data-season=winter] {
+    .pref-form { padding: 11px 12px 7px; gap: 11px }
+    .pref-start .brand { font-size: 17px; padding-inline: 14px; margin-bottom: 12px }
+    .pref-start > p { font-size: 12px; padding-top: 6px }
+    .pref-welcome { padding-left: 12px }
+    .pref-street { width: min(100%, 164px); justify-self: center }
+    .pref-portrait { max-width: 98px }
+    .pref-choices button { min-height: 64px }
+    .pref-choices .pref-art { width: 39px }
+    .pref-choices.categories button { min-height: 51px }
+    .pref-choices.categories button:nth-child(n+4) { min-height: 42px }
+    .categories .pref-art { width: 27px }
+    .pref-form legend { font-size: 15px; margin-bottom: 7px }
+    .pref-actions { gap: 4px }
+    .pref-actions .plain { min-height: 34px }
+    .pref-save { min-height: 42px; padding-block: 8px }
+    .pref-used { min-height: 32px }
+  }
+}
+@media (forced-colors: active) {
+  .preferences[data-season=winter] .pref-used input { appearance: auto; width: 22px; height: 22px; padding: 0 }
+  .preferences[data-season=winter] .pref-used input::before { display: none }
+  .preferences[data-season=winter] button[aria-pressed=true] { border-color: Highlight }
+}
+.preferences[data-paused=true], .preferences[data-paused=true]::backdrop,
+.preferences[data-paused=true] *, .preferences[data-paused=true] *::before {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .preferences, .preferences::backdrop, .preferences *, .preferences *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

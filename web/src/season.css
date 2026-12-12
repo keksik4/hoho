@@ -1,13 +1,22 @@
-.brand .season-mark { flex: none; width: 1.65em; height: 1.65em }
+.brand .season-mark {
+  flex: none;
+  width: 1.65em;
+  height: 1.65em;
+  background: url('/safe-shohop.svg') center / contain no-repeat;
+}
 .season-name {
   display: inline-block;
-  color: var(--ink);
+  color: #71142c;
   font-weight: 760;
   letter-spacing: -.045em;
   line-height: 1.15;
   white-space: nowrap;
 }
-.season-accent { display: inline-block; position: relative; color: #be2141 }
+.season-accent { display: inline-block; position: relative; color: #b31f3d }
+[data-season="classic"] .season-mark { background-image: url('/safe-shohop-classic.svg') }
+[data-season="classic"] .season-name { color: #151d32 }
+[data-season="classic"] .season-accent { color: #2a4ad7 }
+[data-season="classic"] :is(.season-snow, .season-cap) { display: none }
 .season-cap {
   position: absolute;
   width: 1.05em;
@@ -19,6 +28,8 @@
   pointer-events: none;
 }
 .season-snow {
+  --page-width: var(--content);
+  --edge: max(0px, calc((100% - var(--page-width)) / 2));
   position: fixed;
   inset: 0;
   z-index: -1;
@@ -27,21 +38,45 @@
   overflow: hidden;
   pointer-events: none;
   user-select: none;
-  color: #6d8dbe;
-  mask-image: linear-gradient(90deg, #000, #0008 26%, #0007 70%, #000);
 }
-.season-near { --fall: 410px; --sway: 19px; --period: 21s; opacity: .24 }
-.season-far { --fall: 205px; --sway: -12px; --period: 17s; opacity: .2 }
-.season-snow > rect {
+.app:not([data-example=home])[data-inside=false] .season-snow { --page-width: min(93vw, 1140px) }
+.app[data-inside=true] .season-snow { --page-width: min(95vw, 1640px) }
+.season-crystals {
+  display: block;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(90deg, #000 var(--edge), #0001 calc(var(--edge) + 52px),
+    #0001 calc(100% - var(--edge) - 52px), #000 calc(100% - var(--edge)));
+}
+.season-near { --fall: 410px; --sway: 19px; --period: 21s; opacity: .37 }
+.season-far { --fall: 205px; --sway: -12px; --period: 17s; opacity: .3 }
+.season-crystals > rect {
   x: -24px;
   y: calc(-1 * var(--fall));
   width: calc(100% + 48px);
   height: calc(100% + var(--fall));
 }
+@media (min-width: 1200px) {
+  .app[data-inside=false] .season-snow::before,
+  .app[data-inside=false] .season-snow::after {
+    content: '';
+    position: absolute;
+    top: var(--bar);
+    width: clamp(0px, calc(var(--edge) - 14px), 194px);
+    aspect-ratio: 200 / 250;
+    background: url('/safe-shohop-fir.svg') left top / 200% 100% no-repeat;
+  }
+  .season-snow::before { left: 0 }
+  .app[data-inside=false] .season-snow::after { right: 0; background-position: right top }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .brand .season-mark { transition: transform .38s var(--spring) }
+  .app:not(.paused) .brand:hover .season-mark { transform: rotate(7deg) translateY(-1px) }
   .app:not(.paused) .brand .season-cap { transition: transform .38s var(--spring) }
   .app:not(.paused) .brand:hover .season-cap { transform: translateY(-.1em) rotate(-5deg) }
-  .season-snow[data-paused="false"] > rect { animation: season-fall var(--period) linear infinite }
+  .season-crystals > rect { animation: season-fall var(--period) linear infinite }
+  /* Keep each layer in place when the global pause clears other animations. */
+  .season-snow[data-paused="true"] rect { animation: season-fall var(--period) linear infinite paused !important }
 }
 @keyframes season-fall {
   50% { transform: translate(var(--sway), calc(var(--fall) / 2)) }

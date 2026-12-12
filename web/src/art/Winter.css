@@ -1,6 +1,14 @@
-.agent-journey[data-winter] {
+.agent-journey[data-gift-plan] {
   background: linear-gradient(178deg, #8099ca 0%, #bed2ee 24%, #ffdbcb 48%, #f5e1dc 68%);
 }
+.agent-journey[data-winter]:not([data-gift-plan],[data-place=verify]) {
+  background: linear-gradient(180deg, #9bd9ed 0%, #d7eff8 34%, #ffedcd 60%);
+}
+.agent-journey .j-tram.wj-tram { animation-delay: -10.6s }
+.wj-tree-star { animation: wj-glow 4.1s -.97s ease-in-out infinite }
+.wj-lamp-glow { animation: wj-twinkle 4.4s ease-in-out infinite }
+.wj-parent { transform-origin: 0 -88px; animation: wj-nod 7.7s ease-in-out infinite }
+.wj-wave { transform-origin: -12px -47px; animation: wj-wave 5.7s ease-in-out infinite }
 .wj-snow { animation: wj-fall 10s linear infinite }
 .wj-near { animation-duration: 6s; animation-delay: -1.7s }
 .wj-light { animation: wj-glow 3.8s ease-in-out infinite }
@@ -31,6 +39,13 @@
   95%, 100% { opacity: 0; transform: translate(18px, -12px) scale(1.2) }
 }
 @keyframes wj-glow { 32%, 76% { fill: #ffba52 } 52% { fill: #fffcd7 } }
+@keyframes wj-twinkle { 40% { opacity: .8 } 67%, 90% { opacity: .12 } }
+@keyframes wj-nod { 24%, 72% { transform: none } 46%, 56% { transform: rotate(-8deg) } }
+@keyframes wj-wave {
+  0%, 45%, 100% { transform: none }
+  9%, 25% { transform: rotate(20deg) }
+  17%, 34% { transform: rotate(-12deg) }
+}
 @keyframes wj-shine { 38%, 81% { opacity: .46 } 58% { opacity: 1 } }
 @keyframes wj-study {
   0%, 42%, 100% { transform: none }

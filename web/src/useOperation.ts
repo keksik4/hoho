@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CheckoutMethod } from './checkout.ts'
-import type { RequestBody, Result, Snapshot } from '../../shared/shop.ts'
+import type { CatalogItem, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { matches } from './logic.ts'
 import type { WalletChange } from './useWalletSync.ts'
@@ -15,6 +15,9 @@ export function useOperation(
   const [requests] = useState(latestRequest)
   const [phase, setPhase] = useState<Phase>()
   const [result, setResult] = useState<Result>()
+  const [listingIndex, focusListing] = useState(0)
+  const [sourceItem, setSourceItem] = useState<CatalogItem>()
+  const focusItem = result?.catalog?.items[listingIndex] ?? result?.catalog?.items[0] ?? sourceItem
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(false)
   const [submitted, setSubmitted] = useState<RequestBody>()
@@ -27,6 +30,8 @@ export function useOperation(
     requests.cancel()
     lock.current = false
     setResult(undefined)
+    setSourceItem(undefined)
+    focusListing(0)
     setPhase(undefined)
     setError('')
     setRefresh(false)
@@ -42,6 +47,10 @@ export function useOperation(
     setPhase(command.kind)
     setError('')
     if (command.kind === 'agent') {
+      const intent = command.body.intent
+      const productId = intent.kind === 'buy' ? intent.productId : intent.kind === 'transfer' ? intent.giftProductId : undefined
+      setSourceItem(productId && focusItem?.id === productId ? focusItem : result?.catalog?.items.find(i => i.id === productId))
+      focusListing(0)
       setResult(undefined)
       setSubmitted(command.body)
       notify('request')
@@ -100,7 +109,7 @@ export function useOperation(
   }
 
   return {
-    result, phase, error, refresh, clear, resolve, submitted, syncing,
+    result, phase, focusItem, focusListing, error, refresh, clear, resolve, submitted, syncing,
     ask: (body: RequestBody) => void run({ kind: 'agent', body }),
     writing: phase !== undefined && phase !== 'agent',
   }

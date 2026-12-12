@@ -15,6 +15,7 @@ import './catalog.css'
 
 type Props = {
   catalog: CatalogSearch
+  onFocusItem?: (index: number) => void
   prepare: (id: string, title: string, limitGrosz: number) => void
   disabled?: boolean
   people?: string[]
@@ -268,11 +269,11 @@ function Sources({ catalog }: { catalog: CatalogSearch }) {
   </>
 }
 
-function Carousel({ catalog, prepare, disabled, people }: Props) {
+function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
   const id = useId()
   const list = useRef<HTMLOListElement>(null)
   const [{ start, shown }, setRange] = useState({ start: 0, shown: 1 })
-  const items = catalog.items.slice(0, 6)
+  const items = catalog.items
   const count = items.length
 
   useLayoutEffect(() => {
@@ -296,6 +297,7 @@ function Carousel({ catalog, prepare, disabled, people }: Props) {
     }
   }, [count])
 
+  useLayoutEffect(() => onFocusItem?.(start), [start, onFocusItem])
   const end = Math.min(count, start + shown)
   const maximum = count - shown
   const label = (shown > 1 ? start + 1 + '–' + end : String(end)) + ' z ' + count
@@ -323,7 +325,9 @@ function Carousel({ catalog, prepare, disabled, people }: Props) {
         tabIndex={maximum > 0 ? 0 : -1}
         aria-label="Wyniki wyszukiwania">
         {items.map((item, index) => (
-          <li key={item.id + ':' + index} inert={index < start || index >= end}>
+          <li key={item.id + ':' + index} inert={index < start || index >= end}
+            onPointerEnter={() => onFocusItem?.(index)} onFocusCapture={() => onFocusItem?.(index)}
+            onPointerDown={() => onFocusItem?.(index)}>
             <Card item={item} prepare={prepare} disabled={disabled} limit={catalog.limitGrosz} people={people} />
           </li>
         ))}
@@ -363,5 +367,5 @@ export function CatalogResults(props: Props) {
     </div>
     <Sources catalog={props.catalog} />
   </div>
-  return <Carousel key={items.slice(0, 6).map(item => item.id).join('/')} {...props} />
+  return <Carousel key={items.map(item => item.id).join('/')} {...props} />
 }

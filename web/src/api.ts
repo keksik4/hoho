@@ -32,7 +32,7 @@ function isItem(v: unknown): v is Item {
 }
 
 function isDeal(v: unknown): v is Deal {
-  return record(v) && string(v.dealId) && string(v.merchant) && amount(v.baseGrosz)
+  return record(v) && string(v.dealId) && string(v.merchant) && !!v.merchant.trim() && amount(v.baseGrosz)
     && amount(v.shippingGrosz) && amount(v.totalGrosz) && v.baseGrosz + v.shippingGrosz === v.totalGrosz
     && amount(v.deliveryDays) && v.deliveryDays > 0 && amount(v.version)
     && (v.url === undefined || validUrl(v.url))
@@ -55,7 +55,7 @@ function validUrl(value: unknown) {
 
 function validRating(v: unknown) {
   return record(v) && typeof v.score === 'number' && Number.isFinite(v.score)
-    && v.score >= 0 && v.score <= 5 && amount(v.count) && v.count > 0
+    && v.score > 0 && v.score <= 5 && amount(v.count) && v.count > 0
 }
 
 const isDay = (v: unknown): v is string => string(v) && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v))
@@ -80,7 +80,7 @@ function isChristmasPlan(v: unknown): v is ChristmasPlan {
 }
 
 function isListing(v: unknown): v is CatalogOffer {
-  return record(v) && string(v.store) && validUrl(v.url) && amount(v.priceGrosz) && v.priceGrosz > 0
+  return record(v) && string(v.store) && !!v.store.trim() && validUrl(v.url) && amount(v.priceGrosz) && v.priceGrosz > 0
     && (v.shippingGrosz === undefined || amount(v.shippingGrosz))
     && (v.imageUrl === undefined || validUrl(v.imageUrl))
     && (v.rating === undefined || validRating(v.rating))
@@ -88,9 +88,18 @@ function isListing(v: unknown): v is CatalogOffer {
     && validDate(v.checkedAt)
 }
 
+function validSuggestion(v: unknown, offers: CatalogOffer[]) {
+  if (!record(v) || !string(v.reason) || !v.reason.trim()) return false
+  // The inspiration request supports one recipient and up to seven additional profiles.
+  if (v.personIndex !== undefined && (!amount(v.personIndex) || v.personIndex >= 8)) return false
+  return v.gift === undefined || offers.some(offer =>
+    validCredit(v.gift, offer.priceGrosz + (offer.shippingGrosz ?? 0), offer.store))
+}
+
 function isCatalogItem(v: unknown): v is CatalogItem {
   return record(v) && string(v.id) && string(v.title) && string(v.brand) && string(v.category)
     && list(v.features, string) && list(v.offers, isListing) && v.offers.length > 0
+    && (v.suggestion === undefined || validSuggestion(v.suggestion, v.offers))
 }
 
 function isCatalog(v: unknown): v is CatalogSearch {
@@ -191,6 +200,15 @@ function forAccount(user: Session) {
   return (value: unknown): value is Snapshot => isSnapshot(value) && value.wallet.user === user
 }
 
+function forRequest({ intent }: RequestBody): Validator<Result> {
+  if (intent.kind !== 'assist' || !intent.inspiration) return isResult
+  const people = 1 + (intent.inspiration.others?.length ?? 0)
+  return (value: unknown): value is Result => isResult(value) && (!value.catalog || value.catalog.items.every(item => {
+    const index = item.suggestion?.personIndex
+    return index === undefined || index < people
+  }))
+}
+
 function forConfirmation(method?: CheckoutMethod, giftItemId?: string) {
   return (value: unknown): value is Result => {
     if (!isResult(value) || value.proposal) return false
@@ -207,7 +225,7 @@ export const api = {
   state: (signal?: AbortSignal) => request('state', isSnapshot, undefined, signal),
   reset: () => request('reset', forAccount('max'), {}),
   session: (user: Session) => request('session', forAccount(user), { user }),
-  agent: (body: RequestBody, signal?: AbortSignal) => request('agent', isResult, body, signal),
+  agent: (body: RequestBody, signal?: AbortSignal) => request('agent', forRequest(body), body, signal),
   confirm: (proposalId: string, method?: CheckoutMethod, giftItemId?: string) => request('confirm', forConfirmation(method, giftItemId),
     { proposalId, ...(method ? { method } : {}), ...(giftItemId ? { giftItemId } : {}) }),
   cancel: (proposalId: string) => request('cancel', forCancellation, { proposalId }),

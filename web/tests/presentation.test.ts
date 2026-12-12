@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { CatalogItem, Deal, Offer, Snapshot } from '../../shared/shop.ts'
-import { christmasRequest, exampleRequest, giftPrompt, headphoneQuote, headphoneSearch, holiday, purchasePrompt, shortcut } from '../src/presentation.ts'
+import { christmasRequest, exampleRequest, giftPrompt, headphoneQuote, headphoneSearch, holiday, inspirationRequest, purchasePrompt, shortcut } from '../src/presentation.ts'
 
 const deal = {
   dealId: 'headphones-1', merchant: 'Fala', baseGrosz: 32_900, shippingGrosz: 2_000,
@@ -24,6 +24,32 @@ const state: Snapshot = {
 const altOne = {
   altKey: true, ctrlKey: false, shiftKey: false, metaKey: false, code: 'Digit1', repeat: false, isComposing: false,
 }
+
+test('gift suggestions keep names and portraits local, with a separate exact limit per person', () => {
+  const people = [
+    { id: 'my-profile', person: 'add', name: 'Local nickname', interests: ['music', 'gaming', 'music'] as ('music' | 'gaming')[] },
+    { id: 'dog', person: 'dog', name: 'My pet', interests: ['pets'] as 'pets'[] },
+  ]
+  const first = inspirationRequest(people.slice(0, 1), 19_999)
+  assert.deepEqual(first?.intent, { kind: 'assist', inspiration: { interests: ['music', 'gaming'], limitGrosz: 19_999 } })
+  const both = inspirationRequest(people, 19_999)
+  assert.deepEqual(both?.intent, {
+    kind: 'assist', inspiration: { interests: ['music', 'gaming'], others: [['pets']], limitGrosz: 19_999 },
+  })
+  assert.doesNotMatch(JSON.stringify(both), /my-profile|Local nickname|dog|add|My pet/)
+  assert.match(both!.message, /199,99 zł na osobę/)
+  assert.equal(people[0]!.interests.length, 3)
+})
+
+test('a malformed selection or budget cannot prepare a gift request', () => {
+  for (const limit of [undefined, 0, .2, -200, Infinity, NaN, 10_000_001]) {
+    assert.equal(inspirationRequest([{ interests: ['home'] }], limit), undefined)
+  }
+  assert.equal(inspirationRequest([], 1), undefined)
+  assert.equal(inspirationRequest([{ interests: [] }], 1), undefined)
+  assert.equal(inspirationRequest(Array.from({ length: 9 }, () => ({ interests: ['pets'] })), 1), undefined)
+  assert.equal(inspirationRequest([{ interests: ['music', 'home', 'gaming', 'pets', 'sport'] }], 1), undefined)
+})
 const listing = {
   store: 'Fala', priceGrosz: 38_701, shippingGrosz: 1_299, url: 'https://fala.example/1', checkedAt: '2026-12-12',
 }

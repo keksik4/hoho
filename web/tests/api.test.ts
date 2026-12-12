@@ -205,16 +205,51 @@ test('public deals validate the source, observation date and pickup or delivery 
 })
 
 test('a shop rating needs a score on the five-point scale and an actual number of reviews', () => {
-  const both = (rating: unknown) => [
+  const views = (rating: unknown) => [
     isResult({ ...search, catalog: { ...catalog, items: [{ ...item, offers: [{ ...listing, rating }] }] } }),
     isResult({ ...quote, proposal: { ...proposal, deal: { ...deal, rating } } }),
     isSnapshot({ ...state, products: [{ ...product, deals: [{ ...deal, rating }] }] }),
   ]
-  for (const score of [4.6, 5]) assert.deepEqual(both({ score, count: 51 }), [true, true, true])
+  for (const score of [4.6, 5]) assert.deepEqual(views({ score, count: 51 }), [true, true, true])
   for (const rating of [
     null, { score: 4 }, { score: '4', count: 1 }, { score: 5.1, count: 7 }, { score: -1, count: 2 },
-    { score: NaN, count: 9 }, { score: 3, count: 0 }, { score: 4, count: 3.5 },
-  ]) assert.deepEqual(both(rating), [false, false, false])
+    { score: 0, count: 1 }, { score: NaN, count: 9 }, { score: 3, count: 0 }, { score: 4, count: 3.5 },
+    { score: 4, count: Number.MAX_SAFE_INTEGER + 1 },
+  ]) assert.deepEqual(views(rating), [false, false, false])
+  const rating = { score: 4.6, count: 3 }
+  const unnamed = { ...listing, store: ' ', rating }
+  assert(!isResult({ ...search, catalog: { ...catalog, items: [{ ...item, offers: [unnamed] }] } }))
+  assert(!isResult({ ...quote, proposal: { ...proposal, deal: { ...deal, merchant: '', rating } } }))
+})
+
+function suggested(suggestion: unknown, offers: CatalogOffer[] = [listing]) {
+  return { ...search, catalog: { ...catalog, items: [{ ...item, offers, suggestion }] } }
+}
+
+test('a gift suggestion needs a reason and may omit the local recipient index', () => {
+  const reason = 'Długi czas pracy przy słuchaniu muzyki.'
+  assert(isResult(suggested({ reason })))
+  for (const personIndex of [0, 1, 7]) assert(isResult(suggested({ reason, personIndex })))
+  for (const invalid of [null, [], 1, {}, { reason: '  ' }, { reason: false }, { reason: { text: reason } }]) {
+    assert(!isResult(suggested(invalid)))
+  }
+  for (const personIndex of [null, '0', -1, 1.5, 8, NaN]) assert(!isResult(suggested({ reason, personIndex })))
+})
+
+test('suggested gift coverage must match both the issuer and the delivered price of one actual offer', () => {
+  const accepts = (gift: unknown, offers?: CatalogOffer[]) =>
+    isResult(suggested({ reason: 'Na długie podróże.', gift }, offers))
+  const otherStore = { ...listing, store: 'Piksel', url: 'https://piksel.example/1' }
+  const cheaper = { ...listing, shippingGrosz: 0 }
+  assert(accepts(partial, [otherStore, listing]))
+  assert(accepts(full))
+  const pickup = { store: listing.store, url: listing.url, priceGrosz: deal.totalGrosz, checkedAt: listing.checkedAt }
+  assert(accepts(partial, [pickup]))
+  assert(!accepts(partial, [otherStore, cheaper]))
+  for (const invalid of [
+    null, {}, { ...partial, dueGrosz: 12_900 }, { ...partial, version: 0 }, { ...full, remainingGrosz: 5_099 },
+    { ...full, itemId: '  ' }, { ...partial, merchant: 'Piksel' },
+  ]) assert(!accepts(invalid))
 })
 
 test('a public search may return a limited page, several conditions or no items at all', () => {
@@ -472,6 +507,32 @@ test('a filtered search forwards stores and used inventory without initiating ch
   const calls = capture(t, () => Response.json(search))
   assert.deepEqual(await api.agent(body), search)
   assertPost(calls, 'agent', body)
+})
+
+test('group suggestions return only indices for the people in this request, without sending names or card data', async t => {
+  const body = {
+    message: 'Szukam pomysłu na prezent do 400 zł.',
+    intent: { kind: 'assist', inspiration: { interests: ['reading'], limitGrosz: 40_000, others: [['music', 'travel']] } },
+  } satisfies RequestBody
+  const reply = suggested({ reason: 'Do słuchania w podróży.', personIndex: 1, gift: partial })
+  const calls = capture(t, () => Response.json(reply))
+  assert.deepEqual(await api.agent(body), reply)
+  assertPost(calls, 'agent', {
+    message: body.message,
+    intent: { kind: 'assist', inspiration: { interests: ['reading'], limitGrosz: 40_000, others: [['music', 'travel']] } },
+  })
+})
+
+test('a suggestion for an absent person cannot be shown under a different local name', async t => {
+  const body = {
+    message: 'Podpowiedz prezent.',
+    intent: { kind: 'assist', inspiration: { interests: ['music'], limitGrosz: 40_000 } },
+  } satisfies RequestBody
+  let reply = suggested({ reason: 'Do słuchania muzyki.', personIndex: 1 })
+  capture(t, () => Response.json(reply))
+  await assert.rejects(api.agent(body), /niepełne dane/)
+  reply = suggested({ reason: 'Do słuchania muzyki.' })
+  assert.deepEqual(await api.agent(body), reply)
 })
 
 test('a Christmas search requests only a comparison and returns neither consent nor a receipt', async t => {

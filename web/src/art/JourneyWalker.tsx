@@ -126,7 +126,7 @@ function Leg({ near, ola }: { near: boolean; ola: boolean }) {
   )
 }
 
-function Arm({ near, shirt }: { near: boolean; shirt: string }) {
+function Arm({ near, shirt, knit }: { near: boolean; shirt: string; knit: boolean }) {
   return (
     <g transform={near ? 'translate(-18 -91)' : 'translate(19 -92)'}>
       <g data-arm={near ? 'near' : 'far'}>
@@ -147,15 +147,17 @@ function Arm({ near, shirt }: { near: boolean; shirt: string }) {
             </g>
           </g>
           <path d="M-11 17Q-17-10 0-11Q13-10 10 16L8 21Q-2 24-11 17Z" fill={shirt} />
+          {knit && <path d="M-10 2l5 5 5-5 5 5 5-5M-9 12H8" fill="none" stroke={cream} strokeWidth="2.6" />}
         </g>
       </g>
     </g>
   )
 }
 
-export function Walker({ person, partner = false, winter = 'festive' }: { person: Account; partner?: boolean; winter?: WinterOutfit }) {
+export function Walker({ person, partner = false, winter = false }: { person: Account; partner?: boolean; winter?: WinterOutfit }) {
   const ola = person === 'ola'
-  const shirt = ola ? '#f47763' : '#4076f5'
+  const knit = winter === 'festive'
+  const shirt = knit ? ola ? '#be4351' : '#24745f' : ola ? '#f47763' : '#4076f5'
   const accent = ola ? '#60d4b9' : sun
   const scarf = ola ? '#49b3a4' : '#e35b4c'
   return (
@@ -166,7 +168,7 @@ export function Walker({ person, partner = false, winter = 'festive' }: { person
         <Leg near ola={ola} />
         <g data-torso="">
           <g className="j-breathe">
-            <Arm near={false} shirt={shirt} />
+            <Arm near={false} shirt={shirt} knit={knit} />
             {ola && <path d="M-40-162Q-68-153-52-126Q-65-110-51-104Q-63-83-37-70L-7-108Z" fill="#70384b"/>}
             <g className="j-pack">
               <rect x="-49" y="-105" width="33" height="51" rx="14" fill={ola ? '#905694' : '#ee824d'} />
@@ -179,13 +181,13 @@ export function Walker({ person, partner = false, winter = 'festive' }: { person
             </g>}
             <path d="M-23-66h48l4 15Q6-44-25-50Z" fill={ola ? '#7470ad' : '#44577d'} />
             <path d="M-25-112Q-38-101-29-86L-32-58Q-4-52 30-58L27-94Q20-118-6-115Z" fill={shirt} />
-            <path d="M-30-65Q-2-58 29-65L30-57Q-3-51-32-57Z" fill={ola ? '#d55952' : '#315bc0'} />
+            <path d="M-30-65Q-2-58 29-65L30-57Q-3-51-32-57Z" fill={knit ? ola ? '#8e3248' : '#1c574e' : ola ? '#d55952' : '#315bc0'} />
             <path d="M-22-106Q-44-98-39-116Q-33-126 0-111Z" fill={shirt} />
             <path d="M4-100v10m9-10v9" stroke={cream} strokeWidth="2.5" />
             <path d="M-18-108 24-71l7-9-41-34Z" fill={accent} strokeWidth="2.5" />
             <rect x="7" y="-86" width="32" height="20" rx="6" transform="rotate(28 19 -76)" fill={accent} strokeWidth="2.8" />
             <path d="M17-81l14 7" strokeWidth="2.2" />
-            <Arm near shirt={shirt} />
+            <Arm near shirt={shirt} knit={knit} />
             <g data-neck="">
               <Head ola={ola} winter={winter} />
               {winter && <g fill={scarf}>

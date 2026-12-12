@@ -1,4 +1,4 @@
-import type { CatalogSearch, RequestBody, Snapshot } from '../../shared/shop.ts'
+import { giftInterests, type GiftInterest, type CatalogSearch, type RequestBody, type Snapshot } from '../../shared/shop.ts'
 import type { Stop } from './logic.ts'
 import { duration, pln } from './logic.ts'
 
@@ -9,6 +9,21 @@ export function purchasePrompt(title: string, amount: string, days = '') {
 
 export function giftPrompt(itemId: string, value: number, recipient: 'ola' | 'max') {
   return 'Przekaż kartę ' + itemId + ' o wartości ' + pln(value) + (recipient === 'ola' ? ' Oli.' : ' Maxowi.')
+}
+
+// Deliberately project local profiles onto whitelisted tags only. Never copy a name,
+// avatar or free-text draft to the server when someone asks for gift suggestions.
+export function inspirationRequest(people: { interests: GiftInterest[] }[], limitGrosz?: number): RequestBody | undefined {
+  if (!limitGrosz || !Number.isSafeInteger(limitGrosz) || limitGrosz < 1 || limitGrosz > 10_000_000 ||
+    !people.length || people.length > 8) return
+  const tags = people.map(person => [...new Set(person.interests.filter(t => giftInterests.includes(t)))])
+  if (tags.some(list => !list.length || list.length > 4)) return
+  const [interests, ...others] = tags
+  if (!interests) return
+  return {
+    message: 'Znajdź pomysł na prezent do ' + pln(limitGrosz) + ' na osobę.',
+    intent: { kind: 'assist', inspiration: { interests, limitGrosz, ...(others.length ? { others } : {}) } },
+  }
 }
 
 export const christmasRequest = 'Za dwa dni daję Oli prezent. Znajdź dla niej czarne słuchawki JBL Tune 730BT do 200 zł.'

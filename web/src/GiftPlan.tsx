@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CirclePercent, CornerDownLeft, Gift, Headphones, Link2, Snowflake } from 'lucide-react'
+import { CirclePercent, CornerDownLeft, Gift, Headphones, Link2, WalletCards } from 'lucide-react'
 import type { ChristmasPlan } from './checkout.ts'
 import { GlassActionButton } from './glass/controls.tsx'
 import { pln } from './logic.ts'
@@ -34,7 +34,7 @@ export function GiftPlan({ plan, onGive, edit, disabled }: Props) {
       <header className="gift-product">
         <ProductThumbnail key={plan.imageUrl} plan={plan} />
         <div>
-          <span className="gift-caption"><Snowflake size={16} aria-hidden="true" /> Prezent dla Oli</span>
+          <span className="gift-caption"><Gift size={16} aria-hidden="true" /> Dla Oli</span>
           <h2>{plan.title}</h2>
           <a href={plan.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
             <StoreMark name={plan.merchant} url={plan.url} />
@@ -49,7 +49,7 @@ export function GiftPlan({ plan, onGive, edit, disabled }: Props) {
           <h3>Zakup dziś</h3>
           <strong>{pln(plan.dueTodayGrosz)}</strong>
           <dl>
-            <div><dt>Cena</dt><dd>{pln(plan.priceGrosz)}</dd></div>
+            {plan.shippingGrosz > 0 && <div><dt>Cena</dt><dd>{pln(plan.priceGrosz)}</dd></div>}
             <div><dt>Dostawa</dt><dd>{pln(plan.shippingGrosz)}</dd></div>
           </dl>
         </div>
@@ -57,8 +57,7 @@ export function GiftPlan({ plan, onGive, edit, disabled }: Props) {
           <h3>Z kodem <span>Symulacja</span></h3>
           <strong>{pln(plan.futureGrosz)}</strong>
           <dl>
-            <div><dt>{plan.code}</dt><dd>−{plan.discountPercent}%</dd></div>
-            <div><dt>Oszczędność</dt><dd>{pln(plan.savingGrosz)}</dd></div>
+            <div><dt>{plan.code} · −{plan.discountPercent}%</dt><dd>−{pln(plan.savingGrosz)}</dd></div>
           </dl>
         </div>
       </div>
@@ -66,18 +65,18 @@ export function GiftPlan({ plan, onGive, edit, disabled }: Props) {
       <ol className="gift-dates">
         <li>
           <Gift aria-hidden="true" />
-          <div><span>Spotkanie z Olą</span><time dateTime={plan.giftDate}>{date.format(new Date(plan.giftDate))}</time></div>
+          <div><span>Spotkanie</span><time dateTime={plan.giftDate}>{date.format(new Date(plan.giftDate))}</time></div>
         </li>
         <li>
           <CirclePercent aria-hidden="true" />
-          <div><span>Kod działa od</span><time dateTime={plan.promotionDate}>{date.format(new Date(plan.promotionDate))}</time></div>
+          <div><span>Początek promocji</span><time dateTime={plan.promotionDate}>{date.format(new Date(plan.promotionDate))}</time></div>
         </li>
       </ol>
 
       <div className="gift-advice">
-        <h3>Kod zadziała dopiero po spotkaniu</h3>
-        <p>Wręcz Oli kartę {plan.merchant} o wartości <b>{pln(plan.valueGrosz)}</b> wraz z linkiem do oferty.
-          Jeśli kupi słuchawki z kodem, na karcie zostanie <b>{pln(plan.remainingGrosz)}</b>.</p>
+        <WalletCards aria-hidden />
+        <strong>{plan.merchant} · {pln(plan.valueGrosz)}</strong>
+        <span>Po zakupie z kodem <b>{pln(plan.remainingGrosz)}</b></span>
       </div>
 
       <div className="gift-next">
@@ -85,7 +84,6 @@ export function GiftPlan({ plan, onGive, edit, disabled }: Props) {
           <CornerDownLeft aria-hidden="true" /> Zmień prośbę
         </button>
         <GlassActionButton onClick={onGive} disabled={disabled}>Podaruj kartę Oli</GlassActionButton>
-        <p>W kolejnym kroku potwierdzisz przekazanie karty. O zakupie zdecyduje Ola.</p>
       </div>
     </div>
   )

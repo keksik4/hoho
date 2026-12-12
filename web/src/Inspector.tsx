@@ -7,6 +7,7 @@ import { names, pln } from './logic.ts'
 import type { Operation } from './useOperation.ts'
 import type { Trace } from './useTrace.ts'
 import { decisions, MarkedText, Proof } from './ui.tsx'
+import { StorePreview } from './StorePreview.tsx'
 import { Merchant, Terms } from './Consent.tsx'
 import { still } from './glass/controls.tsx'
 import './inspector.css'
@@ -109,6 +110,7 @@ export function Inspector({ side, active, paused, snapshot, step, operation, tra
         <h2><Icon />{label}</h2>
         <div className="cable" data-running={!!phase || last?.status === 'active'} aria-hidden="true"><i /></div>
         {side === 'sources' ? <>
+          {operation.focusItem && <StorePreview item={operation.focusItem} paused={paused} />}
           {result?.catalog ? (
             <section className="source-list">
               <h3><Store />Publiczny katalog</h3>
@@ -118,7 +120,6 @@ export function Inspector({ side, active, paused, snapshot, step, operation, tra
                   <div className="row"><Merchant name={s.store} /><strong>{s.count}</strong></div>
                 </div>
               ))}
-              <p>Data odczytu i link widnieją przy każdym wyniku.</p>
             </section>
           ) : mode === 'buy' && selected ? (
             <section className="source-list">

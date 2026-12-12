@@ -108,9 +108,28 @@
 .received-gift { display: grid; gap: 7px; color: var(--body); font-size: 15px }
 .received-gift a { text-underline-offset: 3px; color: var(--blue); font-weight: 610 }
 .received-gift > button { margin-top: 6px }
-@media (max-width: 500px) {
-  .app[data-example=home] .manage-profile { display: none }
+.card-print { display: none }
+.wallet-gift-face { container-type: inline-size }
+.wallet-gift-face .card-print {
+  position: absolute; z-index: -1; right: 0; bottom: 0; width: auto; height: 94%; max-width: 94%;
+  pointer-events: none; transform-origin: right bottom; transition: transform .42s var(--spring);
 }
-@media (max-width: 422px) {
-  .app:not([data-example=home]) .manage-profile { display: none }
+[data-season=winter] .wallet-gift-face .card-print { display: block }
+[data-season=winter] .wallet-gift-face::after { display: none }
+[data-season=winter] .wallet-gift-face[data-store="Media Expert"] { background: linear-gradient(130deg,#18191e,#292333) }
+[data-season=winter] .wallet-gift-face[data-store="Empik"] { background: linear-gradient(136deg,#ffe6bc,#f9b876) }
+[data-season=winter] .wallet-pocket .wallet-gift-face { box-shadow: inset 0 0 0 1.5px #68312130 }
+[data-season=winter] .wallet-gift-face strong { font-size: clamp(22px,19cqi,31px); white-space: nowrap; width: fit-content }
+[data-season=winter] .wallet[data-compact=true] .wallet-pocket .wallet-gift-face { min-height: 83px; gap: 3px }
+[data-season=winter] .wallet[data-compact=true] .wallet-pocket .wallet-gift-face strong { font-size: 20px; grid-column: 1/-1 }
+[data-season=winter] .wallet[data-compact=true] .wallet-pocket .wallet-serial { grid-row: 3; grid-column: 1/-1; font-size: 11px }
+[data-season=winter] .wallet-gift:hover .card-print { transform: scale(1.05) }
+.card-swing { transform-origin: 99px 1px }
+.wallet-gift:is(:focus-visible,:hover) .card-swing { animation: sway-print 1.8s var(--ease) both }
+.wallet-gift:is(:focus-visible,:hover) .card-smoke { animation: puff-print 1.6s ease infinite }
+.wallet-gift:is(:focus-visible,:hover) .card-window { fill: #fffbd4 }
+@keyframes sway-print { 20% { transform: rotate(9deg) } 53% { transform: rotate(-6deg) } 80% { transform: rotate(3deg) } }
+@keyframes puff-print { 0% { opacity: 0 } 36% { opacity: 1 } 100% { opacity: 0; transform: translate(-4px,-12px) } }
+@container wallet (max-width: 363px) {
+  .wallet-pocket .wallet-gift-face .card-print { max-width: 80%; height: auto }
 }

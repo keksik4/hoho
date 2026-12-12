@@ -7,6 +7,7 @@ import { JourneyStops } from './JourneyStops.tsx'
 import { Walker, bindWalker } from './JourneyWalker.tsx'
 import { Gift } from './Objects.tsx'
 import { Snowfall, WinterCity } from './WinterCity.tsx'
+import { Family, HolidayTree, WinterFamily, WrappedCard } from './WinterSquare.tsx'
 import { WinterGift, WinterInquiry, WinterShop } from './WinterShop.tsx'
 import './agentJourney.css'
 
@@ -115,8 +116,10 @@ function routeTo(destination: Destination, { x, camera }: { x: number; camera: n
 
 export function AgentJourney(props: AgentJourneyProps) {
   const { product, sender = 'max', reason, paused = false } = props
-  const winter = !!props.winter && props.destination !== 'verify' && props.destination !== 'transfer'
-  const destination = winter && props.destination === 'assist' ? 'buy' : props.destination
+  const winter = props.winter !== false
+  const giftPlan = props.winter === 'black' && (props.destination === 'buy' || props.destination === 'assist')
+  const destination = giftPlan ? 'buy' : props.destination
+  const snow = winter && destination !== 'verify'
   const root = useRef<HTMLDivElement>(null)
   const position = useRef({ x: 0, camera: 0 })
   const route = useRef<ReturnType<typeof routeTo> | null>(null)
@@ -126,7 +129,7 @@ export function AgentJourney(props: AgentJourneyProps) {
   const purchased = mood === 'allow' && reason === 'PURCHASED'
   // An approved search result is still only an offer, never a parcel.
   const found = winter && destination === 'buy' && mood === 'allow' && !purchased
-  const looking = winter && destination === 'buy' && props.phase === 'agent' && !props.interrupted
+  const looking = giftPlan && props.phase === 'agent' && !props.interrupted
 
   // Travel belongs to the illustration, never to the request lifecycle. A
   // response can arrive immediately and update the pose without cutting a step.
@@ -173,30 +176,35 @@ export function AgentJourney(props: AgentJourneyProps) {
     node.setAttribute('data-striding', '')
     draw(start)
     return () => cancelAnimationFrame(handle)
-  }, [destination, interrupted, winter])
+  }, [destination, interrupted, winter, giftPlan])
 
   return (
     <div className="agent-journey" data-place={destination} data-mood={found ? 'found' : mood} data-paused={paused}
-      data-winter={winter || undefined} data-looking={looking || undefined}
+      data-winter={winter || undefined} data-gift-plan={giftPlan || undefined} data-looking={looking || undefined}
       data-purchased={purchased} ref={root} aria-hidden="true">
       <svg className="j-frame" viewBox="-1600 0 3200 320" preserveAspectRatio="xMidYMid slice" strokeLinejoin="round" strokeLinecap="round">
-        {winter ? <WinterCity /> : <JourneyCity />}
+        {snow ? <WinterCity day={!giftPlan} /> : <JourneyCity />}
         <g data-stop="">
-          {winter && destination === 'buy' ? <WinterShop product={product} black={props.winter === 'black'} />
+          {winter && (destination === 'idle' || destination === 'assist') && <>
+            <g transform="translate(-174 244) scale(.86)"><HolidayTree /></g>
+            <Family />
+          </>}
+          {winter && destination === 'buy' ? <WinterShop product={product} black={giftPlan} />
+            : winter && destination === 'transfer' ? <WinterFamily sender={sender} />
             : <JourneyStops destination={destination} product={product} sender={sender} />}
-          {destination === 'idle' && !winter && <><Pigeon x={135} /><Pigeon x={179} small /></>}
+          {destination === 'idle' && <><Pigeon x={winter ? 94 : 135} /><Pigeon x={winter ? 135 : 179} small /></>}
         </g>
         <g data-walker="">
-          <Walker person={sender} winter={winter ? true : 'festive'} />
+          <Walker person={sender} winter={giftPlan ? true : winter && 'festive'} />
           {looking || found ? <WinterInquiry found={found} /> : <Reaction key={mood} mood={mood} />}
           {destination === 'buy' && purchased && (winter ? <WinterGift /> : <Parcel />)}
           {destination === 'transfer' && !interrupted && <g transform="translate(64 -84)">
             <g className="j-gift" data-sent={sent}>
-              <g transform="translate(-33 -30) scale(.275)" stroke={ink} strokeWidth="8"><Gift /></g>
+              {winter ? <WrappedCard /> : <g transform="translate(-33 -30) scale(.275)" stroke={ink} strokeWidth="8"><Gift /></g>}
             </g>
           </g>}
         </g>
-        {winter && <Snowfall />}
+        {snow && <Snowfall light={!giftPlan} />}
       </svg>
     </div>
   )

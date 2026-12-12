@@ -114,9 +114,12 @@
 .gift-dates li:last-child svg { background: #e9f8f1; color: #07523f }
 .gift-dates span { display: block; font-size: 14px; color: var(--body) }
 .gift-dates time { font: 660 21px/1.15 var(--display); letter-spacing: -.025em }
-.gift-advice { border-top: 1px solid var(--line); padding-top: 13px }
-.gift-advice h3 { font-size: 21px; margin-bottom: 5px; text-wrap: balance }
-.gift-advice p { font-size: 16px; color: var(--body) }
+.gift-advice {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px; border-top: 1px solid var(--line); padding-top: 13px;
+  font-size: 16px;
+}
+.gift-advice span { margin-left: auto; font-size: 15px; color: var(--body) }
+.gift-advice svg { color: var(--blue); width: 21px }
 .gift-advice b { color: var(--ink); white-space: nowrap }
 .gift-next {
   display: grid;
@@ -125,7 +128,6 @@
   gap: 8px 26px;
 }
 .gift-next .action { --diam: 47px }
-.gift-next p { grid-column: 1 / -1; text-align: center; font-size: 14px; color: var(--body) }
 
 @media (prefers-reduced-motion: no-preference) {
   .app:not(.paused) .gift-thumbnail img { animation: gift-pop-in .48s var(--spring) backwards }
@@ -166,5 +168,5 @@
   .gift-dates li { flex-direction: column; text-align: center }
   .gift-dates span { font-size: 13px }
   .gift-next { grid-template-columns: minmax(0, 1fr) }
-  .gift-next .plain { grid-row: 3 }
+  .gift-next .plain { grid-row: 2 }
 }
