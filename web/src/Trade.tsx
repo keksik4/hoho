@@ -6,13 +6,15 @@ import { ChoiceArt } from './art/ChoiceArt.tsx'
 import { budget, duration, names, pln } from './logic.ts'
 import type { Account, Mode, Stop } from './logic.ts'
 import { flyTicket } from './motion.ts'
-import { Issue, Modal, Outcome } from './ui.tsx'
+import { Busy, Issue, Modal, Outcome } from './ui.tsx'
 import type { Operation } from './useOperation.ts'
 import type { Preferences } from './preferences.ts'
 import { categories, shortcuts, suggestion as placeholder } from './preferences.ts'
 import { FamilyPicker, type GiftPerson } from './FamilyPicker.tsx'
 import { FamilyPortrait } from './FamilyPortrait.tsx'
-import { giftPrompt, headphoneQuote, inspirationRequest, purchasePrompt } from './presentation.ts'
+import { giftPrompt, headphoneQuote, purchasePrompt } from './presentation.ts'
+import { giftRequests } from './giftSearch.ts'
+import { GiftDashboard } from './GiftDashboard.tsx'
 import { Consent } from './Consent.tsx'
 import { CatalogResults } from './CatalogResults.tsx'
 import { References } from './References.tsx'
@@ -133,7 +135,8 @@ export function Trade(props: Props) {
   const own = step === 'assist'
   const buy = step === 'buy'
   const personal = own && selected.length > 0
-  const inspiration = personal ? inspirationRequest(selected, budget(personalLimit)) : undefined
+  const inspiration = personal ? giftRequests(selected, budget(personalLimit)) : undefined
+  const { family } = operation
   const invalid = (personal ? !inspiration : !message.trim()) || refresh || (buy && (!product || !limit)) || (step === 'transfer' && !gift)
   const stats = snapshot.catalogStats
   const listing = (own || (guided && buy) || (holidayShow && operation.submitted?.intent.kind === 'assist')) ? result?.catalog : undefined
@@ -194,7 +197,16 @@ export function Trade(props: Props) {
     }
     setAutoQuote(false)
     clear()
-    requestAnimationFrame(() => composer.current?.focus())
+    requestAnimationFrame(() => {
+      if (personal) document.querySelector<HTMLInputElement>('#budget')?.focus()
+      else composer.current?.focus()
+    })
+  }
+
+  function prepare(id: string, title: string, limitGrosz: number) {
+    setAutoQuote(false)
+    ask({ message: 'Przygotuj zakup ' + title + ' do ' + pln(limitGrosz) + '.',
+      intent: { kind: 'buy', productId: id, limitGrosz } })
   }
 
   function submit() {
@@ -209,7 +221,11 @@ export function Trade(props: Props) {
     }
     let body: RequestBody
     if (personal && inspiration) {
-      body = inspiration
+      if (inspiration.length > 1) {
+        family.start(inspiration)
+        return
+      }
+      body = inspiration[0]!
     } else if (holidayShow && editingGift) {
       body = { message, intent: { kind: 'assist', occasion: 'christmas' } }
     } else if (buy && product && limit) {
@@ -240,15 +256,25 @@ export function Trade(props: Props) {
 
   return (
     <div className="trade" ref={origin}>
-      {result?.proposal ? (
+      {personal && family.active ? (
+        <GiftDashboard people={selected} operation={operation} cards={wallet.items} edit={editRequest} prepare={prepare} />
+      ) : result?.proposal ? (
         <Consent key={result.proposal.id} snapshot={snapshot} operation={operation} proposal={result.proposal} guided={guided} />
+      ) : family.slots.length && (phase || error) ? (
+        <div className="task">
+          {error ? <Issue message={error} retry={() => operation.submitted && ask(operation.submitted)} refresh={refresh} />
+            : <Busy>Sprawdzam cenę wybranego prezentu…</Busy>}
+          {!phase && !refresh && <button className="plain" type="button" onClick={family.back}><CornerDownLeft /> Wróć do pomysłów</button>}
+        </div>
       ) : done ? (
         <div className="task success" aria-live="polite">
           <Outcome result={result} />
           {result.receipt && <ReceiptCard receipt={result.receipt} />}
           <div className="actions">
             <button type="button" className="plain" onClick={() => { setSelected([]); change() }}>Nowa prośba</button>
-            {purchased ? <button className="small" type="button" onClick={() => navigate(guided ? 'transfer' : undefined, 'transfer')}>
+            {family.slots.length > 0 ? <button className="small" type="button" onClick={family.back}>
+              <CornerDownLeft /> Wróć do pomysłów
+            </button> : purchased ? <button className="small" type="button" onClick={() => navigate(guided ? 'transfer' : undefined, 'transfer')}>
               Przekaż kartę <ArrowRight />
             </button> : <button type="button" className="small" onClick={() => switchTo(recipient)}>
               {recipient === 'ola' ? 'Sprawdź portfel Oli' : 'Sprawdź portfel Maxa'} <ArrowRight />
@@ -281,18 +307,15 @@ export function Trade(props: Props) {
             <span>Za chwilę przygotuję ofertę Sony WH-CH720N.</span>
             <button type="button" className="plain" onClick={() => setAutoQuote(false)}>Zatrzymaj</button>
           </div>}
-          <CatalogResults catalog={listing} onFocusItem={operation.focusListing} explanation={result.explanation} people={personal ? selected.map(person => person.name) : undefined} disabled={!!phase || refresh} prepare={(id, title, limitGrosz) => {
-            setAutoQuote(false)
-            ask({ message: 'Przygotuj zakup ' + title + ' do ' + pln(limitGrosz) + '.',
-              intent: { kind: 'buy', productId: id, limitGrosz } })
-          }} />
+          <CatalogResults catalog={listing} onFocusItem={operation.focusListing} explanation={result.explanation}
+            people={personal ? selected.map(person => person.name) : undefined} disabled={!!phase || refresh} prepare={prepare} />
         </section>
       ) : !verified && result ? (
         <div className="task resolution" aria-live="polite">
           <Outcome result={result} text={operation.submitted?.message} />
           <div className="actions">
-            <button className="plain" type="button" onClick={editRequest}>
-              <CornerDownLeft /> Zmień prośbę
+            <button className="plain" type="button" onClick={family.slots.length ? family.back : editRequest}>
+              <CornerDownLeft /> {family.slots.length ? 'Wróć do pomysłów' : 'Zmień prośbę'}
             </button>
             {!own && risky && <button className="small" type="button" disabled={!!phase || refresh} onClick={() => {
               if (operation.submitted) ask(operation.submitted)

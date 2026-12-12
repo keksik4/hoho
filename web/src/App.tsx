@@ -266,9 +266,11 @@ export function App() {
   const deal = operation.result?.proposal?.deal ?? (receipt && featured?.deals.find(offer =>
     offer.merchant === receipt.merchant && offer.url === receipt.url))
   const photo = featured ? <ProductPhoto product={featured} item={operation.focusItem} deal={deal} /> : undefined
+  const dashboard = !!operation.family.active
+  const guest = people[operation.family.slots.length ? operation.family.person : operation.focusItem?.suggestion?.personIndex ?? 0]
   const inlineWallet = !!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer'
   const awaitingIdea = !example && mode === 'assist' && !operation.result && !operation.error && !previewing
-  const view = purchasing || showModels ? 'product' : awaitingIdea ? 'front'
+  const view = purchasing || showModels ? 'product' : dashboard ? 'results' : awaitingIdea && !operation.family.slots.length ? 'front'
     : !example && (operation.result?.catalog || operation.result?.references?.length) ? 'results' : 'task'
   const actions = [modes[0], ...modes.slice(1).sort((a, b) => {
     const rank = (v: Mode) => v === 'assist' || !prefs.actions.includes(v) ? 5 : prefs.actions.indexOf(v)
@@ -277,7 +279,7 @@ export function App() {
   const fields = { product, gift, offer, setProductId, setItemId, setOfferId }
 
   return (
-    <div className={'app' + (paused ? ' paused' : '')} data-season={season} data-step={step} data-example={example ?? 'home'}
+    <div className={'app' + (paused ? ' paused' : '')} data-season={season} data-step={step} data-example={example ?? 'home'} data-gifts={dashboard}
       data-inside={inside} data-view={view} data-preview={previewing && !operation.submitted} data-status={scene} data-phase={operation.phase} data-result={operation.result?.evidence.reason ?? (operation.error ? 'error' : undefined)} onClickCapture={press}>
       {winter && <Snow paused={paused} />}
       <a className="skip" href="#content">Przejdź do treści</a>
@@ -356,7 +358,7 @@ export function App() {
                 <div ref={consoleRef} className="user-view">
                   {!example && !purchasing && (previewing && !operation.submitted
                     ? <PreviewStage close={() => setPreviewing(false)} choose={preview} paused={paused || !!setup || choosing} />
-                    : <Welcome guest={people[operation.focusItem?.suggestion?.personIndex ?? 0]} winter={winter} draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
+                    : <Welcome guest={guest} winter={winter} draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
                   <div className="desk">
                     <div className="workspace">
                       <section className="surface" aria-label="Asystent zakupowy">
