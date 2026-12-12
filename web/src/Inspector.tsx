@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Check, ChevronDown, CircleAlert, EyeOff, Footprints, Gift, ListChecks, LoaderCircle, RotateCcw, ShieldCheck, ShieldX, Store, Ticket, X } from 'lucide-react'
-import type { Item, Offer, Product, Result, Snapshot } from '../../shared/shop.ts'
+import { Check, ChevronDown, CircleAlert, EyeOff, Footprints, Gift, ListChecks, LoaderCircle, RotateCcw, ShieldCheck, ShieldX, Ticket, X } from 'lucide-react'
+import type { CatalogItem, Item, Offer, Product, Snapshot } from '../../shared/shop.ts'
+import type { OfferSafety } from '../../shared/safety.ts'
 import type { Mode } from './logic.ts'
 import { pln } from './logic.ts'
-import { protection, responseSteps, securityChecks, traceSteps, type Step } from './inspectorSteps.ts'
+import { previewItem, protection, responseSteps, securityChecks, traceSteps, type Step } from './inspectorSteps.ts'
 import type { NegotiationProgress } from './negotiationState.ts'
 import type { Operation } from './useOperation.ts'
 import type { Trace } from './useTrace.ts'
 import { StorePreview } from './StorePreview.tsx'
-import { Merchant, Terms } from './Consent.tsx'
 import { still } from './glass/controls.tsx'
 import './inspector.css'
 
@@ -25,6 +25,7 @@ type Props = {
   gift?: Item
   negotiation?: NegotiationProgress
   negotiating?: boolean
+  tickets?: NegotiationProgress
 }
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -32,12 +33,17 @@ const subscribe = (fn: () => void) => {
   motion.addEventListener('change', fn)
   return () => motion.removeEventListener('change', fn)
 }
+const sources = { request: 'Prośba', model: 'AI', registry: 'Rejestr', store: 'Sklep', policy: 'Zasady', wallet: 'Portfel' }
 const icons = { active: LoaderCircle, pass: Check, warn: CircleAlert, block: X }
 const statuses = { active: 'Sprawdzam', pass: 'Potwierdzono', warn: 'Uwaga', block: 'Zatrzymano' }
 
 function Marker({ status }: Pick<Step, 'status'>) {
   const Icon = icons[status]
-  return <span className="step-marker"><Icon aria-hidden /><span className="sr-only">{statuses[status]}. </span></span>
+  return <span className="step-marker" key={status} data-marker={status}><Icon aria-hidden /><span className="sr-only">{statuses[status]}. </span></span>
+}
+
+function Thinking() {
+  return <span className="monitor-thinking" aria-hidden><i /><i /><i /></span>
 }
 
 function Evidence({ checks }: { checks: Step[] }) {
@@ -58,7 +64,9 @@ function Summary({ item }: { item: Step }) {
 }
 
 function Waiting({ busy, text }: { busy?: boolean; text: string }) {
-  return <p className="monitor-wait" role="status">{busy && <LoaderCircle aria-hidden />}{text}</p>
+  return <p className="monitor-wait" role="status">{busy && <LoaderCircle aria-hidden />}
+    <span>{text}{busy && <Thinking />}</span>
+  </p>
 }
 
 // Playback only reveals steps already delivered. It never reissues the request.
@@ -70,9 +78,10 @@ function Timeline({ items, paused, complete, live }: { items: Step[]; paused: bo
   const instant = paused || reduced || skip
   const shown = instant ? items.length : Math.min(items.length, limit)
   const advancing = shown < items.length
+  const latest = items[shown - 1]
   useEffect(() => {
     if (!advancing) return
-    const handle = window.setTimeout(() => setLimit(n => n + 1), items.length > 14 ? 125 : 220)
+    const handle = window.setTimeout(() => setLimit(n => n + 1), items.length > 14 ? 720 : 930)
     return () => clearTimeout(handle)
   }, [advancing, items.length, limit])
   useEffect(() => {
@@ -81,10 +90,11 @@ function Timeline({ items, paused, complete, live }: { items: Step[]; paused: bo
   useEffect(() => {
     const node = box.current
     if (node) node.scrollTo({ top: node.scrollHeight, behavior: instant || still() ? 'instant' : 'smooth' })
-  }, [shown, instant])
+  }, [shown, instant, latest?.label, latest?.value])
   return <div className="progress-log">
     <div className="trace-controls row">
-      {live ? <span className="monitor-live">Na żywo</span> : <span>{shown} z {items.length}</span>}
+      {live ? <span className="monitor-live">W toku<Thinking /></span>
+        : <span>Krok {shown} z {items.length}{advancing && <Thinking />}</span>}
       {!reduced && !paused && (advancing ? (
         <button onClick={() => setSkip(true)} type="button"><ListChecks />Pokaż całość</button>
       ) : complete && items.length > 1 && (
@@ -92,10 +102,12 @@ function Timeline({ items, paused, complete, live }: { items: Step[]; paused: bo
       ))}
     </div>
     <ol className="stream" ref={box} aria-live="polite" aria-label="Przebieg zadania">
-      {items.slice(0, shown).map(({ label, status, value }, i) =>
-        <li key={label + i} data-status={status}>
+      {items.slice(0, shown).map(({ label, status, value, source }, i) =>
+        <li key={label + i} data-status={status} data-source={source} aria-current={i === shown - 1 ? 'step' : undefined}>
           <Marker status={status} />
-          <div><b>{label}</b>{value && <p>{value}</p>}</div>
+          <div><div className="step-name"><b>{label}</b>{source && <small>{sources[source]}</small>}</div>
+            {value && <p>{value}</p>}
+          </div>
         </li>)}
     </ol>
   </div>
@@ -107,50 +119,61 @@ function Assistant({ operation, trace, paused }: Props) {
   // individual response can provide their checks and timeline.
   const entries = family.active ? [] : trace.entries
   const last = entries.at(-1)
-  if (last) return <Timeline key={last.runId} items={traceSteps(entries)} paused={paused}
+  if (last) return <Timeline key={last.runId} items={traceSteps(entries, result)} paused={paused}
     complete={last.phase === 'finish'} live={trace.connected && !!phase && last.phase !== 'finish'} />
-  if (phase) return <Waiting busy text={family.active ? 'Szukam pomysłów dla tej osoby…' : 'Czekam na wynik…'} />
+  if (phase) return <Waiting busy text={family.active ? 'Szukam pomysłów dla tej osoby' : 'Czekam na wynik'} />
   if (result) return <Timeline key={result.evidence.id} items={responseSteps(result)} paused={paused} complete />
   return <Waiting text={error ? 'Nie udało się dokończyć zadania.' : 'Wyślij prośbę, żeby zobaczyć kolejne kroki.'} />
 }
 
-function PriceSources({ result, selected }: { result?: Result; selected?: Product }) {
-  const sources = result?.catalog?.sources
-  const links = result?.references
-  if (!sources?.length && !links?.length && !selected) return null
-  return <details className="monitor-links">
-    <summary><Store aria-hidden />Źródła cen<ChevronDown aria-hidden /></summary>
-    {sources?.map(s => <div className="supplier" key={s.store}>
-      <div className="row"><Merchant name={s.store} /><strong>{s.count}<span className="sr-only"> ofert</span></strong></div>
-    </div>)}
-    {links?.map(s => <div className="supplier" key={s.url}>
-      <div className="row"><Merchant name={s.store} url={s.url} />{s.priceGrosz !== undefined && <strong>{pln(s.priceGrosz)}</strong>}</div>
-      <span>{s.title}</span>
-    </div>)}
-    {selected?.deals.map(d => <div key={d.dealId} className="supplier" data-selected={d.dealId === result?.proposal?.deal?.dealId}>
-      <div className="row"><Merchant name={d.merchant} url={d.url} /><strong>{pln(d.totalGrosz)}</strong></div>
-      <Terms deal={d} />
-    </div>)}
+function SafetyDetail({ title, note, safety, simulated }: {
+  title: string; note: string; safety: OfferSafety; simulated?: boolean
+}) {
+  const status = safety.status === 'blocked' ? 'block' : safety.status === 'checked' ? 'pass' : 'warn'
+  return <details className="guard-detail" data-status={status}>
+    <summary>
+      <Marker status={status} />
+      <div>{simulated && <small>Symulacja ogłoszenia</small>}<b>{title}</b><span>{note}</span></div>
+      <ChevronDown aria-hidden />
+    </summary>
+    {safety.summary !== note && <p>{safety.summary}</p>}
+    <Evidence checks={safety.checks} />
   </details>
 }
 
-function Sources({ step, operation, product, offer, gift, paused, trace, snapshot }: Props) {
+function ListingChecks({ item, index }: { item: CatalogItem; index: number }) {
+  const offer = item.offers[index] ?? item.offers[0]
+  const control = item.controlAd
+  const simulated = control?.simulated && control.productId === item.id && control.title === item.title
+  const reasons = simulated ? control.safety.checks.filter(c => c.status === 'block' && c.source === 'policy') : []
+  return <>
+    {simulated && <SafetyDetail simulated title={'Odrzucono · ' + pln(control.priceGrosz).replace(' ', '\u00a0')}
+      note={reasons.map(c => c.label === 'Poufny kod' ? 'Prośba o kod' : c.label).join(' · ') || control.safety.summary} safety={control.safety} />}
+    {offer?.safety && <SafetyDetail key={offer.url} safety={offer.safety}
+      title={(simulated && offer.safety.status !== 'blocked' ? 'Alternatywa · ' : '') + offer.store}
+      note={offer.safety.summary.split('. ')[0] || offer.safety.summary} />}
+  </>
+}
+
+function Sources({ step, operation, offer, gift, paused, trace }: Props) {
   const { result, phase, family, error, focusItem } = operation
-  const selected = result?.product ? snapshot.products.find(p => p.id === result.product?.id) ?? result.product
-    : step === 'buy' && !result && !family.active && !focusItem ? product : undefined
+  const [index, setIndex] = useState(0)
+  const item = previewItem(result, family.active && !result?.catalog ? undefined : focusItem)
   const ticket = result?.offer ?? (step === 'verify' && !family.active ? offer : undefined)
   const privateProfile = family.active?.request.intent.kind === 'assist' && family.active.request.intent.inspiration
   const model = !family.active && trace.entries.some(s => s.source === 'model' && s.value === 'Bez dostępu do portfela')
-  const note = privateProfile ? 'Imię i opis pozostają na tym urządzeniu.' : model ? 'Model nie ma dostępu do portfela.' : ''
+  const note = privateProfile ? 'Imię i opis pozostają na tym urządzeniu.' : model ? 'AI nie ma dostępu do portfela.' : ''
+  const listing = !!item && (!!item.controlAd || !!item.offers[index]?.safety)
   return <>
-    {phase ? <Waiting busy text="Sprawdzam warunki…" /> : result ? <>
-      <Summary item={protection(result)} />
+    {item && <StorePreview item={item} paused={paused} onOfferChange={setIndex} />}
+    <Heading left />
+    {item && <ListingChecks item={item} index={index} />}
+    {phase ? <Waiting busy text="Sprawdzam warunki" /> : result ? <>
+      {(!listing || result.evidence.reason !== 'CATALOG_MATCH') && <Summary item={protection(result)} />}
       <Evidence checks={securityChecks(result)} />
     </> : <Waiting text={error ? 'Brak potwierdzenia wyniku.' : step === 'verify' && !ticket
       ? 'Wybierz wejściówkę do sprawdzenia.' : 'Tutaj zobaczysz, co zostało sprawdzone.'} />}
     {note && <p className="monitor-note"><EyeOff aria-hidden />{note}</p>}
-    {focusItem && <StorePreview item={focusItem} paused={paused} />}
-    <PriceSources result={result} selected={selected} />
     {ticket && <section className="monitor-ticket">
       <h3><Ticket aria-hidden />{ticket.ticketId}</h3>
       <p>{ticket.event} · {ticket.day}</p>
@@ -162,28 +185,37 @@ function Sources({ step, operation, product, offer, gift, paused, trace, snapsho
   </>
 }
 
-function Negotiations({ side, negotiation, paused }: Props) {
-  if (!negotiation) return <Waiting text="Czekam na rozpoczęcie negocjacji." />
-  const { steps, summary, checks, busy } = negotiation
+function LocalProgress({ side, negotiating, negotiation, tickets, paused }: Props) {
+  const progress = negotiating ? negotiation : tickets
+  if (!progress) return <Waiting busy text="Czekam na rozpoczęcie negocjacji" />
+  const { steps, summary, checks, busy } = progress
   return side === 'sources' ? <>
-    <p className="monitor-note">Symulacja negocjacji</p>
+    {negotiating && <p className="monitor-note">Symulacja negocjacji</p>}
     <Evidence checks={checks} />
   </> : <>
-    <p className="monitor-note" role="status">{summary}</p>
+    {summary && (busy ? <Waiting busy text={summary} /> : <p className="monitor-note" role="status">{summary}</p>)}
     {!!steps.length && <Timeline items={steps} paused={paused} complete={!busy} live={busy} />}
   </>
 }
 
-export function Inspector(props: Props) {
-  const { side, active, negotiating, operation } = props
-  const left = side === 'sources'
-  const label = left ? 'Bezpieczeństwo' : 'Kroki asystenta'
+const titles = { sources: 'Bezpieczeństwo', decision: 'Kroki asystenta' }
+function Heading({ left = false }: { left?: boolean }) {
   const Icon = left ? ShieldCheck : Footprints
-  const key = negotiating ? 'negotiation' : operation.result?.evidence.id ?? operation.family.person
-  return <aside className={'monitor ' + side} aria-label={label} aria-hidden={!active} inert={!active}>
-    {active && <div className="monitor-body">
-      <h2><Icon aria-hidden />{label}</h2>
-      {negotiating ? <Negotiations {...props} /> : left ? <Sources {...props} key={key} /> : <Assistant {...props} />}
+  return <h2><Icon aria-hidden />{left ? titles.sources : titles.decision}</h2>
+}
+
+export function Inspector(props: Props) {
+  const { side, active, negotiating, tickets, operation } = props
+  const left = side === 'sources'
+  const local = negotiating || tickets
+  const context = local ? negotiating ? 'negotiation' : 'tickets' : left
+    ? [operation.result?.evidence.id, operation.family.person, operation.focusItem?.id].join('/') : 'assistant'
+  const busy = negotiating ? props.negotiation?.busy ?? true : tickets?.busy ?? !!operation.phase
+  return <aside className={'monitor ' + side} data-busy={busy} data-paused={props.paused}
+    aria-label={titles[side]} aria-hidden={!active} inert={!active}>
+    {active && <div className="monitor-body" key={context}>
+      {(!left || local) && <Heading left={left} />}
+      {local ? <LocalProgress {...props} /> : left ? <Sources {...props} /> : <Assistant {...props} />}
     </div>}
   </aside>
 }

@@ -1,85 +1,155 @@
-import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, ExternalLink, LockKeyhole, MousePointer2, Package, Star } from 'lucide-react'
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Link2, MousePointer2, Star } from 'lucide-react'
 import type { CatalogItem, CatalogOffer } from '../../shared/shop.ts'
+import { pln } from './logic.ts'
+import { catalogPhoto } from './productImages.ts'
+import { StoreMark } from './StoreMark.tsx'
 import './store-preview.css'
 
-const currency = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', minimumFractionDigits: 0 })
-const score = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const shortDate = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Warsaw' })
-const price = (grosz: number) => currency.format(grosz / 100)
+type Props = { item: CatalogItem; paused: boolean; onOfferChange?: (index: number) => void }
+const pages = { listing: 'Oferta', details: 'Szczegóły', reviews: 'Opinie' } as const
+type Page = keyof typeof pages
 
-type Props = { item: CatalogItem; paused: boolean }
-function Photo({ offer, item }: { offer: CatalogOffer; item: CatalogItem }) {
-  const sources = [...new Set([offer.imageUrl, ...item.offers.map(o => o.imageUrl)].filter((url): url is string => !!url))]
-  const [offset, fail] = useState(0)
-  return sources[offset]
-    ? <img src={sources[offset]} alt={item.title} referrerPolicy="no-referrer" onError={() => fail(v => v + 1)} />
-    : <span className="store-preview-empty"><Package aria-hidden />Brak zdjęcia</span>
+const score = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1 })
+const date = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeZone: 'Europe/Warsaw' })
+const condition = { new: 'Nowy', used: 'Używany', refurbished: 'Odnowiony' }
+
+function Details({ offer, item }: { offer: CatalogOffer; item: CatalogItem }) {
+  const { priceGrosz, shippingGrosz } = offer
+  const specs = [offer.condition && condition[offer.condition], ...item.features].filter(Boolean).join(' · ')
+  return <>
+    <strong className="sp-title" title={item.title}>{item.title}</strong>
+    <div className="sp-details">
+      <dl>
+        <div><dt>Cena</dt><dd>{pln(priceGrosz)}</dd></div>
+        <div><dt>Dostawa</dt><dd>{shippingGrosz === undefined ? 'Brak danych' : pln(shippingGrosz)}</dd></div>
+      </dl>
+      {specs && <p title={specs}>{specs}</p>}
+    </div>
+  </>
 }
 
-function Preview({ item, paused }: Props) {
-  const [index, setIndex] = useState(0)
-  const [reading, setReading] = useState(false)
-  const [manual, setManual] = useState(false)
-  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const offer = item.offers[index] ?? item.offers[0]
-  const count = item.offers.length
-  const stop = paused || reading || reduced
-  useEffect(() => {
-    const media = matchMedia('(prefers-reduced-motion: reduce)')
-    const update = () => setReduced(media.matches)
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
-  useEffect(() => {
-    if (stop || manual || index >= count - 1) return
-    const timer = window.setTimeout(() => setIndex(next => next + 1), 3350)
-    return () => window.clearTimeout(timer)
-  }, [stop, manual, count, index])
-  if (!offer) return null
-  const { rating, shippingGrosz, priceGrosz } = offer
+function Reviews({ offer }: { offer: CatalogOffer }) {
+  const { rating } = offer
   const insights = rating?.insights
+  return <>
+    <div className="sp-rating">
+      {rating ? <>
+        <strong><Star aria-hidden />{score.format(rating.score)}/5</strong>
+        <span>Oceny · {rating.count.toLocaleString('pl-PL')}</span>
+      </> : <strong>Brak ocen</strong>}
+    </div>
+    {insights ? (
+      <div className="sp-reviews" role="region" aria-label={'Opinie o produkcie w ' + offer.store} tabIndex={0}>
+        <span>Przeczytane opinie · {insights.sampleSize}</span>
+        {insights.pros.map((text, i) => <p key={'pro' + i}><span className="sr-only">Zaleta. </span>{text}</p>)}
+        {insights.cons.map((text, i) => <p key={'con' + i} className="sp-con"><span className="sr-only">Uwaga. </span>{text}</p>)}
+      </div>
+    ) : <p className="sp-missing">{rating ? 'Brak treści opinii w zapisie.' : 'Źródło nie podaje ocen tego produktu.'}</p>}
+  </>
+}
+
+function Preview({ item, paused, onOfferChange }: Props) {
+  const [index, setIndex] = useState(0)
+  const [page, setPage] = useState<Page>('listing')
+  const [manual, setManual] = useState(false)
+  const [missing, setMissing] = useState<string[]>([])
+  const [loaded, setLoaded] = useState<string>()
+  const details = useRef<HTMLButtonElement>(null)
+  const notify = useEffectEvent((next: number) => onOfferChange?.(next))
+  useLayoutEffect(() => notify(index), [index])
+
+  const count = item.offers.length
+  const offer = item.offers[index]
+  if (!offer) return <div className="store-preview" data-testid="store-preview">Brak zapisanej oferty</div>
+  // A second source can only illustrate this same catalog item. Its own credit
+  // stays visible next to the timestamp of the listing being inspected.
+  const alternate = catalogPhoto(item.id, item.title)
+  const source = [offer, ...item.offers, alternate].find(o => o?.imageUrl && !missing.includes(o.imageUrl))
+  const image = source?.imageUrl
+  const checked = date.format(new Date(offer.checkedAt))
+  const host = new URL(offer.url).hostname.replace(/^www\./, '')
+
   function move(change: number) {
     setManual(true)
-    setIndex(((index + change) % count + count) % count)
+    setIndex((index + change + count) % count)
+    setPage('listing')
   }
-  return <div className="store-preview" data-paused={stop} data-testid="store-preview"
-    onMouseEnter={() => setReading(true)} onMouseLeave={() => setReading(false)} onFocusCapture={() => setManual(true)}>
-    <div className="store-preview-head">
-      <strong>Podgląd oferty</strong>
-      {count > 1 && <div>
-        <button type="button" aria-label="Poprzedni sklep" onClick={() => move(-1)}><ChevronLeft /></button>
-        <span>{index + 1} / {count}</span>
-        <button type="button" aria-label="Następny sklep" onClick={() => move(1)}><ChevronRight /></button>
-      </div>}
-    </div>
-    <div className="store-preview-browser" key={offer.url}>
-      <a href={offer.url} target="_blank" rel="noopener noreferrer" aria-label={'Zobacz ofertę w ' + offer.store}>
-        <LockKeyhole aria-hidden /><span>{new URL(offer.url).hostname.replace(/^www\./, '')}</span><ExternalLink aria-hidden />
-      </a>
-      <div className="store-preview-product">
-        <Photo offer={offer} item={item} />
-        <div><span>{offer.store}</span><strong>{item.title}</strong><b>{price(priceGrosz)}</b>
-          <small>{shippingGrosz === undefined ? 'Dostawa do sprawdzenia' : shippingGrosz === 0 ? 'Darmowa dostawa' : 'Dostawa ' + price(shippingGrosz)}</small>
-        </div>
-        <MousePointer2 className="store-preview-cursor" aria-hidden />
+
+  function open(next: Page) {
+    setManual(true)
+    setPage(next)
+  }
+
+  // The animation only changes which saved fields are visible. It never clicks
+  // the source link, dispatches DOM events, or sends a request on the user's behalf.
+  function advance() {
+    if (paused || manual) return
+    if (page === 'listing') setPage('details')
+    else if (page === 'details' && offer?.rating) setPage('reviews')
+    else if (index + 1 < count) {
+      setIndex(index + 1)
+      setPage('listing')
+    }
+  }
+
+  return (
+    <div className="store-preview" data-paused={paused} data-testid="store-preview"
+      data-page={page} data-offer={index} data-rating={!!offer.rating}>
+      <div className="sp-head">
+        <strong>Podgląd źródła</strong>
+        {count > 1 && <div>
+          <button type="button" aria-label="Poprzedni sklep" onClick={() => move(-1)}><ChevronLeft aria-hidden /></button>
+          <span>{index + 1}/{count}</span>
+          <button type="button" aria-label="Następny sklep" onClick={() => move(1)}><ChevronRight aria-hidden /></button>
+        </div>}
       </div>
-      {rating && <div className="store-preview-stars">
-        <Star aria-hidden /><strong>{score.format(rating.score)}/5</strong>
-        <span>Oceny modelu · {rating.count.toLocaleString('pl-PL')}</span>
-      </div>}
-      {insights && <details onToggle={e => { if (e.currentTarget.open) setManual(true) }}>
-        <summary>Co piszą kupujący?</summary>
-        <span>Przeczytane opinie · {insights.sampleSize}</span>
-        {insights.pros.map(text => <p key={text}>{text}</p>)}
-        {insights.cons.map(text => <p className="store-reservation" key={text}>{text}</p>)}
-      </details>}
+      <div className="store-preview-browser">
+        <a className="sp-address" href={offer.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+          aria-label={'Zobacz ofertę w ' + offer.store} title={offer.store + ' · ' + host}>
+          <span className="sp-lights" aria-hidden><i /><i /><i /></span>
+          <span className="sp-host"><StoreMark name={offer.store} url={offer.url} /><span>{host}</span><Link2 aria-hidden /></span>
+        </a>
+        <div className="sp-body">
+          <div className="sp-screen">
+            <div className="sp-photo">
+              {image && <img key={image} src={image} alt={item.title} hidden={loaded !== image} referrerPolicy="no-referrer"
+                decoding="async" draggable={false} onLoad={() => setLoaded(image)}
+                onError={() => setMissing(list => [...list, image])} />}
+              {!image ? <span>Brak zdjęcia</span> : loaded !== image && <span>Ładowanie…</span>}
+            </div>
+            {page === 'listing' ? (
+              <button type="button" className="sp-listing" aria-label={'Pokaż szczegóły oferty ' + item.title}
+                onClick={event => {
+                  open('details')
+                  if (!event.detail) details.current?.focus({ preventScroll: true })
+                }}>
+                <span>{offer.store}</span>
+                <strong className="sp-title" title={item.title}>{item.title}</strong>
+                <b>{pln(offer.priceGrosz)}<ChevronRight aria-hidden /></b>
+              </button>
+            ) : page === 'details' ? <Details offer={offer} item={item} /> : <Reviews offer={offer} />}
+          </div>
+          <div className="sp-pages" role="group" aria-label="Widok oferty">
+            {(Object.keys(pages) as Page[]).map(key => (
+              <button key={key} type="button" ref={key === 'details' ? details : undefined}
+                aria-pressed={page === key} onClick={() => open(key)}>{pages[key]}</button>
+            ))}
+          </div>
+          {!manual && <span className="store-preview-cursor" aria-hidden key={index + page}
+            onAnimationEnd={event => { if (event.target === event.currentTarget) advance() }}>
+            <i /><MousePointer2 />
+          </span>}
+        </div>
+      </div>
+      <div className="sp-caption">
+        <time dateTime={offer.checkedAt} title={'Sprawdzono ' + checked}><span className="sr-only">Odczyt ceny </span>{checked}</time>
+        {source && image === loaded && <span title={'Zdjęcie · ' + source.store}>Fot. {source.store}</span>}
+      </div>
     </div>
-    <small>Odczyt ceny · {shortDate.format(new Date(offer.checkedAt))}</small>
-  </div>
+  )
 }
 
-/** Animate the actual listing data, without embedding a site or replaying network actions. */
 export function StorePreview(props: Props) {
   return <Preview key={props.item.id + props.item.offers.map(o => o.url).join()} {...props} />
 }
