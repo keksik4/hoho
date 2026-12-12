@@ -78,11 +78,25 @@ export function headphoneReceipt(result: Result, quote: Proposal, item: CatalogI
     r.orderId === receipt.orderId && r.paidAt === receipt.paidAt && matches(r))
 }
 
+function speakerThread(thread: Negotiation) {
+  return isNegotiation(thread) && thread.stage === 'closed' && thread.productId === 'jbl-flip-7' && thread.title === 'JBL Flip 7'
+    && thread.limitGrosz === 29_000 && thread.messages.length === 4 && thread.messages[0]?.amountGrosz === 25_000
+    && thread.counterGrosz === 30_000 && thread.messages[2]?.amountGrosz === 28_000 && thread.messages[3]?.amountGrosz === 28_000
+}
+
 export function agreedPurchase(thread: Negotiation): ShowAction | undefined {
-  if (!isNegotiation(thread) || thread.stage !== 'closed' || thread.productId !== 'jbl-flip-7' || thread.title !== 'JBL Flip 7'
-    || thread.agreedGrosz !== 28_000 || thread.limitGrosz !== 29_000
-    || thread.messages.length !== 4 || thread.messages[0]?.amountGrosz !== 25_000 || thread.counterGrosz !== 30_000) return
+  if (!speakerThread(thread) || thread.channel || thread.risk || thread.agreedGrosz !== 28_000) return
   return { kind: 'negotiated', id: thread.id, revision: thread.revision, amountGrosz: thread.agreedGrosz, method: 'visa' }
+}
+
+// The seller's demand ends the original negotiation. A different store and
+// a higher limit require a new summary and a separate confirmation.
+export function replacementPurchase(thread: Negotiation): ShowAction | undefined {
+  if (!speakerThread(thread) || thread.channel !== 'OLX' || thread.agreedGrosz !== undefined) return
+  const { risk } = thread
+  if (!risk || risk.extraGrosz !== 17_900 || risk.totalGrosz !== 28_000 + risk.extraGrosz
+    || risk.merchant !== 'Media Expert' || risk.priceGrosz !== 42_900) return
+  return { kind: 'replacement', id: thread.id, revision: thread.revision, amountGrosz: risk.priceGrosz, method: 'visa' }
 }
 
 function showTicket(offer: Offer, official: boolean) {
@@ -136,7 +150,8 @@ function validAction(action: ShowAction, previous?: Approval) {
   if (previous) return false
   if (action.kind === 'reserve') return size === 4 && action.ticketId === 'SF-205' && action.version === 1 && action.priceGrosz === 0
   return ((action.kind === 'negotiated' && action.amountGrosz === 28_000) ||
-    (action.kind === 'replacement' && action.amountGrosz === 42_900)) && size === 5 && identifier(action.id) && Number.isSafeInteger(action.revision)
+    (action.kind === 'replacement' && action.amountGrosz === 42_900 && action.revision === 5))
+    && size === 5 && identifier(action.id) && Number.isSafeInteger(action.revision)
     && action.revision > 0 && action.method === 'visa'
 }
 

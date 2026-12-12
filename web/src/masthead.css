@@ -144,3 +144,11 @@
 @media (max-width: 350px) {
   .masthead .signature .season-mark { display: none }
 }
+.utility-menu .lab-label { margin: 8px 12px 2px; padding-top: 12px; color: var(--body); font-weight: 650; font-size: 13px; border-top: 1px solid var(--line) }
+.app[data-example]:not([data-example=home]) .mast-inner .journey button { line-height: 1.15; padding: 0 3px; font-size: clamp(12px,1.08vw,15px) }
+@media (max-width: 1030px) {
+  .app[data-example]:not([data-example=home]) .mast-inner .journey button svg { display: none }
+}
+@media (max-width: 440px) {
+  .app[data-example]:not([data-example=home]) .mast-inner .journey button { font-size: 11px; min-height: 43px }
+}

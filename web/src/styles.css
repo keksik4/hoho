@@ -297,7 +297,11 @@ dialog:has(.examples) { width: min(94vw,640px) }
 .example-choice .example { border: 0; gap: 11px; flex: 1; text-align: left; animation: none }
 .example-choice:nth-child(2) { animation-delay: .08s }
 .example-choice:nth-child(3) { animation-delay: .16s }
-.example-choice .example:hover { transform: none; box-shadow: none; background: #f4f6fb }
+.example-choice .example:hover { transform: none; box-shadow: none }
+.example-choice .example { grid-template-columns: auto 1fr; min-width: 0 }
+.example-choice:hover { background: var(--paper) }
+.example-choice .show { white-space: nowrap; flex-shrink: 0; border-radius: 22px; background: color-mix(in srgb,var(--blue) 8%,transparent); color: var(--blue); transition: .25s var(--ease) }
+.example-choice:enabled:hover .show { background: var(--blue); color: white; transform: scale(1.05) }
 .show-info { margin: 8px 0 2px; color: var(--body); font-size: 14px; line-height: 1.38 }
 @media (max-width: 760px) {
   .show kbd { display: none }

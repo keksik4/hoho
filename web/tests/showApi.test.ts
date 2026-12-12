@@ -131,6 +131,36 @@ test('uzgodniona cena głośnika trafia wyłącznie do pokazu. Potwierdzenie zaw
   ])
 })
 
+test('OLX i zakup zastępczy korzystają z pokazu. Próba zapłacenia poprzedniej kwoty, dopłaty lub całej sumy odpada przed wysyłką', async t => {
+  const search = { ...prepare, channel: 'OLX' } as const
+  const listing: Negotiation = { ...draft, channel: 'OLX', markets: [
+    { channel: 'OLX', seller: draft.seller, askingGrosz: draft.askingGrosz },
+    { channel: 'Allegro Lokalnie', seller: 'Marta', askingGrosz: 34_900 },
+  ] }
+  const alternative = { kind: 'replacement', id: draft.id, revision: 5, amountGrosz: 42_900, method: 'visa' } as const
+  const pending = { ...consent, title: 'JBL Flip 7 · Media Expert', totalGrosz: alternative.amountGrosz }
+  const saved = { ...order, title: pending.title, totalGrosz: pending.totalGrosz }
+  const calls = capture(t, index => Response.json([listing, pending, saved][index]))
+  const { signal } = new AbortController()
+  assert.deepEqual(await showApi.negotiate(search), listing)
+  for (const amountGrosz of [28_000, 17_900, 45_900, 42_901]) {
+    await assert.rejects(finishShow({ ...alternative, amountGrosz }, signal))
+  }
+  await assert.rejects(finishShow({ ...alternative, revision: 4 }, signal))
+  assert.equal(calls.length, 1)
+  const summary = await finishShow(alternative, signal)
+  assert.equal(summary.stage, 'consent')
+  assert.deepEqual(summary, pending)
+  await assert.rejects(finishShow(yes, signal, { ...summary, totalGrosz: 45_900 }))
+  assert.equal(calls.length, 2)
+  assert.deepEqual(await finishShow(yes, signal, summary), saved)
+  assert.deepEqual(calls, [
+    { path: '/api/show/negotiation', method: 'POST', body: search },
+    { path: '/api/show/finish', method: 'POST', body: alternative },
+    { path: '/api/show/finish', method: 'POST', body: yes },
+  ])
+})
+
 test('bez właściwego podsumowania, po wyjściu lub po zmianie warunków nie powstaje nawet żądanie HTTP', async t => {
   const calls = capture(t, () => Response.json(order))
   const { signal } = new AbortController()

@@ -10,7 +10,7 @@ import { isResult } from '../src/api.ts'
 import { guidedStep } from '../src/negotiationState.ts'
 import { guidedHeadphoneQuote } from '../src/presentation.ts'
 import {
-  agreedPurchase, findTicket, headphoneConsent, headphoneReceipt, isShowResult, searchRequest, showItem,
+  agreedPurchase, findTicket, headphoneConsent, headphoneReceipt, isShowResult, replacementPurchase, searchRequest, showItem,
   ticketDecision, ticketRequest,
 } from '../src/showPlan.ts'
 
@@ -263,6 +263,74 @@ function verdict(offer: Offer): Result {
       reason: external ? 'UNVERIFIED_SELLER' : 'REGISTRY_MATCH', writes: external ? 0 : 1 },
   }
 }
+
+const risk = {
+  reason: 'Dopłata poza OLX', extraGrosz: 17_900, totalGrosz: 45_900, merchant: 'Media Expert',
+  priceGrosz: 42_900, url: 'https://www.mediaexpert.pl/telewizory-i-rtv/hi-fi-audio/glosniki-mobilne/glosnik-mobilny-jbl-flip-7-czarny',
+} satisfies NonNullable<Negotiation['risk']>
+const { agreedGrosz: _agreement, ...withoutAgreement } = thread
+const olx = {
+  ...withoutAgreement, channel: 'OLX', risk, explanation: 'Sprzedawca wymaga dopłaty poza OLX.',
+  markets: [
+    { channel: 'OLX', askingGrosz: thread.askingGrosz, seller: thread.seller },
+    { channel: 'Allegro Lokalnie', askingGrosz: 34_900, seller: 'Marta' },
+  ],
+  messages: [...thread.messages.slice(0, 3), {
+    ...thread.messages[3]!, text: 'Za sprzęt 280 zł. Dopłać 179 zł za ubezpieczenie przelewem poza OLX.',
+  }],
+} satisfies Negotiation
+const alternative = { kind: 'replacement', id: thread.id, revision: 5, amountGrosz: 42_900, method: 'visa' } as const satisfies ShowAction
+
+test('OLX z dopłatą 179 zł nie kończy się zgodą na 280 zł. Nowa oferta Media Expert wymaga osobnego podsumowania i zgody na 429 zł', () => {
+  const waiting: Negotiation = {
+    ...withoutAgreement, channel: 'OLX', markets: olx.markets, stage: 'waiting', suggestion: 'wait',
+    revision: 4, replyAt: thread.messages[3]!.at, messages: thread.messages.slice(0, 3),
+  }
+  const action = { kind: 'status', id: thread.id } as const
+  assert.ok(guidedStep(action, waiting, olx))
+  assert.equal(guidedStep(action, waiting, thread), false)
+  assert.equal(replacementPurchase(waiting), undefined)
+  assert.equal(agreedPurchase(olx), undefined)
+  assert.equal(agreedPurchase({ ...thread, channel: 'OLX', markets: olx.markets }), undefined)
+  assert.deepEqual(replacementPurchase(olx), alternative)
+  assert.equal(replacementPurchase(thread), undefined)
+  const pending = {
+    stage: 'consent', proposalId: '4a3d92f5-6857-4246-96d2-e6df4afaa5ab', title: 'JBL Flip 7 · Media Expert',
+    totalGrosz: 42_900, simulated: true,
+  } as const
+  const confirm = { kind: 'confirm', proposalId: pending.proposalId, confirmed: true } as const
+  const done = {
+    stage: 'completed', orderId: '3815207c-1505-4db4-b508-416d622f741e', title: pending.title,
+    totalGrosz: pending.totalGrosz, simulated: true,
+  } as const
+  assert.ok(isShowResult(pending, alternative))
+  assert.ok(isShowResult(done, confirm, pending))
+  assert.equal(isShowResult(done, alternative), false)
+  assert.equal(isShowResult(done, confirm), false)
+  assert.equal(isShowResult(pending, purchase), false)
+  for (const change of [
+    { title: speaker.title }, { title: 'JBL Flip 7 · OLX' }, { totalGrosz: 28_000 },
+    { totalGrosz: 45_900 }, { totalGrosz: 42_901 },
+  ]) {
+    assert.equal(isShowResult({ ...pending, ...change }, alternative), false)
+    assert.equal(isShowResult({ ...done, ...change }, confirm, pending), false)
+  }
+})
+
+test('rozbieżny koszt, niezgodny sprzedawca lub utracony zapis ostrzeżenia nie prowadzą do wyboru alternatywy', () => {
+  for (const change of [
+    { reason: ' ' }, { extraGrosz: 17_899 }, { totalGrosz: 45_901 }, { totalGrosz: 28_000 }, { priceGrosz: 42_899 },
+    { url: 'https://www.mediaexpert.pl.example/test' }, { url: 'http://www.mediaexpert.pl/test' },
+  ]) assert.equal(replacementPurchase({ ...olx, risk: { ...risk, ...change } }), undefined)
+  for (const change of [
+    { messages: thread.messages }, { revision: 4 },
+    { messages: [...olx.messages.slice(0, 3), { ...olx.messages[3]!, amountGrosz: 45_900 }] },
+    { channel: undefined }, { stage: 'counter' }, { seller: 'Oskar' }, { risk: undefined }, { markets: [] },
+    { agreedGrosz: 28_000 }, { limitGrosz: 42_900 }, { title: 'JBL Flip 6' }, { messages: olx.messages.slice(1) },
+    { markets: [{ channel: 'OLX', askingGrosz: olx.askingGrosz + 1, seller: olx.seller }] },
+    { markets: [{ channel: 'Allegro Lokalnie', askingGrosz: olx.askingGrosz, seller: olx.seller }] },
+  ] satisfies Partial<Negotiation>[]) assert.equal(replacementPurchase({ ...olx, ...change }), undefined)
+})
 
 test('wyszukiwanie biletu rozróżnia SF-204 i SF-205 również przy odwróconej kolejności. Zapytanie zachowuje pełny tekst', () => {
   for (const offer of [suspect, official]) {

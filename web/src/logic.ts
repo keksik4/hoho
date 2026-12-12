@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { giftCredit, ownsCredit } from './checkout.ts'
 import type { Intent, Product, Proposal, Snapshot } from '../../shared/shop.ts'
 
@@ -9,7 +10,8 @@ export const names = { max: 'Max', ola: 'Ola', leo: 'Leo' }
 export const formatMoney = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2 })
 const fractional = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const pln = (value: number) => (value % 100 ? fractional : formatMoney).format(value / 100) + ' zł'
-export const duration = (days: number) => days === 1 ? '1 dzień' : days + ' dni'
+export const promptDuration = (days: number) => days === 1 ? '1 dzień' : days + ' dni'
+export const duration = (days: number) => t(promptDuration(days), days === 1 ? '1 day' : days + ' days')
 
 export function budget(value: string) {
   const match = /^(\d{1,6})(?:[,.](\d{1,2}))?$/.exec(value.trim())
