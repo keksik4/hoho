@@ -27,6 +27,44 @@ export type Product = Deal & {
   id: string;
   title: string;
   deals: Deal[];
+  /** Named reference product. Prices are public, fulfilment and checkout run locally. */
+  referenceId?: string;
+};
+
+export type CatalogOffer = {
+  store: string;
+  url: string;
+  priceGrosz: number;
+  checkedAt: string;
+  shippingGrosz?: number;
+  imageUrl?: string;
+  condition?: 'new' | 'used' | 'refurbished';
+};
+export type CatalogItem = {
+  id: string;
+  category: string;
+  title: string;
+  brand: string;
+  features: string[];
+  offers: CatalogOffer[];
+};
+export type CatalogSearch = {
+  total: number;
+  limitGrosz?: number;
+  items: CatalogItem[];
+  /** Sources actually considered in the local price index. */
+  sources?: { store: string; count: number }[];
+};
+
+export type Receipt = {
+  orderId: string;
+  merchant: string;
+  title: string;
+  totalGrosz: number;
+  balanceGrosz: number;
+  paidAt: string;
+  method: 'wallet' | 'blik' | 'card';
+  simulated: true;
 };
 
 export type Offer = {
@@ -37,13 +75,15 @@ export type Offer = {
 export type Snapshot = {
   wallet: Wallet; products: Product[]; offers: Offer[]; events: Evidence[];
   approvedOfferIds?: string[];
+  receipts?: Receipt[];
+  catalogStats?: { products: number; offers: number; stores: number };
 };
 
 export type Purchase = { kind: 'buy'; productId: string; limitGrosz: number; maxDeliveryDays?: number | undefined };
 export type Transfer = { kind: 'transfer'; itemId: string; recipient: Person };
 export type Intent = Purchase | Transfer
   | { kind: 'verify'; offerId: string; text: string }
-  | { kind: 'assist' };
+  | { kind: 'assist'; includeUsed?: boolean | undefined; stores?: string[] | undefined };
 export type RequestBody = { message: string; intent: Intent };
 
 export type Proposal = {
@@ -63,6 +103,8 @@ export type Result = {
   checks?: Check[];
   proposal?: Proposal;
   product?: Product;
+  catalog?: CatalogSearch;
+  receipt?: Receipt;
   offer?: Offer;
   highlights?: { start: number; end: number; label: string }[];
 };
