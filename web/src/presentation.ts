@@ -1,4 +1,5 @@
-import { giftInterests, type GiftInterest, type CatalogSearch, type RequestBody, type Snapshot } from '../../shared/shop.ts'
+import type { GiftInterest, CatalogSearch, RequestBody, Snapshot } from '../../shared/shop.ts'
+import { giftProfile } from './giftProfile.ts'
 import type { Stop } from './logic.ts'
 import { duration, pln } from './logic.ts'
 
@@ -13,16 +14,19 @@ export function giftPrompt(itemId: string, value: number, recipient: 'ola' | 'ma
 
 // Deliberately project local profiles onto whitelisted tags only. Never copy a name,
 // avatar or free-text draft to the server when someone asks for gift suggestions.
-export function inspirationRequest(people: { interests: GiftInterest[] }[], limitGrosz?: number): RequestBody | undefined {
+export function inspirationRequest(people: { interests: GiftInterest[]; description?: string }[], limitGrosz?: number): RequestBody | undefined {
   if (!limitGrosz || !Number.isSafeInteger(limitGrosz) || limitGrosz < 1 || limitGrosz > 10_000_000 ||
     !people.length || people.length > 8) return
-  const tags = people.map(person => [...new Set(person.interests.filter(t => giftInterests.includes(t)))])
+  const profiles = people.map(giftProfile)
+  const tags = profiles.map(p => p.interests)
+  const focus = profiles.map(p => p.focus)
   if (tags.some(list => !list.length || list.length > 4)) return
   const [interests, ...others] = tags
   if (!interests) return
   return {
     message: 'Znajdź pomysł na prezent do ' + pln(limitGrosz) + ' na osobę.',
-    intent: { kind: 'assist', inspiration: { interests, limitGrosz, ...(others.length ? { others } : {}) } },
+    intent: { kind: 'assist', inspiration: { interests, limitGrosz, ...(others.length ? { others } : {}),
+      ...(focus.some(f => f.length) ? { focus } : {}) } },
   }
 }
 

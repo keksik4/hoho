@@ -1,4 +1,5 @@
-import type { GiftInterest, Inspiration, Intent, Transfer } from '../shared/shop.ts';
+import type { Inspiration, Intent, Transfer } from '../shared/shop.ts';
+import { readHobbies } from '../shared/giftTopics.ts';
 import { categoryIds, type Category } from './market.ts';
 import type { Assessment } from './claude.ts';
 import type { Registry, Session } from './repository.ts';
@@ -60,14 +61,8 @@ export function interestsIn(message: string, model: Assessment): Inspiration | u
       !/(prezent|upominek|pod choink|święta|gwiazdk|podarun)/iu.test(message)) return;
   const animals = petInterests(message);
   if (animals.length) return { interests: animals, limitGrosz };
-  type Topic = Exclude<GiftInterest, 'pets' | 'cats'>;
-  const topics: Record<Topic, RegExp> = {
-    music: /muzy|słucha|koncert/iu, reading: /książ|czyta|lektur/iu, travel: /podróż|wędrów|wyciecz/iu,
-    sport: /sport|trening|biegani|fitness/iu, gaming: /gracz|\bgrać|\bgry\b|plansz|gier|gaming/iu,
-    home: /domow|do domu|gotowa|przytul/iu, tech: /technik|technolog|gadżet|elektroni/iu,
-  };
-  const interests = (Object.keys(topics) as Topic[]).filter(key => topics[key].test(message)).slice(0, 4);
-  if (interests.length) return { interests, limitGrosz };
+  const { interests, focus } = readHobbies(message);
+  if (interests.length) return { interests, limitGrosz, ...(focus.length ? { focus: [focus] } : {}) };
   if (/nie (?:mam pomysłu|wiem co)|zaproponuj coś|jakiś prezent|pomysł na prezent/iu.test(message)) {
     return { interests: ['home', 'gaming', 'music', 'reading'], limitGrosz };
   }

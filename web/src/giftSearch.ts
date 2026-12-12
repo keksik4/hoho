@@ -11,7 +11,7 @@ export type GiftSlot = {
 
 // Construct a separate, anonymous request even for two people with identical
 // interests. Validate the entire selection before spending a single call.
-export function giftRequests(people: { interests: GiftInterest[] }[], limitGrosz?: number) {
+export function giftRequests(people: { interests: GiftInterest[]; description?: string }[], limitGrosz?: number) {
   if (!people.length || people.length > 8) return
   const requests: RequestBody[] = []
   for (const person of people) {

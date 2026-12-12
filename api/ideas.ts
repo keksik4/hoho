@@ -106,7 +106,7 @@ function capacity(people: Set<Person>, excluded?: Candidate) {
   return owners.size;
 }
 
-function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item[]) {
+function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item[], focus?: string[][]) {
   const slots = profiles.length === 1 ? 3 : profiles.length <= 3 ? 2 : 1;
   const people: Person[] = profiles.map((interests, personIndex) => ({
     personIndex, interests, picks: [],
@@ -135,6 +135,7 @@ function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item
         const gift = card && !usedCards.has(card.itemId) ? card : undefined;
         return {
           candidate, interest, gift,
+          preferred: !!focus?.[person.personIndex]?.includes(category),
           freshInterest: !covered.has(interest),
           freshType: !person.picks.some(p => p.candidate.type === type),
           variety: !usedTypes.has(type),
@@ -145,6 +146,7 @@ function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item
       });
       // Relevance and diversity come before savings. Price breaks ties between comparable gifts.
       ranked.sort((a, b) =>
+        Number(b.preferred) - Number(a.preferred) ||
         Number(b.freshInterest) - Number(a.freshInterest) ||
         Number(b.freshType) - Number(a.freshType) ||
         Number(b.distinct) - Number(a.distinct) ||
@@ -181,7 +183,7 @@ export async function ideas(book: PriceBook, cards: Item[], options: Options, re
   let unavailable = false;
   if (refresh && candidates.length) {
     // Public price requests must not depend on the user's card balances or merchants.
-    const shortlist = assign(profiles, candidates, []).flatMap(p => p.picks.map(pick => pick.candidate.first))
+    const shortlist = assign(profiles, candidates, [], form.focus).flatMap(p => p.picks.map(pick => pick.candidate.first))
       .filter(o => o.condition === 'new').slice(0, 6);
     if (shortlist.length) {
       let readings: Awaited<ReturnType<Refresh>> | undefined;
@@ -191,7 +193,7 @@ export async function ideas(book: PriceBook, cards: Item[], options: Options, re
     }
   }
 
-  const people = assign(profiles, candidates, cards);
+  const people = assign(profiles, candidates, cards, form.focus);
   const items = people.flatMap(({ personIndex, picks }) => picks.map(pick => ({
     ...pick.candidate.item,
     suggestion: { personIndex, reason: reason(pick), ...(pick.gift ? { gift: pick.gift } : {}) },

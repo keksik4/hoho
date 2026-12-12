@@ -12,6 +12,23 @@ const empik: Item = {
 const expert: Item = {
   id: 'G200', kind: 'gift', title: 'PRYWATNA_KARTA', merchant: 'Media Expert', version: 7, valueGrosz: 20_000,
 };
+
+test('opis profilowy porządkuje pomysły tylko w granicach zainteresowań i budżetu', async () => {
+  const book = new PriceBook();
+  for (const [focus, expected] of [['mug', 'mug'], ['lamp', 'lamp'], ['blanket', 'blanket']] as const) {
+    const result = await ideas(book, [expert], { kind: 'assist',
+      inspiration: { interests: ['home'], limitGrosz: 20_000, focus: [[focus]] } });
+    assert.equal(result.catalog?.items[0]?.category, expected);
+    assert.equal(result.writes, 0);
+    assert.ok(!result.proposal);
+  }
+  const query = (focus: unknown) => request.safeParse({ message: 'Prezent', intent: {
+    kind: 'assist', inspiration: { interests: ['reading'], limitGrosz: 50_000, focus },
+  } }).success;
+  assert.equal(query([['book']]), true);
+  assert.equal(query([['book'], ['lamp']]), false);
+  assert.equal(query([['prywatny opis']]), false);
+});
 type Settings = {
   cards?: Item[]; stores?: string[]; limitGrosz?: number; includeUsed?: boolean; book?: PriceBook; refresh?: Refresh;
 };

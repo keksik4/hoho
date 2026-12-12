@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { giftInterests, type RequestBody } from '../shared/shop.ts';
 import { productIds } from './catalog.ts';
-import { catalogStores, reference } from './market.ts';
+import { catalogStores, categoryIds, reference } from './market.ts';
 
 export const user = z.enum(['max', 'ola']);
 export type User = z.infer<typeof user>;
@@ -11,7 +11,10 @@ const text = z.string().max(2000).refine(t => t.trim().length > 0);
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,48}$/);
 const budget = z.number().int().positive().max(10_000_000);
 const interests = z.array(z.enum(giftInterests)).min(1).max(4).refine(tags => new Set(tags).size === tags.length);
-const inspiration = z.strictObject({ interests, limitGrosz: budget, others: z.array(interests).max(7).optional() });
+const inspiration = z.strictObject({
+  interests, limitGrosz: budget, others: z.array(interests).max(7).optional(),
+  focus: z.array(z.array(z.enum(categoryIds)).max(4)).max(8).optional(),
+}).refine(form => !form.focus || form.focus.length === 1 + (form.others?.length ?? 0));
 export const confirmation = proposalRef.extend({
   method: z.enum(['blik', 'visa', 'mastercard', 'gift']).optional(),
   giftItemId: identifier.optional(),

@@ -4,6 +4,8 @@ import type {
 } from '../../shared/shop.ts'
 import { externalMethod, giftCredit, validCredit } from './checkout.ts'
 import type { CheckoutMethod, ChristmasPlan } from './checkout.ts'
+import type { NegotiationAction } from '../../shared/negotiation.ts'
+import { isNegotiation } from './negotiationState.ts'
 
 type Session = 'max' | 'ola'
 type Validator<T> = (value: unknown) => value is T
@@ -257,6 +259,7 @@ function forCancellation(value: unknown): value is Result {
 }
 
 export const api = {
+  negotiate: (input: NegotiationAction, signal?: AbortSignal) => request('negotiation', isNegotiation, input, signal),
   state: (signal?: AbortSignal) => request('state', isSnapshot, undefined, signal),
   reset: () => request('reset', forAccount('max'), {}),
   session: (user: Session) => request('session', forAccount(user), { user }),
