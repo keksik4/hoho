@@ -18,7 +18,7 @@ export function Brand() {
   return (
     <>
       <span className="season-mark" aria-hidden="true" />
-      <span className="season-name">safe s<span className="season-accent">HoHo<WinterCap /></span>p</span>
+      <span className="season-name">s<span className="season-accent">HoHo<WinterCap /></span>p</span>
     </>
   )
 }

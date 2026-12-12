@@ -1,4 +1,7 @@
-import type { CatalogItem, CatalogOffer, CatalogSearch, Check, Deal, Evidence, Item, Offer, Product, Proposal, Receipt, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
+import type {
+  CatalogItem, CatalogOffer, CatalogSearch, Check, Deal, Evidence, Item, Offer, Product, Proposal, Rating,
+  Receipt, Reference, RequestBody, Result, Snapshot,
+} from '../../shared/shop.ts'
 import { externalMethod, giftCredit, validCredit } from './checkout.ts'
 import type { CheckoutMethod, ChristmasPlan } from './checkout.ts'
 
@@ -7,6 +10,7 @@ type Validator<T> = (value: unknown) => value is T
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
 const string = (v: unknown): v is string => typeof v === 'string'
+const text = (v: unknown): v is string => string(v) && !!v.trim()
 const person = (v: unknown) => v === 'max' || v === 'ola' || v === 'leo'
 const amount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 const decision = (v: unknown) => v === 'allow' || v === 'review' || v === 'deny'
@@ -48,21 +52,36 @@ function isProduct(v: unknown): v is Product {
 }
 
 function validUrl(value: unknown) {
-  if (!string(value) || !URL.canParse(value)) return false
+  // URL accepts implicit slashes and strips tabs. Require the actual public link before parsing.
+  if (!string(value) || !/^https:\/\/[^/?#@]+(?:[/?#]|$)/i.test(value)
+    || /[\\\s\u0000-\u001f\u007f]/.test(value) || !URL.canParse(value)) return false
   const url = new URL(value)
-  return url.protocol === 'https:' && !url.username && !url.password
+  return url.protocol === 'https:' && !url.username && !url.password && !url.port
+    && /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$/i.test(url.hostname)
+    && !/\.(?:localhost|local|internal)$/.test(url.hostname)
 }
 
-function validRating(v: unknown) {
-  return record(v) && typeof v.score === 'number' && Number.isFinite(v.score)
-    && v.score > 0 && v.score <= 5 && amount(v.count) && v.count > 0
+function validComments(v: unknown) {
+  return Array.isArray(v) && v.length <= 4 && v.every(comment => text(comment) && comment.length <= 200)
+}
+
+function validRating(v: unknown): v is Rating {
+  if (!record(v) || typeof v.score !== 'number' || !Number.isFinite(v.score)
+    || v.score <= 0 || v.score > 5 || !amount(v.count) || v.count === 0) return false
+  const { insights } = v
+  return insights === undefined || (record(insights) && amount(insights.sampleSize)
+    && insights.sampleSize > 0 && insights.sampleSize <= v.count
+    && validComments(insights.pros) && validComments(insights.cons))
 }
 
 const isDay = (v: unknown): v is string => string(v) && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v))
   && new Date(v).toISOString().slice(0, 10) === v
 
 function validDate(v: unknown) {
-  return string(v) && isDay(v.slice(0, 10)) && Number.isFinite(Date.parse(v))
+  if (!string(v) || !isDay(v.slice(0, 10))) return false
+  // Observations are either calendar dates or ISO timestamps with a known time zone.
+  return v.length === 10 || (/^T(?:[01]\d|2[0-3]):\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(v.slice(10))
+    && Number.isFinite(Date.parse(v)))
 }
 
 function isChristmasPlan(v: unknown): v is ChristmasPlan {
@@ -79,13 +98,26 @@ function isChristmasPlan(v: unknown): v is ChristmasPlan {
     && amount(v.valueGrosz) && amount(v.remainingGrosz) && v.valueGrosz - v.futureGrosz === v.remainingGrosz
 }
 
-function isListing(v: unknown): v is CatalogOffer {
-  return record(v) && string(v.store) && !!v.store.trim() && validUrl(v.url) && amount(v.priceGrosz) && v.priceGrosz > 0
-    && (v.shippingGrosz === undefined || amount(v.shippingGrosz))
+function validSource(v: Record<string, unknown>) {
+  return text(v.store) && validUrl(v.url) && validDate(v.checkedAt)
     && (v.imageUrl === undefined || validUrl(v.imageUrl))
+}
+
+// A read-only reference cannot carry a product or checkout identifier.
+const referenceKeys = new Set<string>([
+  'kind', 'title', 'store', 'url', 'checkedAt', 'priceGrosz', 'imageUrl',
+] satisfies (keyof Reference)[])
+function isReference(v: unknown): v is Reference {
+  return record(v) && v.kind === 'reference' && text(v.title) && validSource(v)
+    && (v.priceGrosz === undefined || (amount(v.priceGrosz) && v.priceGrosz > 0))
+    && Object.keys(v).every(key => referenceKeys.has(key))
+}
+
+function isListing(v: unknown): v is CatalogOffer {
+  return record(v) && validSource(v) && amount(v.priceGrosz) && v.priceGrosz > 0
+    && (v.shippingGrosz === undefined || amount(v.shippingGrosz))
     && (v.rating === undefined || validRating(v.rating))
     && (v.condition === undefined || v.condition === 'new' || v.condition === 'used' || v.condition === 'refurbished')
-    && validDate(v.checkedAt)
 }
 
 function validSuggestion(v: unknown, offers: CatalogOffer[]) {
@@ -106,7 +138,8 @@ function isCatalog(v: unknown): v is CatalogSearch {
   return record(v) && amount(v.total) && list(v.items, isCatalogItem) && v.total >= v.items.length
     && (v.limitGrosz === undefined || amount(v.limitGrosz))
     && (v.sources === undefined || (Array.isArray(v.sources)
-      && v.sources.every(source => record(source) && string(source.store) && amount(source.count))))
+      && v.sources.every(source => record(source) && text(source.store) && amount(source.count))
+      && new Set(v.sources.map(source => source.store.trim())).size === v.sources.length))
 }
 
 function isReceipt(v: unknown): v is Receipt {
@@ -130,7 +163,7 @@ export function isSnapshot(v: unknown): v is Snapshot {
     && list(v.products, isProduct)
     && (v.approvedOfferIds === undefined || list(v.approvedOfferIds, string))
     && (v.receipts === undefined || list(v.receipts, isReceipt))
-    && (v.catalogStores === undefined || list(v.catalogStores, string))
+    && (v.catalogStores === undefined || list(v.catalogStores, text))
     && (v.catalogStats === undefined || (record(v.catalogStats) && amount(v.catalogStats.products)
       && amount(v.catalogStats.offers) && amount(v.catalogStats.stores)))
     && list(v.offers, isOffer) && list(v.events, isEvidence)
@@ -162,6 +195,7 @@ export function isResult(v: unknown): v is Result {
     && (v.checks === undefined || list(v.checks, isCheck))
     && (v.product === undefined || isProduct(v.product))
     && (v.catalog === undefined || isCatalog(v.catalog))
+    && (v.references === undefined || list(v.references, isReference))
     && validPlanContext(v.giftPlan, v.proposal, v.evidence)
     && (v.receipt === undefined || (v.decision === 'allow' && v.evidence.reason === 'PURCHASED' && isReceipt(v.receipt)))
     && (v.offer === undefined || isOffer(v.offer))

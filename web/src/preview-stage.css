@@ -111,10 +111,42 @@
 .preview-object .hp-stage .hp-next { right: 13% }
 .preview-object .hp-stage .hp-motion { left: 9% }
 .preview-object .hp-stage .hp-reset { right: 13% }
+html[data-season=winter] .preview-stage {
+  --preview-background: #dcebe1;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-season=winter] .preview-stage[data-model="1"] { --preview-background: #f3e5d6 }
+html[data-season=winter] .preview-stage[data-model="2"] { --preview-background: #f3dfdf }
+html[data-season=winter] .preview-object {
+  background: radial-gradient(ellipse 50% 47%, var(--preview-background), transparent);
+}
+html[data-season=winter] .preview-copy h1 { color: var(--pine); font-weight: 720 }
+html[data-season=winter] .preview-copy p span::after { background: #d9c6bd }
+html[data-season=winter] .preview-picks button {
+  position: relative;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-season=winter] .preview-picks button::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 40%;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--cranberry);
+  transform: scaleX(0);
+  transition: transform .3s var(--spring);
+}
+html[data-season=winter] .preview-picks button[aria-checked=true]::after { transform: none }
+html[data-season=winter] .preview-close { color: var(--cranberry) }
 @media (hover: hover) {
   .preview-picks button:hover { background: white; transform: translateY(-2px) }
   .preview-picks button:hover img { transform: scale(1.115) }
   .preview-stage .preview-close:hover { background: #ffffffb3; color: var(--ink) }
+  html[data-season=winter] .preview-close:hover { background: #fae9e3; color: var(--cranberry) }
   .preview-close:hover svg { transform: rotate(9deg) }
 }
 @container view (max-width: 800px) {

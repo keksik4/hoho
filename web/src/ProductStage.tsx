@@ -12,20 +12,23 @@ export function ProductStage({ paused, inside }: { paused: boolean; inside: bool
   const current = models[selected]!
   return (
     <section className="product-stage" aria-label="Galeria słuchawek">
-      <div className="row stage-title">
-        <h2 key={current.title}>{current.title}</h2>
-        <button className="icon" type="button" aria-label="Powiększ model" aria-haspopup="dialog"
-          onClick={() => setExpanded(true)}><Expand /></button>
-      </div>
       <div className="model-view">
         <Headphones paused={paused || expanded || inside} initialModel={selected} onChange={setSelected} />
       </div>
-      <p>Modele poglądowe 3D · Przeglądanie nie zmienia oferty.</p>
+      <button className="icon stage-expand" type="button" aria-label="Powiększ model" aria-haspopup="dialog"
+        onClick={() => setExpanded(true)}><Expand aria-hidden="true" /></button>
+      <div className="stage-title">
+        <span className="stage-index" aria-hidden="true">
+          <strong>{String(selected + 1).padStart(2, '0')}</strong> / {String(models.length).padStart(2, '0')}
+        </span>
+        <h2 key={current.title}>{current.title}</h2>
+      </div>
+      <p className="sr-only">Model poglądowy. Przeglądanie nie zmienia oferty.</p>
       {expanded && <Modal title={current.title} close={() => setExpanded(false)}>
         <div className="model-gallery">
           <Headphones paused={paused} initialModel={selected} onChange={setSelected} />
         </div>
-        <p><span>Przeciągnij słuchawki, żeby je obrócić. </span>Strzałkami zmienisz model.</p>
+        <p><span>Przeciągnij, by obrócić. </span>Strzałkami zmienisz model.</p>
       </Modal>}
     </section>
   )

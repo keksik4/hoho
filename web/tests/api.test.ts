@@ -1,7 +1,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type {
-  CatalogOffer, CatalogSearch, Deal, GiftPlan, GiftUse, Offer, Proposal, Receipt, RequestBody, Result, Snapshot,
+  CatalogOffer, CatalogSearch, Deal, GiftPlan, GiftUse, Offer, Proposal, Receipt, Reference, RequestBody, Result, Snapshot,
 } from '../../shared/shop.ts'
 import { api, describeError, isSnapshot, isResult, latestRequest } from '../src/api.ts'
 
@@ -204,22 +204,45 @@ test('public deals validate the source, observation date and pickup or delivery 
   }
 })
 
-test('a shop rating needs a score on the five-point scale and an actual number of reviews', () => {
-  const views = (rating: unknown) => [
+function ratingViews(rating: unknown) {
+  return [
     isResult({ ...search, catalog: { ...catalog, items: [{ ...item, offers: [{ ...listing, rating }] }] } }),
     isResult({ ...quote, proposal: { ...proposal, deal: { ...deal, rating } } }),
     isSnapshot({ ...state, products: [{ ...product, deals: [{ ...deal, rating }] }] }),
   ]
-  for (const score of [4.6, 5]) assert.deepEqual(views({ score, count: 51 }), [true, true, true])
+}
+
+test('a shop rating needs a score on the five-point scale and an actual number of reviews', () => {
+  for (const score of [4.6, 5]) assert.deepEqual(ratingViews({ score, count: 51 }), [true, true, true])
   for (const rating of [
     null, { score: 4 }, { score: '4', count: 1 }, { score: 5.1, count: 7 }, { score: -1, count: 2 },
     { score: 0, count: 1 }, { score: NaN, count: 9 }, { score: 3, count: 0 }, { score: 4, count: 3.5 },
     { score: 4, count: Number.MAX_SAFE_INTEGER + 1 },
-  ]) assert.deepEqual(views(rating), [false, false, false])
+  ]) assert.deepEqual(ratingViews(rating), [false, false, false])
   const rating = { score: 4.6, count: 3 }
   const unnamed = { ...listing, store: ' ', rating }
   assert(!isResult({ ...search, catalog: { ...catalog, items: [{ ...item, offers: [unnamed] }] } }))
   assert(!isResult({ ...quote, proposal: { ...proposal, deal: { ...deal, merchant: '', rating } } }))
+})
+
+test('review insights use only a nonempty sample from that rating and bounded lists of comments', () => {
+  const views = (insights: unknown) => ratingViews({ score: 4.7, count: 15, insights })
+  const insight = { sampleSize: 2, pros: ['Lekkie i wygodne.'], cons: ['Krótki przewód.'] }
+  for (const valid of [
+    insight, { ...insight, sampleSize: 1, pros: [] },
+    { sampleSize: 15, pros: ['a'.repeat(200), 'b', 'c', 'd'], cons: [] },
+  ]) assert.deepEqual(views(valid), [true, true, true])
+  for (const sampleSize of [undefined, null, '2', 0, -1, 1.5, 16, NaN, Infinity]) {
+    assert.deepEqual(views({ ...insight, sampleSize }), [false, false, false])
+  }
+  for (const invalid of [null, {}, false, [], 'tekst']) {
+    assert.deepEqual(views(invalid), [false, false, false])
+  }
+  for (const key of ['pros', 'cons']) {
+    for (const value of [undefined, null, 'tekst', [1], ['ok', null], [' '], ['a'.repeat(201)], ['a', 'b', 'c', 'd', 'e']]) {
+      assert.deepEqual(views({ ...insight, [key]: value }), [false, false, false])
+    }
+  }
 })
 
 function suggested(suggestion: unknown, offers: CatalogOffer[] = [listing]) {
@@ -261,6 +284,8 @@ test('a public search may return a limited page, several conditions or no items 
   for (const change of [
     { total: 0 }, { total: 1.5 }, { limitGrosz: -1 }, { items: null }, { sources: {} },
     { sources: [{ store: 'Fala', count: -1 }] }, { sources: [{ store: null, count: 1 }] },
+    { sources: [{ store: '  ', count: 1 }] }, { sources: [{ store: 'Fala', count: 1.1 }] },
+    { sources: [{ store: 'Fala', count: 1 }, { store: ' Fala ', count: 2 }] },
   ]) assert(!isResult({ ...search, catalog: { ...catalog, ...change } }))
   for (const change of [{ id: null }, { category: null }, { brand: 1 }, { features: [1] }, { offers: [] }]) {
     assert(!isResult({ ...search, catalog: { ...catalog, items: [{ ...item, ...change }] } }))
@@ -305,17 +330,48 @@ test('a transfer plan must describe the selected card, product and recipient tog
   }
 })
 
+const reference = {
+  kind: 'reference', title: item.title, store: listing.store, url: listing.url, checkedAt: listing.checkedAt,
+} satisfies Reference
+
+test('each read-only reference needs an identified, dated shop listing and may omit the price and photo', () => {
+  const accepts = (references: unknown) => isResult({ ...search, references })
+  assert(accepts([]))
+  assert(accepts([reference]))
+  assert(isResult({ ...search, catalog: undefined, references: [{ ...reference, checkedAt: '2026-12-12T10:00:00.123Z' }] }))
+  assert(accepts([reference, {
+    ...reference, url: 'https://fala.example/2', checkedAt: '2026-12-12T13:14:00+01:00',
+    priceGrosz: 123, imageUrl: listing.imageUrl,
+  }]))
+  for (const value of [null, false, {}, reference, [null], ['Fala'], [listing]]) assert(!accepts(value))
+  for (const change of [
+    { kind: 'product' }, { kind: undefined }, { store: null }, { store: '\t' }, { title: '' }, { title: 2 },
+    { checkedAt: undefined }, { checkedAt: '2026-02-29' }, { checkedAt: 'wczoraj' }, { url: undefined },
+    { checkedAt: '2026-12-12T24:00:00Z' }, { checkedAt: '2026-12-12T12:30:00' },
+    { priceGrosz: -1 }, { priceGrosz: '1' }, { priceGrosz: 0 }, { priceGrosz: 3.5 }, { priceGrosz: null },
+    { priceGrosz: Number.MAX_SAFE_INTEGER + 1 }, { id: product.id }, { productId: product.id }, { proposal },
+  ]) assert(!accepts([reference, { ...reference, ...change }]), JSON.stringify(change))
+})
+
 test('every public shop and photo URL must be absolute HTTPS without credentials', () => {
   const accept = (change: object) => isResult({
     ...search, catalog: { ...catalog, items: [{ ...item, offers: [listing, { ...listing, ...change }] }] },
   })
-  assert(accept({ url: 'https://sklep.example/page?q=lamp#offer', imageUrl: 'https://cdn.example/1' }))
+  const acceptsReference = (change: object) => isResult({ ...search, references: [{ ...reference, ...change }] })
+  const urls = { url: 'https://sklep.example/page?q=lamp#offer', imageUrl: 'https://cdn.example/1' }
+  assert(accept(urls))
+  assert(acceptsReference(urls))
   for (const value of [
     null, '', '/offer/1', '//shop.example/1', 'https://', 'http://shop.example/1', 'data:text/plain,test',
     'javascript:void(0)', 'https://name@shop.example/1', 'https://:demo@shop.example/1',
+    'https:shop.example/1', 'https:///shop.example/1', 'https://@shop.example/1', 'https://shop.example:4444/1',
+    'https://shop.example\\item', 'https://sh\nop.example', 'https://localhost/1', 'https://127.0.0.1/1',
+    'https://[::1]/1', 'https://shop.local/1', 'https://shop.internal/1',
   ]) {
     assert(!accept({ url: value }))
     assert(!accept({ imageUrl: value }))
+    assert(!acceptsReference({ url: value }))
+    assert(!acceptsReference({ imageUrl: value }))
   }
   for (const change of [
     { priceGrosz: 0 }, { priceGrosz: 1.2 }, { shippingGrosz: -1 }, { condition: 'broken' },
@@ -326,6 +382,8 @@ test('every public shop and photo URL must be absolute HTTPS without credentials
 test('the snapshot accepts optional public catalog size only as complete whole-number counters', () => {
   const stats = { products: 10, offers: 16, stores: 3 }
   assert(isSnapshot({ ...state, catalogStats: stats }))
+  assert(isSnapshot({ ...state, catalogStores: ['Fala', 'Piksel'] }))
+  assert(!isSnapshot({ ...state, catalogStores: ['Fala', ' '] }))
   for (const change of [{ products: -1 }, { offers: 1.5 }, { stores: undefined }]) {
     assert(!isSnapshot({ ...state, catalogStats: { ...stats, ...change } }))
   }

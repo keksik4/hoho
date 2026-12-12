@@ -2,18 +2,20 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ArrowRight, Backpack, BookOpen, ChevronDown, CornerDownLeft, Headphones, LampDesk, ListFilter, LockKeyhole, Minus, Package, Plus, Search, Speaker, X } from 'lucide-react'
 import type { Item, Offer, Product, RequestBody, Snapshot } from '../../shared/shop.ts'
 import { GlassActionButton } from './glass/controls.tsx'
+import { ChoiceArt } from './art/ChoiceArt.tsx'
 import { budget, duration, names, pln } from './logic.ts'
 import type { Account, Mode, Stop } from './logic.ts'
 import { flyTicket } from './motion.ts'
 import { Issue, Modal, Outcome } from './ui.tsx'
 import type { Operation } from './useOperation.ts'
 import type { Preferences } from './preferences.ts'
-import { shortcuts, suggestion as placeholder } from './preferences.ts'
+import { categories, shortcuts, suggestion as placeholder } from './preferences.ts'
 import { FamilyPicker, type GiftPerson } from './FamilyPicker.tsx'
 import { FamilyPortrait } from './FamilyPortrait.tsx'
 import { giftPrompt, headphoneQuote, inspirationRequest, purchasePrompt } from './presentation.ts'
 import { Consent } from './Consent.tsx'
 import { CatalogResults } from './CatalogResults.tsx'
+import { References } from './References.tsx'
 import { giftStore } from './checkout.ts'
 import { GiftPlan } from './GiftPlan.tsx'
 import { ReceiptCard } from './Payment.tsx'
@@ -40,6 +42,7 @@ type Props = {
   setProductId: (id: string) => void
   setItemId: (id: string) => void
   setOfferId: (id: string) => void
+  onOriginalChange: (unchanged: boolean) => void
   switchTo: (user: Account) => void
   navigate: (next?: Stop, mode?: Mode) => void
 }
@@ -84,9 +87,11 @@ function Catalog({ products, pick }: { products: Product[]; pick: (product: Prod
     <div className="catalog" role="group" aria-label="Produkty do wyboru">
       {products.map(p => {
         const Device = devices[p.id] ?? Package
+        const category = categories.find(id => id === p.id)
         return (
         <button type="button" className="catalog-item" key={p.id} onClick={() => pick(p)}
           aria-label={(shortNames[p.id] ?? p.title) + ' · Wstaw do prośby · ' + p.title}>
+          {category && <ChoiceArt id={category} className="shortcut-art" />}
           <Device aria-hidden />
           <span>{shortNames[p.id] ?? p.title}</span>
         </button>
@@ -156,7 +161,7 @@ export function Trade(props: Props) {
       from.current = (result.proposal.intent.kind === 'buy' ? origin.current : wallet).getBoundingClientRect()
     }
     if (done && from.current && wallet) {
-      const target = purchased ? wallet : document.querySelector('.account') ?? wallet
+      const target = purchased ? wallet : document.querySelector('.profile-pick') ?? wallet
       flyTicket(from.current, target.getBoundingClientRect())
       from.current = null
     }
@@ -219,7 +224,7 @@ export function Trade(props: Props) {
   }
 
   const fieldLabel = own ? 'Czego szukasz?' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Czego szukać dla Oli?' : buy ? 'Prośba o zakup' : 'Prośba o przekazanie'
-  const action = personal ? 'Znajdź prezenty' : own || editingGift ? 'Szukaj' : buy ? 'Sprawdź cenę' : 'Przygotuj przekazanie'
+  const action = personal ? 'Podsuń pomysły' : own || editingGift ? 'Szukaj' : buy ? 'Sprawdź cenę' : 'Przygotuj przekazanie'
   const loading = operation.syncing ? 'Odczytuję stan…' : own ? 'Analizuję prośbę…' : buy ? 'Porównuję ceny…' : 'Sprawdzam dostęp…'
   const choose = (p: Product) => {
     setProductId(p.id)
@@ -260,6 +265,10 @@ export function Trade(props: Props) {
                 intent: { kind: 'transfer', itemId: plan.itemId, recipient: plan.recipient, giftProductId: plan.productId } })
             }} />
         </section>
+      ) : result?.references?.length && !listing?.items.length && operation.submitted?.intent.kind === 'assist' ? (
+        <section className="task references" data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
+          <References items={result.references} edit={editRequest} />
+        </section>
       ) : listing && result ? (
         <section className="task results" data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
           <div className="row results-heading">
@@ -290,7 +299,7 @@ export function Trade(props: Props) {
           </div>
         </div>
       ) : verified ? (
-        <Verify offer={offer} snapshot={snapshot} operation={operation} select={setOfferId} />
+        <Verify offer={offer} snapshot={snapshot} operation={operation} select={setOfferId} onOriginalChange={props.onOriginalChange} />
       ) : (
         <form className={'task entry' + (own ? ' prompt' : '')} onSubmit={event => { event.preventDefault(); submit() }}>
           {!own && (
@@ -357,6 +366,7 @@ export function Trade(props: Props) {
                   {selected.map(person => <button key={person.id} type="button" className="chosen-person"
                     aria-label={'Usuń z wyboru ' + person.name} disabled={!!phase}
                     onClick={() => changePeople(selected.filter(item => item.id !== person.id))}>
+                    <span className="person-photo"><FamilyPortrait person={person.person} /></span>
                     <span>{person.name}</span><X aria-hidden />
                   </button>)}
                 </div>
@@ -392,10 +402,10 @@ export function Trade(props: Props) {
                     owner={wallet.user} paused={props.paused} />
                 </div>
               </div>}
-              </div>
               <div className="request-actions">
                 <GlassActionButton pending={!!phase} pendingLabel={loading} disabled={own && !personal ? refresh : invalid}
                   icon={buy || own ? <Search /> : <ArrowRight />}>{action}</GlassActionButton>
+              </div>
               </div>
               {own && !personal && !result && !phase && <Catalog products={shortcuts(snapshot.products, props.preferences.interests)} pick={choose} />}
 

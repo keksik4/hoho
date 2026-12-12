@@ -1,0 +1,79 @@
+.trade > .task.references { container: references / inline-size; align-content: start; gap: 12px }
+.references .results-heading h2 { font-size: 23px }
+.reference-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  max-height: min(460px, 60svh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.store-reference {
+  display: grid;
+  grid-template-columns: 102px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding-right: 13px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  transition: border-color .2s;
+}
+.store-reference:is(:focus-within,:hover) { border-color: color-mix(in srgb, var(--blue) 45%, var(--line)) }
+.reference-photo {
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 5px;
+  padding: 10px;
+  min-height: 104px;
+  background: linear-gradient(135deg, white, var(--paper));
+  border-radius: 15px 0 0 15px;
+  color: var(--body);
+  font-size: 12px;
+  text-align: center;
+}
+.reference-photo img { width: 82px; height: 82px; object-fit: contain; mix-blend-mode: multiply }
+.reference-copy, .reference-link { display: grid; gap: 5px; padding-block: 12px }
+.reference-copy h3 { font-size: 18px; line-height: 1.18; letter-spacing: -.02em }
+.reference-copy > span { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 610 }
+.reference-copy small { color: var(--body); font-size: 13px }
+.reference-link { justify-items: end; gap: 9px }
+.reference-link strong { font: 680 22px/1.1 var(--display); letter-spacing: -.03em }
+.reference-link a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 11px;
+  min-height: 38px;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 7%, white);
+  border-radius: 10px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 660;
+  transition: background .2s, transform .25s var(--spring);
+}
+.reference-link a:is(:hover,:focus-visible) { background: color-mix(in srgb, var(--blue) 12%, white) }
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .store-reference { animation: appear .35s var(--ease) backwards }
+  .app:not(.paused) .store-reference:nth-child(2) { animation-delay: .06s }
+  .app:not(.paused) .store-reference:nth-child(n+3) { animation-delay: .12s }
+  .app:not(.paused) .reference-link a:active { transform: scale(.96) }
+}
+@container references (max-width: 485px) {
+  .reference-list { max-height: none }
+  .store-reference { grid-template-columns: 78px minmax(0, 1fr); gap: 10px; padding: 10px }
+  .reference-photo { min-height: 78px; padding: 5px; border-radius: 10px }
+  .reference-photo img { width: 68px; height: 68px }
+  .reference-copy { padding: 0 }
+  .reference-copy h3 { font-size: 16px }
+  .reference-link { grid-column: 1/-1; display: flex; align-items: center; flex-wrap: wrap; padding: 0 }
+  .reference-link strong { font-size: 20px }
+  .reference-link a { margin-left: auto }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Captions, Headphones, Pause, Play, RotateCcw, ShieldCheck, Volume2, VolumeX } from 'lucide-react'
 import type { DialogueLine } from '../../shared/shop.ts'
 import { caption, isDialogue } from './dialogue.ts'
@@ -8,8 +8,9 @@ import './player.css'
 const speakers = { fan: 'Fanka', guide: 'Przewodnik' }
 type Playback = 'start' | 'playing' | 'paused' | 'finished' | 'failed'
 
-export function Player({ autoplay = false }: { autoplay?: boolean }) {
+export function Player({ autoplay = false, onQuestion }: { autoplay?: boolean; onQuestion?: () => void }) {
   const started = useRef(false)
+  const questionSent = useRef(false)
   const [lines, setLines] = useState<DialogueLine[]>([])
   const [index, setIndex] = useState(0)
   const [position, setPosition] = useState(0)
@@ -22,6 +23,26 @@ export function Player({ autoplay = false }: { autoplay?: boolean }) {
   const playing = state === 'playing'
   const line = lines[index]
   const cue = line && caption(line, position)
+  const timeline = useMemo(() => {
+    let duration = 0
+    const starts = lines.map(entry => {
+      const start = duration
+      duration += entry.durationMs ?? 0
+      return start
+    })
+    const question = lines.findIndex(entry => entry.id === 'fan-2')
+    return { question, at: lines[question]?.cues?.[1]?.atMs, starts, duration: lines.every(entry => entry.durationMs) ? duration : 0 }
+  }, [lines])
+
+  // A slow frame may skip the cue itself. Pause and replay use the same
+  // media clock, and a failed recording must never block the presentation.
+  const reached = timeline.question >= 0 && (index > timeline.question ||
+    (index === timeline.question && timeline.at !== undefined && position >= timeline.at))
+  useEffect(() => {
+    if (!autoplay || !onQuestion || questionSent.current || (!reached && state !== 'failed' && state !== 'finished')) return
+    questionSent.current = true
+    onQuestion()
+  }, [autoplay, onQuestion, reached, state])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -105,15 +126,18 @@ export function Player({ autoplay = false }: { autoplay?: boolean }) {
     else setState('finished')
   }
   const action = playing ? 'Pauza' : state === 'paused' ? 'Wznów rozmowę' : 'Odtwórz rozmowę'
-  const ratio = (state === 'finished' ? lines.length : index + Math.min(1, position / (line?.durationMs || 1))) / (lines.length || 1)
+  const ratio = state === 'finished' ? 1 : timeline.duration
+    ? ((timeline.starts[index] ?? 0) + Math.min(position, line?.durationMs ?? 0)) / timeline.duration
+    : index / (lines.length || 1)
   return (
     <section className="radio" aria-label="Rozmowa demonstracyjna" data-playing={playing} data-speaker={line?.speaker}>
       <audio ref={audio} preload="none" onEnded={advance} onError={() => {
         if (audio.current?.hasAttribute('src')) setState('failed')
       }} />
-      <div className="row radio-title">
-        <b>Rozmowa demo · głosy <a href="https://elevenlabs.io" target="_blank" rel="noreferrer">ElevenLabs</a></b>
-        <span>DE / PL</span>
+      <div className="radio-title">
+        <span className="speaker">{line ? speakers[line.speaker] : 'Rozmowa'} {line && <small>{index + 1}/{lines.length}</small>}</span>
+        <span className="radio-credit">Głosy <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a></span>
+        <span className="radio-languages">DE / PL</span>
       </div>
       {line && cue && (
         <>
@@ -121,9 +145,8 @@ export function Player({ autoplay = false }: { autoplay?: boolean }) {
             <div className="portrait" aria-hidden>
               {line.speaker === 'fan' ? <Headphones /> : <ShieldCheck />}
             </div>
-            <div>
-              <span className="speaker">{speakers[line.speaker]} · {index + 1}/{lines.length}</span>
-              <div aria-live="polite" aria-atomic="true" key={cue.de} className="captions">
+            <div aria-live="polite" aria-atomic="true">
+              <div key={cue.de} className="captions">
                 <p lang="de">{cue.de}</p>
                 <p lang="pl">{cue.pl}</p>
               </div>
@@ -133,7 +156,7 @@ export function Player({ autoplay = false }: { autoplay?: boolean }) {
             <button type="button" className="play" aria-label={action} onClick={toggle}>
               {playing ? <Pause /> : <Play />}
             </button>
-            <div className="waveform" aria-hidden>
+            <div className="waveform" role="progressbar" aria-label="Postęp rozmowy" aria-valuenow={Math.round(100 * ratio)}>
               {Array.from({ length: 44 }, (_, i) =>
                 <i key={i} style={{ height: (20 + Math.abs(Math.sin(i*3.59)*Math.cos(i*.72))*75) + '%', animationDelay: i*-.09+'s' }}
                   data-elapsed={i/44 < ratio} />)}
@@ -143,12 +166,12 @@ export function Player({ autoplay = false }: { autoplay?: boolean }) {
               onClick={() => { if (audio.current) audio.current.muted = !muted; setMuted(!muted) }}>
               {muted ? <VolumeX /> : <Volume2 />}
             </button>
-            <button type="button" className="icon" data-tip="Tekst rozmowy" aria-label="Tekst rozmowy" onClick={() => {
+            <button type="button" className="icon" data-tip="Tekst rozmowy" aria-label="Tekst rozmowy" aria-haspopup="dialog" onClick={() => {
               if (playing) toggle()
               setTranscript(true)
             }}><Captions /></button>
           </div>
-          {state === 'finished' && <p className="radio-note" role="status">Nagranie zakończone. Sprawdź bieżący tekst oferty.</p>}
+          {state === 'finished' && <p className="sr-only" role="status">Nagranie zakończone. Sprawdź bieżący tekst oferty.</p>}
         </>
       )}
       {state === 'failed' && (line

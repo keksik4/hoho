@@ -1,5 +1,6 @@
 import { ChevronRight, Gift, Headphones, Play, Ticket } from 'lucide-react'
 import type { Stop } from './logic.ts'
+import { ChoiceArt } from './art/ChoiceArt.tsx'
 
 const cards = [
   { type: 'buy', icon: Headphones, title: 'Kup słuchawki', caption: 'Sony WH-CH720N · porównanie cen' },
@@ -16,7 +17,7 @@ export function Examples({ go, start, disabled, canStart }: Props) {
         <div className="example-choice" key={type}>
         <button type="button" className={'example ' + type} onClick={() => go(type)}
           disabled={disabled} aria-label={'Przykład ' + (i + 1)} aria-describedby={'deck-' + type}>
-          <span className="example-icon"><Icon /></span>
+          <span className="example-icon"><ChoiceArt id={type} className="shortcut-art" /><Icon /></span>
           <span className="example-copy" id={'deck-' + type}>
             <span>Przykład {i + 1}</span>
             <strong>{title}</strong>

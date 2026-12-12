@@ -1,68 +1,116 @@
-.radio {
+.app[data-example=verify] .support .radio {
+  --gold: #ffda84;
+  --record: #0c473c;
   position: relative;
+  display: grid;
+  align-content: space-between;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
-  padding: 15px 17px;
-  border-radius: 19px;
-  background: linear-gradient(120deg, #171f33, #202b42);
-  border: 1px solid #16203c;
-  color: white;
-  box-shadow: var(--shadow);
-  animation: fade .6s .45s backwards;
+  gap: 11px;
+  padding: 18px 22px;
+  color: #fffcf0;
+  background: linear-gradient(126deg, #155949, #0b4438 62%, #103e34);
+  border: none;
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 #fffff035, inset 0 -3px 0 #002a2180;
+  animation: fade .55s .25s backwards;
 }
-.radio-title { color: #e4e6ff; font-size: 15px; flex-wrap: wrap; row-gap: 4px }
-.radio-title a { color: inherit; text-underline-offset: 3px }
-.radio-title a:focus-visible { outline-color: var(--gold) }
-.portrait svg { width: 53%; height: auto }
-.radio-title span { font-size: 13px; font-weight: 720; letter-spacing: -.025em }
-.speech { margin: 10px 0; display: flex; align-items: center; gap: 12px }
-.portrait {
+.radio-title, .speaker, .speech, .radio-bar, .waveform { display: flex; align-items: center }
+.radio-title { color: #d3e6dc; font-size: 13px; gap: 12px; line-height: 1.24; flex-wrap: wrap }
+.radio-title::after {
+  content: '';
+  order: 1;
+  flex: 1;
+  min-width: 0;
+  height: 12px;
+  opacity: .6;
+  background: radial-gradient(circle, #001f15 1.1px, transparent 1.25px) center / 5px 5px;
+  mask: linear-gradient(90deg, transparent, black 12% 88%, transparent);
+}
+.radio-credit, .radio-languages { order: 2; white-space: nowrap }
+.radio-credit a { color: #fff9eb; text-underline-offset: 3px; text-decoration-color: #b6d4ba }
+.radio-credit a:hover { color: var(--gold) }
+.radio-languages { font-size: 12px; font-weight: 720; letter-spacing: .045em }
+.speaker { color: var(--gold); font-weight: 770; font-size: 15px; gap: 7px }
+.speaker small { color: #e0eddf; font-size: 13px; font-weight: 540; font-variant-numeric: tabular-nums }
+.radio[data-speaker=guide] .speaker { color: #adfad7 }
+.radio .speech { margin: 0; gap: 14px }
+.radio .portrait {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
-  width: 43px;
+  width: 48px;
   aspect-ratio: 1;
-  background: #ffe5ac;
-  color: var(--ink);
-  font: 800 24px/1 var(--display);
   border-radius: 50%;
-  border: 0;
+  color: var(--record);
+  background: var(--gold);
   transition: background .36s;
 }
-.portrait img { width: 76% }
-.radio[data-speaker="guide"] .portrait { background: #82eabc }
-.radio[data-playing="true"] .portrait { animation: pulse 1.1s infinite }
-.speaker { color: var(--gold); font-weight: 650; font-size: 14px }
-[data-speaker="guide"] .speaker { color: #93ebca }
-.captions { animation: appear .27s var(--ease); font-size: 18px; font-weight: 640; line-height: 1.28 }
-.captions [lang="de"] { color: #cbd6f2; font-size: 16px; font-weight: 500; margin: 2px 0 4px }
-.radio-bar { display: flex; align-items: center; gap: 4px }
-.radio-bar button { position: relative; flex: none }
-.radio-bar .icon { width: 43px; height: 43px }
-.radio-bar .icon:hover { background: #ffffff25 }
-.radio-bar [data-tip]::after { top: auto; bottom: calc(100% + 6px); background: white; color: var(--ink) }
-.radio-bar .play { border-radius: 50%; width: 42px; height: 42px; background: var(--gold); color: var(--ink) }
-.radio-bar .play svg { fill: currentColor }
-.radio-bar button:focus-visible { outline-color: #ffda45 }
-.waveform { display: flex; align-items: center; flex: 1; min-width: 0; gap: 3px; margin: 0 12px; height: 32px }
-.waveform i { border-radius: 8px; background: #98a7cb; flex: 1; transition: background .13s }
-.waveform i[data-elapsed="true"] { background: var(--gold) }
-.radio[data-playing="true"] .waveform i { animation: beat .72s infinite alternate }
-.radio-note { margin-top: 6px; font-size: 14px; color: #e4e6ff }
+.radio .portrait::before {
+  content: ''; position: absolute; inset: -4px; border-radius: inherit;
+  background: conic-gradient(from 25deg, #ffdb8d00, #ffdb8d 29%, transparent 30% 54%, #ffdb8d 79%, transparent 80%);
+  mask: radial-gradient(closest-side, transparent 93%, black 94%);
+  animation: turn 3s linear infinite paused;
+}
+.radio[data-playing=true] .portrait::before { animation-play-state: running }
+.radio[data-speaker=guide] .portrait { background: #adfad7 }
+.radio .portrait svg { width: 54%; height: auto; stroke-width: 2.2 }
+.radio .captions { animation: appear .26s var(--ease); font-size: 18px; font-weight: 690; line-height: 1.25; text-wrap: pretty }
+.radio .captions [lang=de] { color: #d0e5d7; font-size: 16px; font-weight: 480; margin-bottom: 4px }
+.radio-bar { gap: 4px }
+.radio-bar button { position: relative; flex: none; transition: background .24s, transform .3s var(--spring) }
+.radio-bar .icon { width: 42px; height: 42px; color: #fffaf0 }
+.radio-bar .icon:not(.glass):hover { background: #fffae621; transform: translateY(-2px) }
+.radio-bar [data-tip]::after { top: auto; bottom: calc(100% + 6px); background: #fffaf4; color: var(--record); right: -5px }
+.radio-bar .play {
+  border-radius: 50%; width: 46px; height: 46px; min-height: 0; background: var(--gold); color: var(--record);
+  box-shadow: inset 0 2px 0 #ffefc0, inset 0 -2px 0 #b47a2c, 0 3px 6px #00261d55;
+}
+.radio-bar .play:hover { background: #ffe3a3; transform: translateY(-1px) scale(1.05) }
+.radio-bar .play:active { transform: translateY(2px); box-shadow: inset 0 1px 2px #8e5e2c }
+.radio-bar .play svg { fill: currentColor; animation: flip-in .28s var(--spring) }
+.radio-bar .play svg.lucide-play { margin-left: 3px }
+.radio :is(.radio-bar, .radio-title) :focus-visible { outline-color: var(--gold) }
+.waveform { flex: 1; min-width: 0; gap: 2px; margin: 0 12px; height: 32px }
+.waveform i { border-radius: 8px; background: #91b7a4; flex: 1; transition: background .12s }
+.waveform i[data-elapsed=true] { background: var(--gold) }
+.radio[data-playing=true] .waveform i { animation: beat .72s infinite alternate }
+.radio-note { font-size: 14px; color: #e8f4e3 }
+.radio-note button { margin-top: 7px }
 .transcript { list-style: none; padding: 0; display: grid; gap: 16px; margin-top: 15px }
 .transcript li { display: grid; gap: 4px }
-.transcript [lang="de"] { font-size: 16px; color: var(--body) }
-@keyframes pulse { from { box-shadow: 0 0 0 0 #ffffffe0 } to { box-shadow: 0 0 0 10px #fff0 } }
+.transcript [lang=de] { font-size: 16px; color: var(--body) }
 @keyframes beat { to { transform: scaleY(.4) } }
-@media (min-width:951px) and (max-height: 800px) {
-  .radio { padding: 12px 15px }
-  .speech { margin: 6px 0 }
+@media (min-width: 880px) and (max-height: 800px) {
+  .app[data-example=verify] .support .radio { padding: 14px 18px; gap: 8px }
 }
-@media (max-width:950px) {
-  .radio { padding: 15px }
-  .radio-title { font-size: 13px }
-  .radio-title span { font-size: 12px }
-  .speech { align-items: flex-start; gap: 12px }
-  .portrait { width: 36px; font-size: 19px; margin-top: 8px }
-  .captions, .captions [lang="de"] { font-size: 16px }
-  .waveform { gap: 1.4px; margin-inline: 5px }
+@media (min-width: 880px) and (max-height: 690px) {
+  .app[data-example=verify] .support .radio { padding: 12px 16px; gap: 7px }
+  .app[data-example=verify][data-inside=true] .support .radio { padding: 9px 16px; gap: 4px; border-radius: 17px }
+  .app[data-example=verify][data-inside=true] .radio .speech { margin: 0 }
+  .radio .captions { font-size: 16px }
+  .radio .captions [lang=de] { font-size: 15px; margin-bottom: 2px }
+  .radio-bar .play { width: 42px; height: 42px }
+}
+@container view (max-width: 960px) {
+  .radio-title { gap: 7px }
+  .waveform { gap: 1px; margin-inline: 5px }
+  .radio .portrait { width: 37px }
+}
+@container view (max-width: 430px) {
+  .app[data-example=verify] .support .radio { padding: 13px 15px }
+  .radio .captions { font-size: 16px }
+  .radio .captions [lang=de] { font-size: 15px }
+  .radio-title { font-size: 12px }
+  .radio .speech { gap: 11px }
+}
+@container view (max-width: 340px) {
+  .radio-title::after { display: none }
+  .radio-title { justify-content: space-between; gap: 4px }
+  .radio-title .speaker { font-size: 14px; gap: 4px }
+  .radio-languages { font-size: 11px }
+  .radio .portrait { display: none }
+  .radio-bar .icon { width: 38px }
 }

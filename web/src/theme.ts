@@ -12,7 +12,7 @@ export function paintSeason(season: Season) {
   const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
   const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   if (icon) icon.href = season === 'winter' ? '/safe-shohop.svg' : '/safe-shohop-classic.svg'
-  if (color) color.content = season === 'winter' ? '#fff9f1' : '#f7f8fb'
+  if (color) color.content = season === 'winter' ? '#fffaf4' : '#f7f8fb'
 }
 
 export function rememberSeason(season: Season) {

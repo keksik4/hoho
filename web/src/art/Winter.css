@@ -6,7 +6,13 @@
 }
 .agent-journey .j-tram.wj-tram { animation-delay: -10.6s }
 .wj-tree-star { animation: wj-glow 4.1s -.97s ease-in-out infinite }
-.wj-lamp-glow { animation: wj-twinkle 4.4s ease-in-out infinite }
+/* The bulbs live inside SVG <use> instances. Pass the animation name through
+   inheritance because ancestor selectors cannot reach their shadow trees. */
+.wj-lamp-glow { animation: var(--wj-bulbs, wj-twinkle) 4.4s ease-in-out infinite }
+.paused .agent-journey, .agent-journey[data-paused=true] { --wj-bulbs: none }
+@media (prefers-reduced-motion: reduce) {
+  .wj-lamp-glow { animation: none }
+}
 .wj-parent { transform-origin: 0 -88px; animation: wj-nod 7.7s ease-in-out infinite }
 .wj-wave { transform-origin: -12px -47px; animation: wj-wave 5.7s ease-in-out infinite }
 .wj-snow { animation: wj-fall 10s linear infinite }

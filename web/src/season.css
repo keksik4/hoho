@@ -6,22 +6,22 @@
 }
 .season-name {
   display: inline-block;
-  color: #71142c;
-  font-weight: 760;
+  color: #b31f3d;
+  font-size: 1.2em;
+  font-weight: 800;
   letter-spacing: -.045em;
   line-height: 1.15;
   white-space: nowrap;
 }
-.season-accent { display: inline-block; position: relative; color: #b31f3d }
+.season-accent { display: inline-block; position: relative }
 [data-season="classic"] .season-mark { background-image: url('/safe-shohop-classic.svg') }
-[data-season="classic"] .season-name { color: #151d32 }
-[data-season="classic"] .season-accent { color: #2a4ad7 }
+[data-season="classic"] .season-name { color: #2a4ad7 }
 [data-season="classic"] :is(.season-snow, .season-cap) { display: none }
 .season-cap {
   position: absolute;
   width: 1.05em;
   height: .79em;
-  left: -.17em;
+  left: -.22em;
   top: -.46em;
   transform: rotate(-12deg);
   transform-origin: 50% 85%;

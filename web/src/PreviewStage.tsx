@@ -65,7 +65,7 @@ export function PreviewStage({ close, choose, paused = false }: Props) {
       }}>
       <div className="preview-copy">
         <h1 key={model.title}>{model.title}</h1>
-        <p><span key={model.color}>{model.color}</span>Nasz model poglądowy</p>
+        <p><span key={model.color}>{model.color}</span>Model poglądowy</p>
         <div className="preview-picks" role="radiogroup" aria-label="Model do prośby"
           ref={options} onKeyDown={navigate}>
           {models.map((item, index) => (

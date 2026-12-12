@@ -3,7 +3,7 @@ import type { Account, Mode } from './logic.ts'
 import type { Operation } from './useOperation.ts'
 import { AgentJourney } from './art/AgentJourney.tsx'
 import type { GiftPerson } from './FamilyPicker.tsx'
-import { FamilyPortrait } from './FamilyPortrait.tsx'
+import { FamilyGuest } from './FamilyGuest.tsx'
 import { routeFor } from './route.ts'
 
 const heads = {
@@ -38,7 +38,7 @@ export function Welcome({ guest, winter, draft, mode, operation, user, paused, p
   return (
     <div className="welcome" data-typing={typing}>
       <div className="hello">
-        {hero ? <h1 key="winter-title" className="winter-title">Co włożyć<br /><em>pod choinkę?
+        {hero ? <h1 key="winter-title" className="winter-title">Co włożyć{' '}<em>pod choinkę?
           <svg aria-hidden="true" viewBox="0 0 450 28" fill="none" preserveAspectRatio="none">
             <path d="M5 22Q156 -2 442 13M172 18Q240 10 332 15" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
           </svg>
@@ -48,8 +48,8 @@ export function Welcome({ guest, winter, draft, mode, operation, user, paused, p
       <div className="street-view">
         <AgentJourney {...trip} winter={winter} phase={phase} decision={result?.decision} reason={reason}
           sender={user} paused={paused} interrupted={!!error} />
-        {guest && <span className="journey-guest" key={guest.id} aria-hidden="true">
-          {guest.person === 'add' ? guest.name.at(0) : <FamilyPortrait person={guest.person} />}
+        {guest && <span className="journey-guest" key={guest.id}>
+          <FamilyGuest person={guest.person} name={guest.name} paused={paused} />
         </span>}
         {typing && <span className="thought" aria-hidden="true" key={hint?.product ?? hint?.destination}><Icon /></span>}
       </div>
