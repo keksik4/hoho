@@ -56,6 +56,8 @@ const messages = new Map<string, string>([
   ['Nie udało się potwierdzić ogłoszenia.', 'Could not verify the listing.'],
   ['Brak pasującej oferty w rejestrze.', 'No matching offer in the registry.'],
   ['Brakuje wybranej osoby w pokazie.', 'Recipient unavailable.'],
+  ['JBL Tune 730BT czarne', 'JBL Tune 730BT Black'],
+  ['Sony WH-CH720N niebieskie', 'Sony WH-CH720N Blue'],
   ['Dopłata poza OLX', 'Off-platform fee'],
   ['Warszawa, Wola', 'Warsaw, Wola'],
   ['Warszawa, Mokotów', 'Warsaw, Mokotów'],

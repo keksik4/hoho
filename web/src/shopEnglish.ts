@@ -62,6 +62,18 @@ const messages = new Map<string, string>([
   ['Podaj opis prezentu albo wybierz inne zainteresowania.', 'Describe the gift or choose different interests.'],
   ['W tym formularzu możesz tylko szukać prezentów.', 'This form is for gift searches only.'],
   ['Rozpoznano', 'Identified'],
+  ['Profil odbiorcy', 'Recipient profile'],
+  ['Szukam wskazanego produktu', 'Looking for the requested item'],
+  ['Dobieram pomysły do profilu', 'Matching gift ideas to the profile'],
+  ['Wybór prezentów', 'Gift selection'],
+  ['Sprawdzam zainteresowania i limit na osobę', 'Checking interests and the budget per person'],
+  ['Porównanie ofert', 'Offer comparison'],
+  ['Sprawdzam warianty, sklepy i dostawę', 'Checking variants, stores and delivery'],
+  ['Kontrola ofert', 'Offer checks'],
+  ['Sprawdzam adresy sklepów, ceny i opinie', 'Checking store addresses, prices and reviews'],
+  ['Przed wyborem sprawdź oznaczenie wieku przy produkcie.', 'Check the age guidance on the item before choosing.'],
+  ['Rozmiar i dostępność butów sprawdź w sklepie.', 'Check shoe size and availability with the store.'],
+  ['Warunki oferty się zmieniły.', 'The offer terms changed.'],
   ['Porównanie wariantu', 'Variant comparison'],
   ['Szukam tego modelu w innych sklepach', 'Looking for this model at other stores'],
   ['Wyszukiwanie w sieci', 'Web search'],
@@ -238,6 +250,7 @@ const purposes = new Map<string, string>([
   ['Na trening z zegarkiem', 'Training with a watch'],
   ['Na wycieczki rowerowe', 'Bike rides'],
   ['Na rzeczy na trening', 'Carrying workout gear'],
+  ['Obuwie sportowe', 'Sports shoes'],
   ['Do wspólnej gry przy stole', 'Tabletop games together'],
   ['Do sterowania w grach na komputerze', 'Controls for PC games'],
   ['Do grania na komputerze', 'PC gaming'],
@@ -332,6 +345,10 @@ const features = new Map<string, string>([
   ['Ciemnoszara i biała', 'Dark grey and white'],
   ['Poliester', 'Polyester'],
   ['Przegroda na laptop lub tablet', 'Laptop or tablet compartment'],
+  ['Wyściełana przegroda na laptopa do 15,6″', 'Padded compartment for laptops up to 15.6″'],
+  ['Regulowane szelki', 'Adjustable shoulder straps'],
+  ['Turystyczny na krótkie wędrówki', 'Daypack for short hikes'],
+  ['Turystyczny z regulacją od 23 do 27 l', 'Hiking backpack adjustable from 23 to 27 l'],
   ['Kieszeń na laptopa', 'Laptop pocket'],
   ['Przegroda na laptopa', 'Laptop compartment'],
   ['Kieszeń na laptopa lub tablet', 'Laptop or tablet pocket'],
@@ -567,6 +584,7 @@ const featureTemplates: Template[] = [
 // Untranslated specifications may accompany a recognised idea. Keep the
 // exact units, model numbers and colour names supplied by the catalogue.
 const models = new Set([
+  'Unisex', 'A’ja Wilson',
   'BMX', 'Shimano Tourney', 'SRAM Apex 1×11', 'Shimano Tiagra 2×10', 'Shimano GRX 1×12',
   'Smartwatch', 'Monitor', 'Tablet', 'Laptop', 'Smartphone', 'Nylon', 'Nylon 420D', 'LED 3 W', '5500 K',
   'AMD Ryzen™ AI 5 330', 'Intel® N150', 'AMD Ryzen™ 7 7445HS', 'Intel® Core™ 5 315', 'Intel Core™ 7 245HX',
@@ -615,6 +633,12 @@ const duration = '(1 dzień|(?:[2-9]|[12][0-9]|30) dni)'
 const days = (n: string) => n === '1 dzień' ? '1 day' : n.replace(' dni', ' days')
 const store = String.raw`([\p{L}\d][\p{L}\d .&+’'/-]{0,59})`
 const templates: Template[] = [
+  [new RegExp(`^${store} · po użyciu karty dopłata ${amount}$`, 'u'),
+    (merchant, due) => merchant + ' · balance due after gift card ' + cash(due)],
+  [new RegExp(`^Wybrano inny sklep · ${store}$`, 'u'), merchant => 'Another store selected · ' + merchant],
+  [new RegExp(`^Przy tej samej cenie polecam ${store} · ${amount} (za produkt|z dostawą)\\. Możesz użyć swojej karty\\.$`, 'u'),
+    (merchant, price, term) => 'For the same price, I recommend ' + merchant + ' · ' + cash(price)
+      + (term === 'za produkt' ? ' before delivery' : ' including delivery') + '. You can use your gift card.'],
   [/^Dzisiaj · (\d{2}\.\d{2}\.\d{4})$/, date => 'Today · ' + date],
   [/^(\d{2}\.\d{2}\.\d{4}) · sprawdź ponownie$/, date => date + ' · check again'],
   [/^(\d+) z (\d+)$/, (count, total) => count + ' of ' + total],

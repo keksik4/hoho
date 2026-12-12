@@ -142,71 +142,63 @@ export function ShowReplacement({ item, risk, limit, choose }: {
   </section>
 }
 
-export function ShowTickets({ offer, result, frozen, winter, pending, checkSeller, official, reserve, ready }: {
+export function ShowTickets({ offer, result, frozen, winter, pending, checkSeller, watch, ready }: {
   offer: Offer; result?: Result; frozen: boolean; winter: boolean; pending: boolean
-  checkSeller: () => void; official: () => void; reserve: () => void; ready: boolean
+  checkSeller: () => void; watch: () => void; ready: boolean
 }) {
   const [question, setQuestion] = useState(false)
   const [cue, setCue] = useState(-1)
   const [done, setDone] = useState(false)
-  const suspect = offer.id === 'suspect'
-  const rejected = result?.decision === 'deny'
+  const rejected = ready && result?.decision === 'deny'
   return <section className="show-tickets">
     <div className="show-ticket" key={offer.id}>
-      <div className="show-label"><Ticket />{suspect ? t('Wiadomość prywatna · Leo', 'Private message · Leo') : t('Oficjalna kasa', 'Box office')}</div>
+      <div className="show-label"><Ticket />{t('Wiadomość prywatna · Leo', 'Private message · Leo')}</div>
       <h1>{offer.event}</h1>
       <p className="show-venue"><MapPin />{offer.venue} · {serverText(offer.day)}</p>
       <div className="show-stub"><span>{serverText(offer.sector)}</span><b>{offer.ticketId} · v{offer.version}</b></div>
       <ShowTicketMessage offer={offer} result={result} cue={cue} />
-      {result && <div className="show-verdict" data-rejected={rejected} role="status">
-        <strong>{rejected ? <><ShieldX />{t('Oferta odrzucona', 'Offer rejected')}</> : <><ShieldCheck />{t('Sprawdzono w rejestrze', 'Registry verified')}</>}</strong>
-        <p>{serverText(result.explanation)}</p>
+      {rejected && <div className="show-verdict" data-rejected="true" role="status">
+        <strong><ShieldX />{t('Oferta odrzucona', 'Resale offer rejected')}</strong>
+        <p>{t('Ten bilet stracił ważność. Brak innych ofert odsprzedaży.',
+          'This ticket is no longer valid. No other resale offers found.')}</p>
       </div>}
-      {pending ? <Working>{result ? t('Przygotowuję rezerwację', 'Preparing your reservation') : t('Sprawdzam wiadomość i rejestr', 'Checking the message and registry')}</Working>
-        : suspect ? !result ? <button className="show-cta" data-show="check-seller" type="button" disabled={!question} onClick={checkSeller}>
+      {pending ? <Working>{t('Sprawdzam wiadomość i rejestr', 'Checking the message and registry')}</Working>
+        : !result ? <button className="show-cta" data-show="check-seller" type="button" disabled={!question} onClick={checkSeller}>
           {t('Sprawdź ofertę', 'Check offer')}<ShieldCheck />
-        </button> : <button className="show-cta" type="button" data-show="official"
-          disabled={!done || !ready} onClick={official}>{t('Sprawdź u organizatora', 'Check with the organiser')}<ChevronRight /></button>
-        : <button className="show-cta" type="button" data-show="reserve" disabled={!ready} onClick={reserve}>
-          {t('Zarezerwuj za ', 'Reserve for ')}{pln(offer.priceGrosz)}<ChevronRight /></button>}
+        </button> : <button className="show-cta" type="button" data-show="watch" disabled={!done || !rejected} onClick={watch}>
+          {t('Obserwuj nowe oferty', 'Watch for new tickets')}<ChevronRight /></button>}
     </div>
     <div className="support">
       <div className="show-stage"><AgentJourney destination="verify" winter={winter} paused={frozen}
         phase={pending ? 'agent' : undefined} decision={result?.decision} reason={result?.evidence.reason} /></div>
-      {suspect && <Player autoplay onQuestion={() => setQuestion(true)} guided={{ paused: frozen, onCue: setCue, onDone: () => setDone(true) }} />}
+      <Player autoplay onQuestion={() => setQuestion(true)} guided={{ paused: frozen, onCue: setCue, onDone: () => setDone(true) }} />
     </div>
   </section>
 }
 
-export function ShowCheckout({ title, amount, ticket, summary, pending, authorize, selectVisa }: {
-  title: string; amount: number; ticket?: Offer; summary: boolean; pending: boolean; authorize: () => void; selectVisa: () => void
+export function ShowCheckout({ title, amount, gift, due, pending, authorize }: {
+  title: string; amount: number; gift: number; due: number; pending: boolean; authorize: () => void
 }) {
   return <div className="show-checkout">
-    <div className="show-label"><LockKeyhole />{ticket ? t('Rezerwacja', 'Reservation') : t('Płatność', 'Payment')}</div>
+    <div className="show-label"><LockKeyhole />{t('Płatność', 'Payment')}</div>
     <h1>{serverText(title)}</h1>
     <dl className="show-total">
-      {ticket ? <>
-        <div><dt>{t('Wstęp', 'Admission')}</dt><dd>{ticket.ticketId} · {serverText(ticket.gate)}</dd></div>
-        <div><dt>{t('Data', 'Date')}</dt><dd>{serverText(ticket.day)}</dd></div>
-      </> : <div><dt>{t('Cena z dostawą', 'Price with delivery')}</dt><dd>{pln(amount)}</dd></div>}
-      {summary && !ticket && <div><dt>{t('Metoda', 'Method')}</dt><dd>Visa</dd></div>}
-      <div><dt>{t('Razem', 'Total')}</dt><dd>{pln(amount)}</dd></div>
+      <div><dt>{t('Cena z dostawą', 'Price with delivery')}</dt><dd>{pln(amount)}</dd></div>
+      <div><dt>{t('Karta podarunkowa', 'Gift card')}</dt><dd>−{pln(gift)}</dd></div>
+      <div><dt>{t('Dopłata kartą Visa', 'Balance on Visa')}</dt><dd>{pln(due)}</dd></div>
     </dl>
-    {pending ? <Working>{summary ? t('Zapisuję zamówienie', 'Saving your order') : t('Sprawdzam cenę w sklepie', 'Checking the store price')}</Working>
-      : !summary ? <button type="button" className="show-visa" data-show="visa" onClick={selectVisa}>
-        <img src="/payment/visa.svg" alt="" width="50" height="32" />Visa<ChevronRight />
-      </button> : <button type="button" className="show-cta" data-show="authorize" onClick={authorize}>
-        {ticket ? t('Potwierdź rezerwację', 'Confirm reservation') : t('Potwierdź zakup', 'Confirm purchase')}<Check />
+    {pending ? <Working>{t('Zapisuję zamówienie', 'Saving your order')}</Working>
+      : <button type="button" className="show-cta" data-show="authorize" onClick={authorize}>
+        {t('Potwierdź zakup', 'Confirm purchase')}<Check />
       </button>}
   </div>
 }
 
-type Proof = { receipt: Receipt } | { order: Extract<ShowResult, { stage: 'completed' }> }
-export function ShowComplete({ proof, ticket, item, guest, frozen, winter }: {
-  proof: Proof; ticket?: Offer; item?: CatalogItem
+type Proof = { receipt: Receipt } | { order: Extract<ShowResult, { stage: 'completed'; orderId: string }> }
+export function ShowComplete({ proof, item, guest, frozen, winter }: {
+  proof: Proof; item?: CatalogItem
   guest?: GiftPerson; frozen: boolean; winter: boolean
 }) {
-  const Icon = ticket ? Ticket : 'receipt' in proof ? Gift : Truck
   return <section className="show-complete" data-show="completed" aria-live="polite">
     <div className="show-delivery">{item && <ShowPhoto item={item} />}
       <div className="delivery-scene">
@@ -216,13 +208,14 @@ export function ShowComplete({ proof, ticket, item, guest, frozen, winter }: {
     </div>
     <div className="show-done">
       <span className="show-seal" aria-hidden><Check /></span>
-      <h1>{ticket ? t('Wejściówka zarezerwowana', 'Ticket reserved') : t('Zamówione!', 'Order placed!')}</h1>
-      {guest && <span className="show-gift"><Gift />{t('Prezent dla', 'A gift for')} {guest.id === 'dad' ? t('taty', 'Dad') : guest.id === 'ola' ? t('Oli', 'Ola') : t('mamy', 'Mom')}</span>}
+      <h1>{t('Zamówione!', 'Order placed!')}</h1>
+      {guest && <span className="show-gift"><Gift />{t('Prezent dla', 'A gift for')} {guest.id === 'dad' ? t('taty', 'Dad') : t('Oli', 'Ola')}</span>}
       {'receipt' in proof ? <ReceiptCard receipt={proof.receipt} story /> : <div className="show-record" data-testid="receipt">
         <strong><BadgeCheck />{serverText(proof.order.title)}</strong>
-        <div><Icon />{ticket ? serverText(ticket.day) + ' · ' + ticket.ticketId : 'Visa · Media Expert'}</div>
-        <div className="show-order">{ticket ? t('Rezerwacja', 'Reservation') : t('Zamówienie', 'Order')} <b title={proof.order.orderId}>
-          <span aria-hidden>#{(proof.order.orderId ?? proof.order.watchId).slice(0, 8).toUpperCase()}</span><span className="sr-only">{proof.order.orderId ?? proof.order.watchId}</span>
+        {proof.order.giftGrosz && <div><Gift />{t('Karta podarunkowa', 'Gift card')} <b>{pln(proof.order.giftGrosz)}</b></div>}
+        {proof.order.dueGrosz && <div><LockKeyhole />Visa <b>{pln(proof.order.dueGrosz)}</b></div>}
+        <div className="show-order"><Truck />{t('Zamówienie', 'Order')} <b title={proof.order.orderId}>
+          <span aria-hidden>#{proof.order.orderId.slice(0, 8).toUpperCase()}</span><span className="sr-only">{proof.order.orderId}</span>
         </b></div>
         <div>{t('Razem', 'Total')} <b>{pln(proof.order.totalGrosz)}</b></div>
       </div>}

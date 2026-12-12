@@ -8,6 +8,8 @@ import type { ShowAction, ShowResult } from '../../shared/show.ts'
 import type { CatalogItem, Offer, Proposal, Snapshot } from '../../shared/shop.ts'
 import { describeError, showApi } from './api.ts'
 import { Consent } from './Consent.tsx'
+import { GiftCheckout } from './GiftCheckout.tsx'
+import { TicketWatch } from './TicketWatch.tsx'
 import { Inspector } from './Inspector.tsx'
 import type { Stop } from './logic.ts'
 import { press } from './motion.ts'
@@ -17,7 +19,7 @@ import { Negotiation } from './Negotiation.tsx'
 import type { NegotiationProgress } from './negotiationState.ts'
 import { Snow } from './Season.tsx'
 import { ShowHeader } from './ShowHeader.tsx'
-import { quoteForGift, replacementPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, ticketDecision, ticketRequest } from './showPlan.ts'
+import { quoteForGift, replacementPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, ticketDecision, ticketRequest, watchTickets } from './showPlan.ts'
 import { playShow } from './showScript.ts'
 import { ShowCheckout, ShowComplete, ShowIdeas, ShowListing, ShowPhoto, ShowReplacement, ShowSearch, ShowTickets } from './ShowViews.tsx'
 import { Busy, Issue } from './ui.tsx'
@@ -63,7 +65,7 @@ function useIsolatedSession() {
 // Cursor events are scoped to this view. The presenter can always use the toolbar,
 // the inspector and Escape, but cannot accidentally edit or submit a running example.
 function scripted(event: SyntheticEvent) {
-  if (!event.isTrusted || (event.target instanceof Element && event.target.closest('.show-exit,.cast-controls'))) return
+  if (!event.isTrusted || (event.target instanceof Element && event.target.closest('.show-exit,.cast-controls,.ticket-watch,a[href]'))) return
   event.preventDefault()
   event.stopPropagation()
 }
@@ -84,6 +86,10 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const [market, setMarket] = useState<Thread>()
   const [blocked, setBlocked] = useState<Thread>()
   const [replacement, setReplacement] = useState(false)
+  const [giftApplied, setGiftApplied] = useState(false)
+  const [watching, setWatching] = useState(false)
+  const [watchBudget, setWatchBudget] = useState('')
+  const cursor = useRef<AbortController | null>(null)
   const alternative = blocked?.risk
   const alternativeTitle = blocked && alternative && blocked.title + ' · ' + alternative.merchant
   const [finish, setFinish] = useState<ShowResult>()
@@ -131,15 +137,17 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   useEffect(() => {
     if (!root || !message || failure) return
     const controller = new AbortController()
+    const pointer = new AbortController()
+    cursor.current = pointer
     request.current = controller
     const timer = window.setTimeout(() => {
-      void playShow({ story, root, message, signal: controller.signal, paused: () => isPaused.current,
-        caption: setCaption, type: setDraft }).catch(reason => {
-        if (!controller.signal.aborted) fail(reason instanceof DOMException
+      void playShow({ story, root, message, signal: pointer.signal, paused: () => isPaused.current,
+        caption: setCaption, type: setDraft, budget: setWatchBudget }).catch(reason => {
+        if (!pointer.signal.aborted) fail(reason instanceof DOMException
           ? t('Widok się zmienił. Zatrzymuję pokaz bez kolejnego kliknięcia.', 'The view changed. No further actions will be taken.') : describeError(reason))
       })
     }, 0)
-    return () => { clearTimeout(timer); controller.abort(); request.current = null }
+    return () => { clearTimeout(timer); pointer.abort(); controller.abort(); cursor.current = null; request.current = null }
   }, [root, story, message, failure, fail])
 
   function chooseRecipient(people: GiftPerson[]) {
@@ -181,12 +189,8 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
       else fail('Cena z dostawą nie mieści się w limicie.')
     }
   }
-  function checkOfficial() {
-    if (!offer || offer.id !== 'suspect' || !snapshot || !ticketReady || frozen || phase) return
-    const next = findTicket(snapshot, draft, true)
-    if (!next) return fail('Brak oficjalnej oferty w rejestrze.')
-    selectOffer(next)
-    operation.ask(ticketRequest(next))
+  function confirm() {
+    if (finish?.stage === 'consent') void submit({ kind: 'confirm', proposalId: finish.proposalId, confirmed: true })
   }
   async function submit(action?: ShowAction) {
     const signal = request.current?.signal
@@ -194,13 +198,17 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     if (!action) return fail('Nie udało się potwierdzić warunków.')
     const prior = finish?.stage === 'consent' ? finish : undefined
     if (action.kind === 'confirm' && (!prior || prior.proposalId !== action.proposalId)) return
-    if (action.kind === 'reserve' && (!ticketReady || offer?.id !== 'verified')) return
+    if (action.kind === 'reserve' || action.kind === 'negotiated' || finish?.stage === 'completed') return
+    if (action.kind === 'watch' && (!watching || !ticketReady || offer?.id !== 'suspect' || result?.decision !== 'deny'
+      || action.limitGrosz !== Number(watchBudget) * 100)) return
+    if (action.kind === 'replacement' && (!replacement || !giftApplied || action.method !== 'gift+visa')) return
     setPending(true)
     try {
       const next = await finishShow(action, signal, prior)
       if (signal.aborted) return
-      const title = alternativeTitle ?? (offer && offer.event + ' · ' + offer.sector)
-      if (next.title !== title) return fail('Tytuł propozycji jest inny niż w ofercie.')
+      if (watching ? next.limitGrosz !== Number(watchBudget) * 100 || next.intervalHours !== 24 || !next.nextCheckAt
+        : next.title !== alternativeTitle) return fail('Tytuł propozycji jest inny niż w ofercie.')
+      if (watching) setCaption(next.stage === 'completed' ? 'Sprawdzam dostępność raz dziennie' : 'Potwierdzam monitorowanie')
       setFinish(next)
     } catch (reason) {
       if (!signal.aborted) fail(describeError(reason))
@@ -225,7 +233,8 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const negotiated: NegotiationProgress | undefined = blocked && progress ? {
     ...progress, summary: done ? 'Zamówienie zapisane' : 'Nowa oferta · Media Expert',
     checks: [...progress.checks.filter(c => c.label !== 'Płatność'), { source: 'policy', label: 'Płatność',
-      value: done ? 'Visa' : 'Osobna zgoda na zakup', status: done ? 'pass' : 'warn' }],
+      value: done && finish?.dueGrosz ? t('Karta + Visa · ', 'Gift card + Visa · ') + (finish.dueGrosz / 100) + ' zł'
+        : 'Osobna zgoda na zakup', status: done ? 'pass' : 'warn' }],
     steps: [...progress.steps, { label: 'Zamówienie', value: done ? 'Zapisano' : 'Do potwierdzenia', status: done ? 'pass' : 'warn' }],
   } : progress
   const monitor = { active: inside, paused: frozen, step, operation, trace, offer,
@@ -236,15 +245,32 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     if (failure) return <div className="show-failure"><Issue message={failure} />
       <button type="button" className="small show-exit" onClick={onExit}>Menu</button></div>
     if (receipt && purchased) return <ShowComplete proof={{ receipt }} item={item} {...delivery} />
-    if (finish?.stage === 'completed') return <ShowComplete proof={{ order: finish }} item={item} ticket={offer} {...delivery} />
+    if (watching && offer && ticketReady) return <TicketWatch offer={offer} budget={watchBudget}
+      onBudget={value => {
+        if (!frozen && !pending && !finish) {
+          cursor.current?.abort()
+          setCaption('Ustawiam limit ceny')
+          setWatchBudget(value)
+        }
+      }}
+      onSubscribe={() => {
+        if (!frozen && !pending && !finish) void submit(watchTickets(offer, Number(watchBudget) * 100))
+      }}
+      takeOver={() => { if (!frozen && !pending) cursor.current?.abort() }}
+      onConfirm={confirm} pending={pending} paused={frozen} consent={finish?.stage === 'consent'}
+      completed={finish?.stage === 'completed' && !!finish.watchId} nextCheckAt={finish?.nextCheckAt} />
+    if (finish?.stage === 'completed' && finish.orderId) return <ShowComplete proof={{ order: finish }} item={item} {...delivery} />
     if (blocked && item && alternative && !replacement) return <ShowReplacement item={item} risk={alternative}
       limit={blocked.limitGrosz} choose={() => { if (!frozen) setReplacement(true) }} />
-    if ((replacement && alternative) || finish) return <section className={'show-product' + (offer ? ' show-reserve' : '')}>
-      {item && <ShowPhoto item={item} />}
-      <ShowCheckout ticket={offer} title={finish?.title ?? alternativeTitle!} amount={finish?.totalGrosz ?? alternative!.priceGrosz}
-        pending={pending} summary={finish?.stage === 'consent'} selectVisa={() => { if (blocked && replacement) void submit(replacementPurchase(blocked)) }}
-        authorize={() => { if (finish?.stage === 'consent') void submit({ kind: 'confirm', proposalId: finish.proposalId, confirmed: true }) }} />
+    if (finish?.stage === 'consent' && item && finish.giftGrosz && finish.dueGrosz) return <section className="show-product">
+      <ShowPhoto item={item} />
+      <ShowCheckout title={finish.title} amount={finish.totalGrosz} gift={finish.giftGrosz} due={finish.dueGrosz}
+        pending={pending} authorize={confirm} />
     </section>
+    if (replacement && blocked && item && alternative) return <GiftCheckout snapshot={state}
+      risk={alternative} title={item.title} applied={giftApplied} disabled={pending || frozen}
+      onApply={() => { if (!frozen) setGiftApplied(true) }}
+      onVisa={() => { if (!frozen && giftApplied) void submit(replacementPurchase(blocked, true)) }} />
     if (negotiating && market) return <Negotiation product={state.products.find(p => p.id === 'speaker')} paused={frozen}
       onProgress={setProgress} onClose={onExit} guided={{ thread: market, send: showApi.negotiate, onError: fail, onRisk: compare }} />
     if (market && item) return <ShowMarket item={item} thread={market} onNegotiate={() => {
@@ -252,7 +278,9 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     }} />
     if (offer) return <ShowTickets offer={offer} result={result} ready={ticketReady} frozen={frozen} winter={winter}
       pending={pending || !!phase} checkSeller={() => { if (!phase && !frozen && offer.id === 'suspect') operation.ask(ticketRequest(offer)) }}
-      official={checkOfficial} reserve={() => void submit({ kind: 'reserve', ticketId: 'SF-205', version: 1, priceGrosz: 0 })} />
+      watch={() => {
+        if (!frozen && !phase && ticketReady && offer.id === 'suspect' && result?.decision === 'deny') setWatching(true)
+      }} />
     if (proposal && allowed && item) return <section className="show-product show-review">
       <ShowPhoto item={item} />
       <Consent snapshot={state} proposal={proposal} operation={{ ...operation, resolve: (decision, method, id) => {
@@ -286,7 +314,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
         {snapshot && <Inspector {...monitor} snapshot={snapshot} step={step} side="sources" />}
         <div ref={setRoot} className="user-view" onClickCapture={scripted} onBeforeInputCapture={scripted}
           onPointerDownCapture={scripted} onSubmitCapture={scripted}>
-          {snapshot ? content(snapshot) : failure ? <Issue message={failure} /> : <Busy>{t('Otwieram sesję testową…', 'Loading your profile…')}</Busy>}
+          {snapshot ? content(snapshot) : failure ? <Issue message={failure} /> : <Busy>{t('Wczytuję profil…', 'Loading your profile…')}</Busy>}
         </div>
         {snapshot && <Inspector {...monitor} snapshot={snapshot} step={step} side="decision" />}
       </div>

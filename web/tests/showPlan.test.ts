@@ -11,7 +11,7 @@ import { guidedStep } from '../src/negotiationState.ts'
 import { guidedHeadphoneQuote } from '../src/presentation.ts'
 import {
   agreedPurchase, findTicket, headphoneConsent, headphoneReceipt, isShowResult, quoteForGift, replacementPurchase, searchRequest, showItem,
-  ticketDecision, ticketRequest,
+  ticketDecision, ticketRequest, watchTickets,
 } from '../src/showPlan.ts'
 
 const time = '2026-12-12T12:00:00.000Z'
@@ -152,6 +152,9 @@ test('nie wybiera innego sklepu, wariantu ani karty, jeśli brak jednoznacznej r
     assert.ok(!headphoneConsent(offer, changed, state))
     assert.ok(!headphoneReceipt(paid, quote, changed, after))
   }
+  const otherFirst = { ...catalog, items: [speaker, item] }
+  assert.equal(showItem('buy', { ...search, catalog: otherFirst }), undefined)
+  assert.equal(quoteForGift(otherFirst), undefined)
   assert.equal(quoteForGift({ ...catalog, items: [item, headphones] }), undefined)
   assert.equal(quoteForGift({ ...catalog, limitGrosz: 19_900 }), undefined)
   assert.equal(quoteForGift({ ...catalog, limitGrosz: 20_001 }), undefined)
@@ -324,7 +327,10 @@ test('JBL Flip 7 wymaga tej samej rozmowy, sprzedawcy i dwóch zatwierdzonych wi
 function verdict(offer: Offer): Result {
   const external = offer.id === 'suspect'
   const decision = external ? 'deny' : 'allow'
-  const checks = external ? [notice] : [valid]
+  const checks: Check[] = external ? [
+    notice, { ...valid, status: 'block' },
+    { source: 'policy', status: 'warn', label: 'Oferta / wstęp', value: '80 EUR / 0 zł' },
+  ] : [valid]
   return {
     decision, offer, checks, signals: [], explanation: 'Sprawdzono rejestr.',
     evidence: { time, id: 'ticket-' + offer.id, action: 'verify', decision, checks,
@@ -426,6 +432,9 @@ test('odrzucony SF-204 nie zatwierdza SF-205. Tylko własny wynik drugiej weryfi
   assert.ok(ticketDecision(approved, official))
   assert.ok(ticketDecision({ ...approved, evidence: { ...approved.evidence, writes: 0 } }, official))
   assert.ok(!ticketDecision(rejected, official))
+  for (const omitted of rejected.checks!) {
+    assert.ok(!ticketDecision({ ...rejected, checks: rejected.checks!.filter(check => check !== omitted) }, suspect))
+  }
   assert.ok(!ticketDecision(approved, suspect))
   assert.ok(!ticketDecision({ ...rejected, checks: [valid] }, suspect))
   assert.ok(!ticketDecision({ ...approved, checks: [valid, notice] }, official))
@@ -471,15 +480,93 @@ test('zakup głośnika i rezerwacja przyjmują odrębne podsumowania i wyłączn
     for (const change of [
       { totalGrosz: totalGrosz + 1 }, { title: 'Inny produkt' }, { simulated: false }, { method: 'blik' }, { stage: 'pending' },
     ]) {
-      assert.ok(!isShowResult({ ...consent, ...change }, action))
-      assert.ok(!isShowResult({ ...completed, ...change }, yes, consent))
+      assert.equal(isShowResult({ ...consent, ...change }, action), false)
+      assert.equal(isShowResult({ ...completed, ...change }, yes, consent), false)
     }
     for (const id of [null, '', '  ', 'nieprawidłowy', 7]) {
-      assert.ok(!isShowResult({ ...consent, proposalId: id }, action))
-      assert.ok(!isShowResult({ ...completed, orderId: id }, yes, consent))
+      assert.equal(isShowResult({ ...consent, proposalId: id }, action), false)
+      assert.equal(isShowResult({ ...completed, orderId: id }, yes, consent), false)
     }
-    assert.ok(!isShowResult({ ...completed, orderId: consent.proposalId }, yes, consent))
-    assert.ok(!isShowResult({ ...completed, proposalId: consent.proposalId }, yes, consent))
-    assert.ok(!isShowResult({ ...consent, orderId: completed.orderId }, action))
+    assert.equal(isShowResult({ ...completed, orderId: consent.proposalId }, yes, consent), false)
+    assert.equal(isShowResult({ ...completed, proposalId: consent.proposalId }, yes, consent), false)
+    assert.equal(isShowResult({ ...consent, orderId: completed.orderId }, action), false)
+  }
+})
+
+test('płatność z G200 i dopłata Visa wymagają dokładnego podziału podczas zgody i po potwierdzeniu', () => {
+  const split = { ...alternative, method: 'gift+visa', giftItemId: 'G200' } as const satisfies ShowAction
+  assert.deepEqual(replacementPurchase(olx, true), split)
+  assert.deepEqual(replacementPurchase(olx, false), alternative)
+  assert.equal(replacementPurchase(thread, true), undefined)
+  assert.equal(replacementPurchase(olx, 'false' as never), undefined)
+  assert.equal(replacementPurchase({ ...olx, risk: undefined }, true), undefined)
+  const plain = { title: 'JBL Flip 7 · Media Expert', totalGrosz: 42_900, simulated: true } as const
+  const approval = { stage: 'consent', proposalId: '87cbf5c2-66c1-4256-9350-6a9582f5427b', ...plain } as const
+  const saved = { stage: 'completed', orderId: '015ff2f0-56a2-42f3-aa1a-ae13a289883e', ...plain } as const
+  const pay = { giftItemId: 'G200', giftGrosz: 20_000, dueGrosz: 22_900 } as const
+  const consent = { ...approval, ...pay } satisfies ShowResult
+  const receipt = { ...saved, ...pay } satisfies ShowResult
+  const yes = { kind: 'confirm', proposalId: approval.proposalId, confirmed: true } as const
+  assert.ok(isShowResult(consent, split))
+  assert.ok(isShowResult(receipt, yes, consent))
+  assert.equal(isShowResult(consent, alternative), false)
+  assert.equal(isShowResult(approval, split), false)
+  assert.equal(isShowResult(receipt, yes, approval), false)
+  assert.equal(isShowResult(saved, yes, consent), false)
+  for (const change of [
+    { giftItemId: 'G050' }, { giftGrosz: 19_900, dueGrosz: 23_000 }, { dueGrosz: 0 },
+    { totalGrosz: 22_900 }, { totalGrosz: 45_900 }, { method: 'visa' }, { giftGrosz: undefined },
+  ]) {
+    assert.equal(isShowResult({ ...consent, ...change }, split), false)
+    assert.equal(isShowResult({ ...receipt, ...change }, yes, consent), false)
+  }
+})
+
+test('obserwacja SF-204 działa tylko w granicach limitu i bez rezerwacji lub zakupu', () => {
+  const watch = { kind: 'watch', ticketId: 'SF-204', limitGrosz: 20_000, intervalHours: 24 } as const satisfies ShowAction
+  assert.deepEqual(watchTickets(suspect, 20_000), watch)
+  assert.equal(watchTickets(official, 20_000), undefined)
+  for (const amount of [0, -1, 0.1, 10_000_001, Number.NaN]) assert.equal(watchTickets(suspect, amount), undefined)
+  for (const change of [
+    { event: 'Other' }, { ticketId: 'SF-205' }, { channel: 'market' }, { seller: 'max' },
+    { version: 2 }, { text: '' }, { priceGrosz: 8_000 },
+  ] satisfies Partial<Offer>[]) assert.equal(watchTickets({ ...suspect, ...change }, 20_000), undefined)
+  const fields = {
+    title: 'Summer Festival · SF-204 co 24 godziny do 200\u00a0zł', totalGrosz: 0, simulated: true,
+    limitGrosz: 20_000, intervalHours: 24, nextCheckAt: '2026-12-13T16:20:00.000Z',
+  } as const
+  const consent = { ...fields, stage: 'consent', proposalId: 'a58c64c5-2564-4d34-a78c-417b5cdc9cb2' } as const satisfies ShowResult
+  const yes = { kind: 'confirm', proposalId: consent.proposalId, confirmed: true } as const
+  const done = { ...fields, stage: 'completed', watchId: '0fe975e7-4374-4747-9202-166cbeb51bbb' } as const satisfies ShowResult
+  assert.ok(isShowResult(consent, watch))
+  for (const [limitGrosz, display] of [[1, '0,01'], [19_990, '199,9'], [10_000_000, '100\u00a0000']] as const) {
+    const action = watchTickets(suspect, limitGrosz)!
+    const title = 'Summer Festival · SF-204 co 24 godziny do ' + display + '\u00a0zł'
+    const modified = { ...consent, limitGrosz, title }
+    assert.ok(isShowResult(modified, action))
+    assert.ok(isShowResult({ ...done, limitGrosz, title }, yes, modified))
+    assert.equal(isShowResult(modified, watch), false)
+    assert.equal(isShowResult(done, yes, modified), false)
+  }
+  assert.ok(isShowResult({ ...done, nextCheckAt: '2026-12-13T16:24:59.999Z' }, yes, consent))
+  assert.equal(isShowResult({ ...done, nextCheckAt: '2026-12-13T16:25:00.000Z' }, yes, consent), false)
+  assert.equal(isShowResult({ ...done, nextCheckAt: '2026-12-13T16:19:59.999Z' }, yes, consent), false)
+  assert.ok(isShowResult(done, yes, consent))
+  assert.equal(isShowResult(consent, reserve), false)
+  assert.equal(isShowResult(done, watch), false)
+  assert.equal(isShowResult(done, yes), false)
+  assert.equal(isShowResult({ ...done, watchId: consent.proposalId }, yes, consent), false)
+  assert.equal(isShowResult({ ...done, nextCheckAt: '2026-12-14T16:20:00.000Z' }, yes, consent), false)
+  assert.equal(isShowResult({ ...fields, stage: 'completed', orderId: done.watchId }, yes, consent), false)
+  const pass = { title: official.event + ' · ' + official.sector, totalGrosz: 0, simulated: true } as const
+  assert.equal(isShowResult({ ...pass, stage: 'consent', proposalId: consent.proposalId }, watch), false)
+  assert.equal(isShowResult({ ...pass, stage: 'completed', orderId: done.watchId }, yes, consent), false)
+  for (const change of [
+    { limitGrosz: 20_001 }, { totalGrosz: 1 }, { intervalHours: 12 }, { nextCheckAt: '2026-02-30T00:00:00Z' },
+    { nextCheckAt: '2026-12-13' }, { nextCheckAt: 'invalid' }, { method: 'visa' }, { simulated: false },
+    { title: pass.title }, { orderId: done.watchId }, { watchId: '' },
+  ]) {
+    assert.equal(isShowResult({ ...consent, ...change }, watch), false)
+    assert.equal(isShowResult({ ...done, ...change }, yes, consent), false)
   }
 })

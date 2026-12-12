@@ -160,7 +160,7 @@ const formats: [RegExp, string][] = [
   [new RegExp('^' + amount + ' przy bezpłatnym odbiorze$'), '$1 with free collection'],
   [new RegExp('^' + amount + ' z wysyłką za ' + amount + ' · poza zamówieniem$'), '$1 including $2 delivery · not in this order'],
   [new RegExp('^' + amount + ' · darmowa dostawa$'), '$1 · free delivery'],
-  [new RegExp('^' + amount + ' · dostawa do sprawdzenia$'), '$1 · check shipping'],
+  [new RegExp('^' + amount + ' · dostawa do sprawdzenia$'), '$1 · check delivery costs'],
   [new RegExp('^' + amount + ' · dostawa ' + amount + '$'), '$1 · delivery $2'],
   [new RegExp('^Dostawa ' + amount + '$'), 'Delivery $1'],
   [new RegExp('^' + amount + ' · symulacja 1 dzień$'), '$1 · 1 day in simulation'],
@@ -177,7 +177,7 @@ export function traceEnglish(text: string): string | undefined {
   if (offers) {
     const [, count, price, unknownDelivery] = offers
     return count + (count === '1' ? ' offer checked' : ' offers checked')
-      + (price ? ' · from ' + price : '') + (unknownDelivery ? ' · check shipping' : '')
+      + (price ? ' · from ' + price : '') + (unknownDelivery ? ' · check delivery costs' : '')
   }
   const rating = /^([0-4](?:,\d+)?|5(?:,0+)?)\/5 · liczba ocen ([1-9]\d*(?:[ \u00a0\u202f]\d{3})*)$/.exec(text)
   if (rating?.[1]) return rating[1].replace(',', '.') + '/5 · ' + rating[2] + (rating[2] === '1' ? ' rating' : ' ratings')

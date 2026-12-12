@@ -10,6 +10,8 @@ type Props = {
   onBudget: (amount: string) => void
   onSubscribe: () => void
   onConfirm: () => void
+  takeOver?: () => void
+  paused?: boolean
   pending?: boolean
   consent?: boolean
   nextCheckAt?: string
@@ -88,15 +90,18 @@ function checkTime(value?: string) {
 }
 
 export function TicketWatch({
-  offer, budget, onBudget, onSubscribe, onConfirm, pending = false, consent = false, nextCheckAt, completed = false,
+  offer, budget, onBudget, onSubscribe, onConfirm, takeOver, paused = false, pending = false, consent = false, nextCheckAt, completed = false,
 }: Props) {
-  const valid = offer.id === 'suspect' && offer.ticketId === 'SF-204' && budget === '200'
-  const ready = valid && !pending
+  const valid = offer.id === 'suspect' && offer.ticketId === 'SF-204' &&
+    /^[1-9]\d{0,5}$/.test(budget) && Number(budget) <= 100_000
+  const ready = valid && !pending && !paused
   const next = checkTime(nextCheckAt)
   const saved = completed && valid && !!next
   const incomplete = (completed && !saved) || (consent && !valid)
   return <section className="ticket-watch" aria-labelledby="watch-title" data-active={saved}
-    data-show={saved ? 'completed' : undefined}>
+    data-show={saved ? 'completed' : undefined}
+    onPointerDownCapture={e => { if (e.isTrusted && (e.target as Element).closest('input,button')) takeOver?.() }}
+    onKeyDownCapture={e => { if (e.isTrusted && e.key !== 'Tab' && !e.altKey) takeOver?.() }}>
     <WatchArt offer={offer} active={saved} />
     <div className="watch-content" key={saved ? 'saved' : consent ? 'consent' : 'setup'}>
       {incomplete ? <h1 id="watch-title" role="alert">{t('Brak potwierdzenia warunków', 'Terms could not be verified')}</h1>
@@ -124,11 +129,12 @@ export function TicketWatch({
         }}>
           <label htmlFor="watch-budget">{t('Maksymalna cena biletu', 'Maximum ticket price')}</label>
           <div className="watch-amount">
-            <input id="watch-budget" data-show="budget" type="text" inputMode="numeric" autoComplete="off" maxLength={3}
-              value={budget} placeholder="0" readOnly={pending} aria-describedby="watch-currency"
-              onChange={event => { if (/^\d{0,3}$/.test(event.target.value)) onBudget(event.target.value) }} />
+            <input id="watch-budget" data-show="budget" type="text" inputMode="numeric" autoComplete="off" maxLength={6}
+              value={budget} placeholder="200" readOnly={pending || paused} aria-describedby="watch-currency"
+              onChange={event => { if (/^\d{0,6}$/.test(event.target.value)) onBudget(event.target.value) }} />
             <span id="watch-currency">zł</span>
           </div>
+          {budget && !valid && <small role="alert">{t('Wpisz kwotę od 1 do 100 000 zł.', 'Enter 1 to 100,000 zł.')}</small>}
           {/* A browser-generated submit event is trusted even after a scripted click.
               GuidedShow intentionally blocks those events during the presentation. */}
           <button type="button" className="show-cta" data-show="subscribe" disabled={!ready}

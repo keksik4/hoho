@@ -9,11 +9,12 @@ type Controls = {
   caption: (text: string) => void
   message: string
   type: (value: string) => void
+  budget: (value: string) => void
 }
 
 // The choreography names controls, never API results. The view publishes a control only
 // after a valid response. There is no fallback to another offer, DOM position or price.
-export async function playShow({ story, root, signal, paused, caption, message, type }: Controls) {
+export async function playShow({ story, root, signal, paused, caption, message, type, budget }: Controls) {
   const pointer = createShowCursor(root, signal, paused)
   const show = (name: string) => '[data-show="' + name + '"]'
   function current() {
@@ -52,8 +53,13 @@ export async function playShow({ story, root, signal, paused, caption, message, 
     await click('.show-query .action', 'Szukam', 650)
     if (story === 'verify') {
       await click(show('check-seller'), 'Sprawdzam ofertę od Leo', 450)
-      await click(show('official'), 'Odrzucam ofertę. Sprawdzę u organizatora.', 1900)
-      await click(show('reserve'), 'Wybieram bezpłatną wejściówkę', 2500)
+      await click(show('watch'), 'Odrzucam ofertę od Leo', 2200)
+      const amount = await until(show('budget'))
+      if (!(amount instanceof HTMLInputElement)) throw new Error('Brakuje pola wyszukiwania.')
+      caption('Ustawiam limit ceny')
+      await pointer.tap(amount)
+      await pointer.type(amount, '200', budget)
+      await click(show('subscribe'), 'Włączam codzienne monitorowanie', 1750)
     } else {
       if (story === 'buy') await click(show('idea'), 'Przeglądam propozycje dla taty', 2700)
       await click(show('choose'), story === 'buy' ? 'Sprawdzam cenę i warunki' : 'Szukam ofert z drugiej ręki', 3100)
@@ -67,14 +73,15 @@ export async function playShow({ story, root, signal, paused, caption, message, 
         await click(show('offer-250'), 'Wysyłam pierwszą propozycję')
         await click(show('offer-280'), 'Odpowiadam w granicach limitu', 1700)
         await click(show('blocked'), 'Blokuję dopłatę poza serwisem', 3600)
-        await click(show('replacement'), 'Wybieram nowy sprzęt w Media Expert', 3600)
+        await click(show('replacement'), 'Wybieram nowy sprzęt w Media Expert', 2500)
+        await click(show('apply-gift'), 'Proponuję użycie karty podarunkowej', 2450)
         await click(show('visa'), 'Wybieram kartę Visa')
       }
     }
     if (story !== 'buy') await click(show('authorize'), story === 'transfer'
-      ? 'Potwierdzam zakup' : 'Potwierdzam rezerwację testową', 2650)
+      ? 'Potwierdzam zakup' : 'Potwierdzam monitorowanie', 2450)
     const receipt = await until(show('completed'))
-    caption(story === 'verify' ? 'Wejściówka zarezerwowana' : 'Zamówienie zapisane')
+    caption(story === 'verify' ? 'Sprawdzam dostępność raz dziennie' : 'Zamówienie zapisane')
     await pointer.move(receipt)
     await pointer.wait(750)
   } finally { pointer.destroy() }

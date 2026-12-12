@@ -189,3 +189,66 @@ test('nieoczekiwany etap, błąd lub zmieniona odpowiedź nie powodują potwierd
     assert.deepEqual(calls[i], { path: '/api/show/finish', method: 'POST', body: action })
   }
 })
+
+const split = {
+  kind: 'replacement', id: draft.id, revision: 5, amountGrosz: 42_900, method: 'gift+visa', giftItemId: 'G200',
+} as const satisfies ShowAction
+const splitTerms = {
+  title: 'JBL Flip 7 · Media Expert', totalGrosz: 42_900, giftItemId: 'G200', giftGrosz: 20_000, dueGrosz: 22_900,
+} as const
+const watch = { kind: 'watch', ticketId: 'SF-204', limitGrosz: 20_000, intervalHours: 24 } as const satisfies ShowAction
+const watchTerms = {
+  title: 'Summer Festival · SF-204 co 24 godziny do 200\u00a0zł', simulated: true, totalGrosz: 0,
+  limitGrosz: 20_000, intervalHours: 24, nextCheckAt: '2026-12-13T16:20:00.000Z',
+} as const
+
+test('G200 i obserwacja wymagają dwóch odrębnych żądań. Potwierdzenie nie powtarza warunków', async t => {
+  const cases = [
+    [split, { ...consent, ...splitTerms }, { ...order, ...splitTerms }],
+    [watch, { ...consent, ...watchTerms }, { ...watchTerms, stage: 'completed', watchId: order.orderId }],
+  ] as const
+  const responses = cases.flatMap(([, pending, completed]) => [pending, completed])
+  const calls = capture(t, index => Response.json(responses[index]))
+  const { signal } = new AbortController()
+  for (const [index, [action, pending, completed]] of cases.entries()) {
+    const summary = await finishShow(action, signal)
+    assert.equal(summary.stage, 'consent')
+    assert.deepEqual(summary, pending)
+    assert.equal(calls.length, 2 * index + 1)
+    assert.deepEqual(calls.at(-1), { path: '/api/show/finish', method: 'POST', body: action })
+    assert.deepEqual(await finishShow(yes, signal, summary), completed)
+    assert.equal(calls.length, 2 * index + 2)
+    assert.deepEqual(calls.at(-1), { path: '/api/show/finish', method: 'POST', body: yes })
+  }
+})
+
+test('błędna karta, cena, harmonogram albo dodana metoda płatności nie trafiają do serwera', async t => {
+  const calls = capture(t, () => assert.fail('Nie wolno wysłać niepoprawnego wyboru'))
+  const { signal } = new AbortController()
+  const { giftItemId: _card, ...noCard } = split
+  for (const invalid of [
+    noCard, { ...split, giftItemId: 'G050' }, { ...split, method: 'visa' }, { ...split, kind: 'negotiated' },
+    { ...split, amountGrosz: 22_900 }, { ...split, revision: 4 }, { ...split, dueGrosz: 22_900 },
+    { ...watch, ticketId: 'SF-205' }, { ...watch, limitGrosz: 0 }, { ...watch, intervalHours: 1 },
+    { ...watch, method: 'visa' }, { ...watch, confirmed: true },
+  ]) await assert.rejects(finishShow(invalid as ShowAction, signal))
+  await assert.rejects(finishShow(yes, signal, { ...consent, ...splitTerms, dueGrosz: 0 }))
+  await assert.rejects(finishShow(yes, signal, { ...consent, ...watchTerms, nextCheckAt: 'wczoraj' }))
+  assert.equal(calls.length, 0)
+})
+
+test('po zmianie warunków nie ma ponowienia, zwykłego zamówienia ani automatycznego potwierdzenia', async t => {
+  const invalid = [
+    { ...consent, ...splitTerms, giftGrosz: 0 },
+    { ...consent, ...watchTerms, intervalHours: 48 },
+    { ...order, title: splitTerms.title, totalGrosz: splitTerms.totalGrosz },
+    { ...order, ...watchTerms },
+  ]
+  const calls = capture(t, index => Response.json(invalid[index]))
+  const { signal } = new AbortController()
+  await assert.rejects(finishShow(split, signal))
+  await assert.rejects(finishShow(watch, signal))
+  await assert.rejects(finishShow(yes, signal, { ...consent, ...splitTerms }))
+  await assert.rejects(finishShow(yes, signal, { ...consent, ...watchTerms }))
+  assert.deepEqual(calls, [split, watch, yes, yes].map(body => ({ path: '/api/show/finish', method: 'POST', body })))
+})

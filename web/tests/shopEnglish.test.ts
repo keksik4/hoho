@@ -4,6 +4,21 @@ import { controlText } from '../../shared/safety.ts'
 import { mixedShippingNotice, shippingNotice } from '../../shared/shipping.ts'
 import { shopEnglish } from '../src/shopEnglish.ts'
 
+test('gift matching preserves age guidance, product names, store and payment terms', () => {
+  assert.equal(shopEnglish('Sprawdzam zainteresowania i limit na osobę'), 'Checking interests and the budget per person')
+  assert.equal(shopEnglish('Przed wyborem sprawdź oznaczenie wieku przy produkcie.'), 'Check the age guidance on the item before choosing.')
+  assert.equal(shopEnglish('Rozmiar i dostępność butów sprawdź w sklepie.'), 'Check shoe size and availability with the store.')
+  assert.equal(shopEnglish('Obuwie sportowe · Buty dziecięce · Unisex'), 'Sports shoes · Children’s shoes · Unisex')
+  assert.equal(shopEnglish('Obuwie sportowe · Buty do koszykówki · A’ja Wilson'), 'Sports shoes · Basketball shoes · A’ja Wilson')
+  assert.equal(shopEnglish('Media Expert · po użyciu karty dopłata 229 zł'), 'Media Expert · balance due after gift card 229 zł')
+  assert.equal(shopEnglish('Wybrano inny sklep · Media Expert'), 'Another store selected · Media Expert')
+  assert.equal(shopEnglish('Przy tej samej cenie polecam Media Expert · 429 zł z dostawą. Możesz użyć swojej karty.'),
+    'For the same price, I recommend Media Expert · 429 zł including delivery. You can use your gift card.')
+  assert.equal(shopEnglish('Przy tej samej cenie polecam RTV EURO AGD · 399,90 zł za produkt. Możesz użyć swojej karty.'),
+    'For the same price, I recommend RTV EURO AGD · 399.90 zł before delivery. You can use your gift card.')
+  assert.equal(shopEnglish('Media Expert · po użyciu karty dopłata 229 zł poza serwisem'), undefined)
+})
+
 test('shop messages preserve the difference between catalogue checks, seller trust and checkout', () => {
   assert.equal(shopEnglish('Dane zgodne z katalogiem. Wiarygodność sprzedawcy wymaga osobnego sprawdzenia.'),
     'The details match the catalogue. Check the seller separately.')
