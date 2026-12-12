@@ -37,6 +37,11 @@ export class Registry {
         PRIMARY KEY (space, id),
         FOREIGN KEY (space, owner) REFERENCES wallets(space, person) ON DELETE CASCADE
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS pending (
+        space TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+        id TEXT NOT NULL UNIQUE, digest TEXT NOT NULL, expires INTEGER NOT NULL,
+        operation TEXT NOT NULL CHECK(json_valid(operation))
+      ) STRICT;
       CREATE TABLE IF NOT EXISTS events (
         id TEXT PRIMARY KEY, space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
         person TEXT NOT NULL, time TEXT NOT NULL, action TEXT NOT NULL,
@@ -98,6 +103,7 @@ export class Registry {
       this.assertCurrent(session);
       const token = randomBytes(32).toString('hex');
       const digest = sessionHash(token);
+      this.clearProposal(session);
       this.db.prepare('UPDATE spaces SET viewer=?,digest=? WHERE id=?')
         .run(user, digest, session.space);
       return { session: { ...session, user, digest }, token };
@@ -118,8 +124,6 @@ export class Registry {
   snapshot(session: Session, visible: Visibility = isOwner): Snapshot {
     this.assertCurrent(session);
     const { user, space } = session;
-    const wallet = this.db.prepare('SELECT balance FROM wallets WHERE space=? AND person=?').get(space, user);
-    if (!wallet) throw new Error('Missing wallet');
     const entries = this.db.prepare('SELECT id,event,sector,owner,version FROM tickets WHERE space=? ORDER BY id')
       .all(space) as Entry[];
     const tickets = entries.filter(t => visible(user, t)).map(({ id, event, sector, version }) =>
@@ -127,10 +131,48 @@ export class Registry {
     const events = this.db.prepare(`SELECT id,time,action,decision,reason,writes FROM events
       WHERE space=? AND person=? ORDER BY rowid DESC LIMIT 20`).all(space, user) as Evidence[];
     return {
-      wallet: { user, balanceGrosz: Number(wallet.balance), tickets },
+      wallet: { user, balanceGrosz: this.balance(space, user), tickets },
       offers: catalog(this.price(space)),
       events,
     };
+  }
+
+  balance(space: string, person: Person) {
+    const row = this.db.prepare('SELECT balance FROM wallets WHERE space=? AND person=?').get(space, person);
+    if (!row) throw new Error('Missing wallet');
+    return Number(row.balance);
+  }
+
+  clearProposal(actor: Session) {
+    this.db.prepare('DELETE FROM pending WHERE space=? AND digest=?').run(actor.space, actor.digest);
+  }
+
+  stage(actor: Session, id: string, expires: number, operation: object) {
+    this.db.prepare('INSERT INTO pending(space,id,digest,expires,operation) VALUES(?,?,?,?,?)')
+      .run(actor.space, id, actor.digest, expires, JSON.stringify(operation));
+  }
+
+  take(actor: Session, id: string): unknown {
+    const pending = this.db.prepare(`DELETE FROM pending WHERE space=? AND digest=? AND id=?
+      RETURNING operation,expires`).get(actor.space, actor.digest, id);
+    if (!pending || Number(pending.expires) <= Date.now()) return;
+    return JSON.parse(String(pending.operation));
+  }
+
+  // All business writes and the audit event must commit together.
+  move(space: string, ticket: Entry, recipient: Person, priceGrosz?: number): number {
+    if (!this.db.isTransaction) throw new Error('Transaction required');
+    if (priceGrosz !== undefined) {
+      const debit = this.db.prepare(`UPDATE wallets SET balance=balance-?
+        WHERE space=? AND person=? AND balance>=?`).run(priceGrosz, space, recipient, priceGrosz);
+      const credit = this.db.prepare('UPDATE wallets SET balance=balance+? WHERE space=? AND person=?')
+        .run(priceGrosz, space, ticket.owner);
+      if (debit.changes !== 1 || credit.changes !== 1) throw new Error('Wallet changed');
+    }
+    const change = this.db.prepare(`UPDATE tickets SET owner=?, version=version+1
+      WHERE space=? AND id=? AND version=? AND owner=?`).run(recipient, space, ticket.id, ticket.version, ticket.owner);
+    if (change.changes !== 1) throw new Error('Ticket changed');
+    return priceGrosz === undefined ? 1 : 3;
   }
 
   record(session: Session, outcome: Outcome): Evidence {

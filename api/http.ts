@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { ClientError, asInput, request, switchUser } from './contracts.ts';
+import { ClientError, asInput, request, switchUser, confirmation } from './contracts.ts';
 import { Registry } from './repository.ts';
 import type { Festival } from './service.ts';
 
@@ -73,6 +73,11 @@ export function api(registry: Registry, service: Festival) {
           const next = registry.switchTo(actor, user);
           setCookie(res, next.token);
           return send(res, 200, service.snapshot(next.session));
+        }
+        case '/api/confirm':
+        case '/api/cancel': {
+          const { proposalId } = asInput(confirmation, body);
+          return send(res, 200, service.resolve(actor, proposalId, req.url === '/api/confirm' ? 'confirm' : 'cancel'));
         }
         case '/api/agent':
           return send(res, 200, await service.ask(actor, asInput(request, body)));
