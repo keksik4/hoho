@@ -65,7 +65,7 @@ function Messages({ thread: n, waiting }: { thread: Thread; waiting: boolean }) 
             {!buyer && avatar}
             <div className="neg-bubble">
               <span className="sr-only">{buyer ? t('Ty', 'You') : n.seller} </span>
-              <span title={message.text}>{marketMessage(n, message)}</span>
+              <span>{marketMessage(n, message)}</span>
               {buyer && <CheckCheck aria-hidden />}
             </div>
             {!buyer && excess > 0 && <span className="neg-excess">

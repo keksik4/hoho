@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowLeftRight, ChevronRight, Drama, Globe2, Landmark, MapPin, Mic2, Music2, Search, ShieldCheck, Ticket, Trophy, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Drama, Globe2, Landmark, MapPin, Mic2, Music2, Search, ShieldCheck, Ticket, Trophy, X } from 'lucide-react'
 import { eventLimits, eventTiming, type EventQuery } from '../../shared/events.ts'
 import type { EventKind, ResalePass } from '../../shared/resale.ts'
 import { describeError, latestRequest } from './api.ts'
@@ -40,6 +40,7 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
   const field = useRef<HTMLInputElement>(null)
   const town = useRef<HTMLInputElement>(null)
   const searched = !!events || !!sources || loading || !!error
+  const eventLimit = eventLimits.event - (secondary ? ' odsprzedaż'.length : 0)
   useEffect(() => requests.cancel, [requests])
 
   // Rebuild only the visible labels on language changes. No repeated search,
@@ -76,9 +77,8 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
     const demo = target === 'demo'
     clear()
     if (!demo && !mine) {
-      const limit = eventLimits.event - (secondary ? ' odsprzedaż'.length : 0)
-      if ((event && event.length < 2) || event.length > limit) {
-        setError('Wpisz nazwę wydarzenia o długości od 2 do ' + limit + ' znaków.')
+      if ((event && event.length < 2) || event.length > eventLimit) {
+        setError('Wpisz nazwę wydarzenia o długości od 2 do ' + eventLimit + ' znaków.')
         field.current?.focus()
         return
       }
@@ -142,7 +142,7 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
   const showResults = () => void search(query, examples ? 'demo' : 'public')
   const goBack = () => { clear(); setExamples(false); setPreset(undefined); setQuery(empty); setSecondary(false) }
 
-  return <section className="event-finder" data-idle={!searched && !passes && !chosen && !secondary} data-market={examples}>
+  return <section className="event-finder" data-idle={!searched && !passes && !chosen} data-market={examples} data-resale={secondary}>
     {chosen ? <Resale key={chosen.key} group={chosen} user={user} report={report} onLock={onLock}
       onBack={() => void search(query, 'demo')}
       onPurchase={pass => setEvents(list => list?.map(g => ({ ...g, offers: g.offers.filter(o => o.ticketId !== pass.ticketId) })).filter(g => g.offers.length))} />
@@ -162,13 +162,18 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
       </div> : <>
         <form className="events-form" role="search" aria-label={t('Wyszukaj bilety', 'Find tickets')} onSubmit={e => { e.preventDefault(); if (!loading) showResults() }}>
           <label><Search /><span>{t('Wydarzenie', 'Event')}</span>
-            <input ref={field} type="search" value={preset ? categoryName(preset) : query.event} maxLength={eventLimits.event - (secondary ? 11 : 0)}
+            <input ref={field} type="search" value={preset ? categoryName(preset) : query.event} maxLength={eventLimit}
               autoComplete="off" placeholder={t('Artysta, festiwal, mecz…', 'Artist, festival, match…')} onChange={e => { setPreset(undefined); edit({ ...query, event: e.target.value }) }} />
           </label>
           <label><MapPin /><span>{t('Miasto', 'City')}</span>
             <input ref={town} type="search" value={query.city} maxLength={eventLimits.city} autoComplete="off" placeholder={examples ? t('Dowolne miasto', 'Any city') : t('Wpisz miasto', 'Enter city')}
               onChange={e => edit({ ...query, city: e.target.value })} />
           </label>
+          {!examples && <button type="button" className="resale-filter" aria-pressed={secondary}
+            aria-description={t('Szukaj ofert odsprzedaży i sprawdź wiadomość od sprzedawcy.', 'Find resale listings and check a seller’s message.')}
+            onClick={() => { clear(); setSecondary(!secondary) }}>
+            <span aria-hidden="true" />{t('Odsprzedaż', 'Resale')}
+          </button>}
           <GlassActionButton pending={loading} pendingLabel={t('Szukam', 'Searching')} icon={<Search />}>{t('Szukaj', 'Search')}</GlassActionButton>
         </form>
         <div className="event-options" role="group" aria-label={t('Rodzaj wydarzenia', 'Event type')}>
@@ -185,9 +190,6 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
               else town.current?.focus()
             }}><Icon />{categoryName(kind)}</button>
           })}
-          {!examples && <button type="button" className="resale-filter" aria-pressed={secondary} onClick={() => { clear(); setSecondary(!secondary) }}>
-            <ArrowLeftRight />{t('Odsprzedaż', 'Resale')}
-          </button>}
         </div>
         {loading && <p className="ticket-thinking" role="status">{examples ? t('Sprawdzam rejestr', 'Checking the registry') : t('Szukam źródeł wydarzenia', 'Finding event sources')}<i/><i/><i/></p>}
         {error && <Issue message={serverText(error)} />}

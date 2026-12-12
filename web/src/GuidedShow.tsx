@@ -1,4 +1,4 @@
-import { language, t } from './i18n.ts'
+import { language, serverText, t } from './i18n.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { Pause, Play, House } from 'lucide-react'
@@ -103,13 +103,23 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const { phase, result } = operation
   const listing = showItem(story, result)
   const intent = snapshot && searchRequest(story, snapshot)
-  // Keep the text being typed stable if the viewer changes language mid-search.
-  // The equivalent Polish request is used to search the local stores.
+  // The cursor keeps one timeline. Language changes redraw the same fraction
+  // of the request without restarting the action or submitting a second one.
   const [queryLanguage] = useState(language)
-  const message = story === 'verify' ? snapshot?.offers.find(o => o.id === 'suspect')?.event
-    : !intent || queryLanguage === 'pl' ? intent?.message
-    : story === 'buy' ? 'Suggest a gift for a runner who loves music. Up to 200 zł including delivery.'
-      : 'Find her a JBL Flip 7 speaker for music and compare prices.'
+  const eventName = snapshot?.offers.find(o => o.id === 'suspect')?.event
+  const messages = story === 'verify' ? eventName && {
+    pl: 'Znajdź dla mamy bilet z odsprzedaży na ' + eventName + ' do 230 zł.',
+    en: 'Find Mom a resale ticket for ' + eventName + ' for up to 230 zł.',
+  } : intent && {
+    pl: intent.message,
+    en: story === 'buy' ? 'Suggest a gift for a runner who loves music. Up to 200 zł including delivery.'
+      : 'Find her a JBL Flip 7 speaker for music and compare prices.',
+  }
+  const message = messages ? messages[queryLanguage] : undefined
+  const localMessage = messages ? messages[language()] : undefined
+  const visibleDraft = localMessage && message && message !== localMessage
+    ? localMessage.slice(0, Math.round(draft.length / message.length * localMessage.length)) : draft
+  const [resale, setResale] = useState(false)
   const proposal = result?.proposal
   const allowed = !!(result && proposal && item && snapshot && headphoneConsent(result, item, snapshot))
   const ticketReady = !!(result && offer && ticketDecision(result, offer))
@@ -160,7 +170,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   function search() {
     if (!snapshot || !intent || !message || !person || draft !== message || phase || frozen) return
     if (story === 'verify') {
-      const match = findTicket(snapshot, draft, false)
+      const match = resale && eventName && findTicket(snapshot, eventName, false)
       if (!match) return fail('Brak pasującej oferty w rejestrze.')
       selectOffer(match)
       setCaption('Odczytuję wiadomość od sprzedawcy')
@@ -243,7 +253,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const delivery = { frozen, winter, guest: person }
 
   function content(state: Snapshot) {
-    if (failure) return <div className="show-failure"><Issue message={failure} />
+    if (failure) return <div className="show-failure"><Issue message={serverText(failure)} />
       <button type="button" className="small show-exit" onClick={onExit}>Menu</button></div>
     if (receipt && purchased) return <ShowComplete proof={{ receipt }} item={item} {...delivery} />
     if (watching && offer && ticketReady) return <TicketWatch offer={offer} budget={watchBudget}
@@ -296,7 +306,8 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
       selected={listing} pick={() => { if (!frozen) setPicked(true) }} />
     const visible = listing ?? item
     if (visible) return <ShowListing item={visible} choose={choose} pending={!!phase || pending} forNegotiation={story === 'transfer'} />
-    return root && <ShowSearch story={story} draft={draft} pending={!!phase} feedback={task} search={search}
+    return root && <ShowSearch story={story} draft={visibleDraft} pending={!!phase} feedback={task} search={search}
+      resale={resale} chooseResale={() => setResale(true)}
       winter={winter} frozen={frozen} person={person} choose={chooseRecipient} host={root}
       controls={<span className="cast-controls">
           <button type="button" aria-label={paused ? t('Wznów', 'Resume') : t('Pauza', 'Pause')} onClick={() => setPaused(v => !v)}>

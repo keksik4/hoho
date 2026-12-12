@@ -50,6 +50,7 @@ export async function playShow({ story, root, signal, paused, caption, message, 
     caption(story === 'verify' ? 'Wyszukuję wydarzenie' : 'Wpisuję pytanie')
     await pointer.tap(field)
     await pointer.type(field, message, type)
+    if (story === 'verify') await click(show('resale'), 'Wyszukuję wydarzenie', 420)
     await click('.show-query .action', 'Szukam', 650)
     if (story === 'verify') {
       await click(show('call'), 'Pytam o zgodę na telefon', 1900)
