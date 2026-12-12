@@ -147,6 +147,8 @@
 .app .user-view :is(.catalog-photo,.gift-thumbnail,.reference-photo) { background: white }
 .app .user-view :is(.catalog-photo,.gift-thumbnail,.reference-photo) img { mix-blend-mode: normal }
 .app[data-view=product] .support { --stage-size: clamp(210px,50svh,545px) }
+.app[data-view=product] .support:has(.delivery-scene) { --stage-size: min(49vw,33svh); gap: 12px; grid-template-rows: auto auto }
+.delivery-scene { height: min(39vw,24svh,226px); border-radius: 22px; overflow: hidden }
 .app[data-inside=false][data-view=results] main { width: min(1120px,91vw); margin-top: clamp(16px,3svh,54px) }
 .app[data-view=results] .desk { grid-template-columns: minmax(0,1fr) }
 .app[data-view=results] .street-view { mask-image: radial-gradient(ellipse 54% 66% at center, black 68%, transparent); height: clamp(110px,21svh,215px) }

@@ -416,6 +416,10 @@ export function App() {
                       </div>}
                       {example === 'verify' && offer?.id === 'suspect' && original &&
                         <Player key={'audio-' + user + showId} autoplay={ticketAudio} onQuestion={answerTicket} />}
+                      {receipt && guest && <div className="delivery-scene">
+                        <AgentJourney destination="transfer" guest={guest} winter={winter} sender={user}
+                          paused={paused} decision={scene} reason={operation.result?.evidence.reason} />
+                      </div>}
                       {inlineWallet &&
                       <Wallet key={user} snapshot={snapshot} compact={!!example || inside || purchasing}
                         comparing={!!plan || operation.result?.proposal?.intent.kind === 'buy'} matchedId={credit?.itemId ?? plan?.itemId}

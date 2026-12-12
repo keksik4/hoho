@@ -1,15 +1,26 @@
+.agent-journey[data-recipient] { container-type: inline-size }
+.agent-journey[data-recipient] .j-frame { position: absolute; inset: auto 0 0; max-height: 63cqi }
 .agent-journey:not([data-winter]) .j-family .ff-winter,
-.agent-journey[data-purchased=true] .j-family [data-carry] { display: none }
+.agent-journey[data-recipient] .j-phone { display: none }
+.agent-journey .j-family { animation: recipient-arrive .42s var(--j-spring) backwards }
 .agent-journey .j-family .ff-eyes {
   transform-box: fill-box;
   transform-origin: center;
   animation: journey-blink 4.3s infinite;
 }
-.agent-journey .j-family .j-pet-head { transform-origin: 28px -61px }
-.agent-journey:not([data-striding]) .j-family .j-pet-head { animation: journey-look 4.4s ease-in-out infinite }
-.agent-journey:not([data-striding]) .j-family .j-pet-tail {
+.agent-journey[data-recipient] .j-family .j-far-arm { transform: rotate(-76deg); animation: recipient-wave 4.9s ease-in-out infinite }
+.agent-journey[data-recipient] .j-family .j-wrist { transform: rotate(-20deg) }
+.agent-journey .j-family .ff-hair { animation: recipient-hair 4.1s ease-in-out infinite alternate }
+.agent-journey .j-family .ff-bun, .agent-journey .j-family .ff-pom { animation: recipient-bob 2.8s ease-in-out infinite }
+.agent-journey .j-family .j-pet-head { transform-origin: 28px -61px; animation: journey-look 4.4s ease-in-out infinite }
+.agent-journey .j-family .j-pet-tail {
   transform-origin: -42px -56px;
   animation: pet-tail .48s ease-in-out infinite alternate;
 }
-.agent-journey:not([data-striding]) .j-family [data-pet=cat] .j-pet-tail { animation-duration: 1.5s }
+.agent-journey .j-family [data-pet=cat] .j-pet-tail { animation-duration: 1.5s }
+.agent-journey .j-family [data-pet-neck] { animation: recipient-bob 2.1s ease-in-out infinite }
+@keyframes recipient-arrive { from { opacity: 0; transform: scale(.93) translateY(8px) } }
+@keyframes recipient-wave { 0%,35%,100% { transform: rotate(-76deg) } 7%,24% { transform: rotate(-105deg) } 16% { transform: rotate(-82deg) } }
+@keyframes recipient-bob { 50% { transform: translateY(2.6px) } }
+@keyframes recipient-hair { to { transform: rotate(2.5deg) } }
 @keyframes pet-tail { from { transform: rotate(-8deg) } to { transform: rotate(9deg) } }

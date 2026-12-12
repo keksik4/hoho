@@ -72,7 +72,7 @@ function Head({ ola, winter }: { ola: boolean; winter: WinterOutfit }) {
 
 // Positions are in the actor's local space, with the ground at y=0.
 // The supporting ankle moves exactly opposite the distance covered by the body.
-export const stride = 104
+const stride = 104
 const tau = 2 * Math.PI
 const idleLeg = (near: boolean) => ({ x: near ? -15 : 14, y: -11, angle: 0 })
 type Foot = ReturnType<typeof idleLeg>
@@ -214,19 +214,16 @@ function bindLimb(root: SVGGElement, near: boolean) {
   const shoe = leg.querySelector('[data-foot]')!
   const arm = root.querySelector(`[data-arm="${side}"]`)!
   const elbow = arm.querySelector('[data-elbow]')!
-  const book = arm.querySelector('[data-carry="book"]')
-  const bag = arm.querySelector('[data-carry="bag"]')
   return (cycles: number, weight: number, rise: number) => {
     const foot = footAt(near, cycles, weight)
     const line = legPath(near, foot, rise, weight)
     trouser.forEach(path => path.setAttribute('d', line))
     shoe.setAttribute('transform', shoePosition(foot))
     const swing = Math.cos(tau * cycles) * (near ? 1 : -1)
-    const shoulder = -(book ? 11 : bag ? 22 : 35) * swing * weight
-    const bend = book ? -26 - 5 * swing * weight : -(14 + 12 * swing) * weight
+    const shoulder = -35 * swing * weight
+    const bend = -(14 + 12 * swing) * weight
     arm.setAttribute('transform', `rotate(${shoulder})`)
     elbow.setAttribute('transform', `rotate(${bend})`)
-    bag?.setAttribute('transform', `rotate(${-bend - shoulder * .66}) translate(0 28) scale(.8)`)
   }
 }
 

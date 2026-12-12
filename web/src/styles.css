@@ -240,7 +240,7 @@ main { width: var(--content); margin: var(--margin) auto 0 }
 .small { padding: 9px 16px; background: #eef2ff; border: 1px solid #d4defc; border-radius: 11px }
 .plain:hover { text-decoration: underline; text-underline-offset: 3px }
 .small:enabled:hover, .icon:not(.glass):hover { background: #e3eaff }
-button > svg { pointer-events: none }
+:where(button, a, summary) :where(svg, img) { pointer-events: none }
 .small > svg, .adjust > svg { transition: transform .24s var(--ease) }
 .small:enabled:hover > svg, .adjust:hover > svg { transform: translateY(-2px) }
 .empty { display: grid; gap: 12px }

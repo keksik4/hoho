@@ -96,18 +96,19 @@
 .agent-journey .j-search { animation: journey-inspect 1.5s ease-in-out infinite }
 .agent-journey .j-confetti { animation: journey-fizz .67s .08s ease-out both; opacity: 0 }
 .agent-journey .j-gift { animation: journey-pop .37s var(--j-spring) both }
+.agent-journey[data-recipient] .j-gift[data-sent=false] { animation: journey-carry .8s ease-in-out infinite alternate }
 .agent-journey .j-gift[data-sent="true"] { transform: translate(106px, 2px); animation: journey-give 1.12s ease-in-out both }
 /* Keep the parcel in the sender's hand all the way to the family, even if a
    transfer is confirmed while the agent is still crossing the square. */
-.agent-journey[data-winter][data-place=transfer][data-striding] .j-gift {
+.agent-journey:is([data-winter],[data-recipient])[data-place=transfer][data-striding] .j-gift {
   display: inline;
   animation: journey-carry .30s ease-in-out infinite alternate;
   transform: none;
 }
-.agent-journey[data-winter][data-place=transfer][data-striding] .j-lead [data-arm="far"],
-.agent-journey[data-winter][data-place=transfer][data-striding] .j-lead [data-arm="far"] [data-elbow] { transform: none }
-.agent-journey[data-winter][data-place=transfer][data-striding] .j-lead .j-far-arm { transform: rotate(-46deg) }
-.agent-journey[data-winter][data-place=transfer][data-striding] .j-lead .j-wrist { transform: rotate(-52deg) }
+.agent-journey:is([data-winter],[data-recipient])[data-place=transfer][data-striding] .j-lead [data-arm="far"],
+.agent-journey:is([data-winter],[data-recipient])[data-place=transfer][data-striding] .j-lead [data-arm="far"] [data-elbow] { transform: none }
+.agent-journey:is([data-winter],[data-recipient])[data-place=transfer][data-striding] .j-lead .j-far-arm { transform: rotate(-46deg) }
+.agent-journey:is([data-winter],[data-recipient])[data-place=transfer][data-striding] .j-lead .j-wrist { transform: rotate(-52deg) }
 .agent-journey .j-parcel { animation: journey-bag .66s var(--j-spring) both }
 .agent-journey .j-item { animation: journey-pop .51s var(--j-spring) both }
 .agent-journey .object-float { transform-origin: 120px 110px; animation: journey-hover 3.2s ease-in-out infinite }

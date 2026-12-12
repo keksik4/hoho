@@ -1,7 +1,7 @@
 import { FamilyCoat, FamilyHead, FamilyScarf, Handbag, StoryBook, outfits } from '../FamilyFigure.tsx'
 import type { Human, PortraitId } from '../FamilyFigure.tsx'
-import { Arm, bindWalker, Leg, stride } from './JourneyWalker.tsx'
-import { bindPet, Pet } from './FamilyWalkerPets.tsx'
+import { Arm, Leg } from './JourneyWalker.tsx'
+import { Pet } from './FamilyWalkerPets.tsx'
 import './FamilyWalker.css'
 
 function Person({ person }: { person: Human }) {
@@ -41,34 +41,10 @@ function Person({ person }: { person: Human }) {
   </>
 }
 
-export function FamilyWalker({ person }: { person: PortraitId }) {
+export function Recipient({ person }: { person: PortraitId }) {
   const animal = person === 'cat' || person === 'dog'
-  return <g className="j-lead j-family" data-family-walker={person} stroke="#233752" strokeWidth="3.7" fill="none">
+  return <g className="j-partner j-family" data-guest={person} stroke="#233752" strokeWidth="3.7" fill="none">
     <ellipse rx={animal ? 76 : 59} ry="8" cy="2" fill="#52647f" opacity=".22" stroke="none" />
     <g className="j-response">{animal ? <Pet cat={person === 'cat'} /> : <Person person={person} />}</g>
   </g>
-}
-
-// Keep the same ankle positions and ground speed as Max. Hair and accessories
-// follow the step at a slight delay, including the last footfall on arrival.
-export function bindFamilyWalker(root: SVGGElement) {
-  const pet = root.querySelector<SVGGElement>('[data-pet]')
-  if (pet) return bindPet(pet)
-  const walk = bindWalker(root)
-  const hair = root.querySelector('.ff-hair')!
-  const waves = root.querySelector('.ff-waves')
-  const bun = root.querySelector('.ff-bun')
-  const pom = root.querySelector('.ff-pom')
-  const face = root.querySelector('.ff-features')!
-  return (distance: number, weight: number) => {
-    walk(distance, weight)
-    const phase = 2 * Math.PI * distance / stride
-    const sway = Math.sin(phase - .38) * weight
-    const bounce = Math.cos(phase * 2 - .7) * weight
-    hair.setAttribute('transform', `translate(0 ${bounce * 1.4}) rotate(${sway * 2.8})`)
-    waves?.setAttribute('transform', `rotate(${(6 + Math.sin(phase - .8) * 5) * weight} 0 -12)`)
-    bun?.setAttribute('transform', `translate(${sway * 2.9} ${bounce * 3.7})`)
-    pom?.setAttribute('transform', `translate(${sway * 2} ${bounce * 4})`)
-    face.setAttribute('transform', `translate(${6 + 5 * weight} 0) scale(${.94 - .08 * weight} 1)`)
-  }
 }

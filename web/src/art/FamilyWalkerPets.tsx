@@ -1,15 +1,12 @@
 import { CatHead, DogHead } from '../FamilyFigure.tsx'
-import { stride } from './JourneyWalker.tsx'
 
 const ink = '#233752'
 const snow = '#fffdf1'
-const tau = 2 * Math.PI
-const stepLength = stride * .8
 const legs = [
-  { rear: true, near: false, x: -27 },
-  { rear: false, near: false, x: 30 },
-  { rear: true, near: true, x: -39 },
-  { rear: false, near: true, x: 16 },
+  { near: false, x: -27 },
+  { near: false, x: 30 },
+  { near: true, x: -39 },
+  { near: true, x: 16 },
 ]
 
 function Paw({ cat, index }: { cat: boolean; index: number }) {
@@ -57,44 +54,4 @@ export function Pet({ cat }: { cat: boolean }) {
       </g>
     </g>
   </g>
-}
-
-export function bindPet(root: SVGGElement) {
-  const cat = root.dataset.pet === 'cat'
-  const back = root.querySelector('[data-back]')!
-  const head = root.querySelector('[data-pet-neck]')!
-  const tail = root.querySelector('.j-pet-tail')!
-  const ears = root.querySelectorAll('.ff-ear')
-  const pom = root.querySelector('.ff-pom')!
-  const paws = legs.map(({ x, near, rear }, i) => {
-    const paw = root.querySelector(`[data-paw="${i}"]`)!
-    const paths = paw.querySelectorAll(':scope > path')
-    const foot = paw.querySelector('g')!
-    // Figa trots in diagonal pairs. Rudy places each paw a quarter cycle apart.
-    const offset = (near ? .5 : 0) + (rear ? cat ? .25 : .5 : 0)
-    return (cycles: number, weight: number, rise: number) => {
-      const phase = (cycles + offset) % 1
-      const swing = Math.max(0, phase * 2 - 1)
-      const direction = phase <= .5 ? 1 - phase * 4 : 2 * (swing - Math.sin(tau * swing) / Math.PI) - 1
-      const dx = direction * stepLength / 4 * weight + (near ? -3 : 3)
-      const lift = Math.sin(Math.PI * swing) * weight
-      const y = -9 - (near ? 0 : 4) - lift * 12
-      const bend = (rear ? 1 : -1) * (4 + 8 * lift)
-      const path = `M${x} ${-47 - rise}L${x + dx / 2 + bend} ${(y - 47 - rise) / 2}L${x + dx} ${y}`
-      paths.forEach(part => part.setAttribute('d', path))
-      foot.setAttribute('transform', `translate(${x + dx} ${y}) rotate(${Math.sin(tau * swing) * 22 * lift})`)
-    }
-  })
-  return (distance: number, weight: number) => {
-    const cycles = distance / stepLength
-    const phase = cycles * tau
-    const rise = (Math.sin(phase) ** 2 * (cat ? 3 : 6) - 1) * weight
-    const bob = Math.sin(phase * 2 - .8) * weight
-    for (const paw of paws) paw(cycles, weight, rise)
-    back.setAttribute('transform', `translate(0 ${-rise}) rotate(${Math.sin(phase) * 2 * weight} 0 -49)`)
-    head.setAttribute('transform', `translate(${weight * 5} ${-rise}) rotate(${3 * bob} 30 -64)`)
-    ears.forEach(ear => ear.setAttribute('transform', `rotate(${11 * bob} 36 -104)`))
-    pom.setAttribute('transform', `translate(0 ${4 * bob})`)
-    tail.setAttribute('transform', `rotate(${Math.sin(phase) * (cat ? 9 : 19) * weight} -42 -56)`)
-  }
 }
