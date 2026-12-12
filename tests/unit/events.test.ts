@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findEvents } from '../../api/events.ts';
-import { eventDomains, eventLimits, isEventUrl } from '../../shared/events.ts';
+import { eventDomains, eventLimits, eventTiming, isEventUrl } from '../../shared/events.ts';
 
 const request = { event: 'Festiwal Alfa', city: 'Łódź' };
 const card = { title: 'Festiwal Alfa w Łodzi', url: 'https://www.ebilet.pl/muzyka/festiwale/alfa?city=Lodz' };
@@ -100,4 +100,71 @@ test('powtórzenia, nadmiar i niedostępność wyszukiwarki nie generują fikcyj
     assert.deepEqual(unavailable.sources, []);
     assert.ok(!unavailable.message.includes('DANE_DOSTAWCY'));
   }
+});
+
+test('daty kalendarzowe z tytułu nie pochodzą z identyfikatora, a ostatni dzień trwa do północy w Warszawie', () => {
+  const now = Date.parse('2026-12-12T12:00Z');
+  for (const date of ['2025', '14.08.2026', '14/08/2026', '14 sierpnia 2026', '2026-08-14', 'Aug 14, 2026']) {
+    assert.equal(eventTiming('Alfa w Łodzi - ' + date, now), 'past', date);
+  }
+  for (const title of ['Alfa 2027', 'Hala 12 2027', 'Dodano 31.02.2027', 'Alfa 12 lipca', 'Gala 22222027']) {
+    assert.equal(eventTiming(title, now), 'undated', title);
+  }
+  for (const date of ['4 lip 2027', '4 lipca 2027', 'Jul 4, 2027', '4 July 2027', '2027-07-04', '04.07.2027']) {
+    assert.equal(eventTiming(date, now), 'dated', date);
+  }
+  for (const [title, midnight] of [['30 cze - 3 lip 2027', '2027-07-03T22:00Z'], ['12.12.2026', '2026-12-12T23:00Z']] as const) {
+    assert.equal(eventTiming(title, Date.parse(midnight) - 1), 'dated');
+    assert.equal(eventTiming(title, Date.parse(midnight)), 'past');
+  }
+});
+
+test('aktualna data wyprzedza strony bez dat i archiwum, a dopisek wydawcy nie jest instrukcją', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T12:00:00Z') });
+  const current = 'https://www.eventim.pl/event/22519844/';
+  const query = { event: 'sanah', city: 'Krakowie' };
+  const result = await findEvents(query, async () => [
+    { title: 'Sanah / Kraków / 14 sierpnia 2026', url: 'https://www.kupbilecik.pl/pl/event/123' },
+    { title: 'sanah w KRAKÓW | 04.07.2027 20:30 - kup bilet i wyślij SMS', url: current + '?affiliate=VP3' },
+    { title: 'sanah w Krakowie - koncert odwołany, 1 lipca 2027', url: current },
+    { title: 'sanah Warszawa, 3 lipca 2027', url: 'https://ebilet.pl/muzyka/sanah?city=Krakow' },
+    { title: 'Tribute to sanah w Krakowie 2027', url: 'https://ebilet.pl/muzyka/sanah' },
+    ...Array.from({ length: 6 }, (_, index) => ({ title: 'sanah w Krakowie', url: 'https://ebilet.pl/muzyka/sanah-' + index })),
+    { title: 'sanah w KRAKÓW | 04.07.2027 20:30 - kup bilet 🎟️', url: current + '?affiliate=VP3' },
+  ]);
+  assert.equal(result.status, 'dated');
+  assert.deepEqual(result.sources[0], { title: 'sanah w KRAKÓW | 04.07.2027 20:30', url: current });
+  assert.equal(result.sources.length, 5);
+  assert.ok(result.sources.slice(1).every(row => row.title === 'sanah w Krakowie'));
+  assert.equal((await findEvents(query, async () => [{ title: 'Sanah w Krakowie 2027', url: current }])).status, 'undated');
+  assert.equal((await findEvents(query, async () => [])).status, 'missing');
+  assert.equal((await findEvents(query, async () => { throw Error(); })).status, 'unavailable');
+});
+
+test('miasta mają pełne nazwy, własne odmiany i obsługę miejscowości spoza listy', async () => {
+  for (const [city, place] of [
+    ['Poznań', 'Poznaniu'], ['Bielsko-Biała', 'Bielsku-Białej'], ['Trójmiasto', 'Sopocie'],
+    ['Dobre Miasto', 'Dobre Miasto'], ['Pszczyna', 'Pszczyna'], ['WARSZAWIE', 'Warsaw'],
+  ] as const) {
+    const query = { event: 'B2B', city };
+    const row = { title: 'DJ B2B · ' + place, url: 'https://ra.co/events/1234' };
+    const result = await findEvents(query, async () => [row, { ...row, title: 'DJ B2B · ' + place + 'x' }]);
+    assert.deepEqual(result.sources, [row], city);
+  }
+  assert.equal((await findEvents({ event: 'Koncerty', city: 'Lublin' }, async () =>
+    [{ title: 'Koncert Alfa w Lublinie', url: 'https://ebilet.pl/muzyka/alfa' }])).sources.length, 1);
+});
+
+test('wyszukiwanie odsprzedaży nie podstawia zwykłych ofert ani stron użytkownika', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T12:00:00Z') });
+  const title = 'Festiwal Alfa w Łodzi';
+  const resale = { title, url: 'https://www.ticketswap.pl/event/alfa-lodz/abcd' };
+  const result = await findEvents({ event: 'Festiwal Alfa odsprzedaż', city: 'Łódź' }, async () => [
+    card, resale, { title, url: 'https://ticketswap.pl/listing/213' },
+    { title, url: 'https://ticketswap.pl/event/alfa-lodz-2025-11-02/abcd' },
+    { title, url: 'https://ticketswap.pl/event/alfa-lodz/abcd?user=private' },
+    { title, url: 'https://alebilet.pl/user/123' },
+  ]);
+  assert.deepEqual(result.sources, [resale]);
+  assert.equal(result.status, 'undated');
 });

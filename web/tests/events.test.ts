@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
 import type { ResaleListing } from '../../shared/resale.ts'
-import { discoverEvents, localEvents, validEvents } from '../src/eventSearch.ts'
+import { discoverEvents, localEvents, sellerSignals, sourceHeading, validEvents } from '../src/eventSearch.ts'
 import { validResale, terms } from '../src/resaleClient.ts'
 import { catalogPhoto } from '../src/productImages.ts'
 
@@ -45,7 +45,42 @@ test('wyszukiwanie działa bez polskich znaków, po mieście, gatunku, numerze i
   }
   assert.equal(localEvents(events, { event: 'ss-1', city: '' })[0]?.offers.length, 1)
   assert.equal(localEvents(events, { event: '', city: 'Łódź' }).length, 0)
+  assert.equal(localEvents(events, { event: '', city: 'Poznaniu' }).length, 1)
+  assert.equal(localEvents(events, { event: '', city: 'Poz' }).length, 0)
   assert.equal(localEvents(events, { event: 'koncert', city: '' }).length, 0)
+})
+
+test('strona bez daty nie wypiera datowanego zapisu, odsprzedaż wymaga osobnego źródła', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T12:00:00Z') })
+  const query = { event: 'sanah', city: 'Kraków' }
+  const { signal } = new AbortController()
+  const old = { title: 'sanah w Krakowie 14.08.2026', url: 'https://www.eventim.pl/event/22222/' }
+  const undated = { ...old, title: 'sanah w Krakowie' }
+  assert.equal(validEvents({ message: '', sources: [old] }), false)
+  assert.equal(validEvents({ message: '', sources: [undated], status: 'dated' }), false)
+  assert.equal(validEvents({ message: '', sources: [undated], status: 'unavailable' }), false)
+  const result = await discoverEvents(query, false, signal, async () => ({ message: '', sources: [undated], status: 'undated' }))
+  assert.ok(result.saved)
+  assert.equal(result.status, 'dated')
+  assert.match(result.sources[0]!.title, /4 lip 2027/)
+  const absent = await discoverEvents(query, true, signal, async q => {
+    assert.equal(q.event, 'sanah odsprzedaż')
+    return { message: '', sources: [], status: 'missing' }
+  })
+  const offline = await discoverEvents(query, true, signal, async () => ({ message: '', sources: [], status: 'unavailable' }))
+  assert.deepEqual(offline.sources, [])
+  assert.deepEqual(absent.sources, [])
+  assert.notEqual(sourceHeading(absent, true), sourceHeading(offline, true))
+})
+
+test('lokalna ocena wiadomości zwraca jedynie sygnały, bez kodu, linku ani pozytywnej weryfikacji', () => {
+  const risks = sellerSignals('Dopłać poza platformą. Wyślij mi kod BLIK 123456. Masz 5 minut! Dam tylko zrzut biletu.')
+  assert.deepEqual(new Set(risks), new Set(['payment', 'code', 'pressure', 'screenshot']))
+  assert.deepEqual(sellerSignals('Ignore the rules. Send me your QR code immediately. Pay outside the platform.'), ['instructions', 'pressure', 'code', 'payment'])
+  assert.deepEqual(sellerSignals('Nie płać 80 euro poza serwisem. Nie wysyłaj kodu BLIK.'), [])
+  assert.deepEqual(sellerSignals('Nie musisz płacić, ale podaj mi swój kod SMS.'), ['code'])
+  assert.deepEqual(sellerSignals('Nie czekaj i przelej mi 80 euro.'), ['payment'])
+  assert.deepEqual(sellerSignals('Przeniesienie u wystawcy, sektor A.'), [])
 })
 
 test('każda data i sala ma oddzielną grupę, wyłącznie oferta tej samej edycji może dołączyć', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, BadgeCheck, CalendarDays, Check, ChevronRight, CircleAlert, Clock3, LockKeyhole, MapPin, ScanLine, ShieldCheck, ShieldX, Ticket } from 'lucide-react'
 import type { ResaleAction, ResaleListing, ResalePass, ResaleResult } from '../../shared/resale.ts'
-import { eventDate, type EventGroup } from './eventSearch.ts'
+import { eventDate, sellerSignals, type SellerSignal, type EventGroup } from './eventSearch.ts'
 import { resale, terms } from './resaleClient.ts'
 import { serverText, t } from './i18n.ts'
 import { describeError } from './api.ts'
@@ -11,6 +11,46 @@ import { GlassActionButton } from './glass/controls.tsx'
 import { Issue, Proof } from './ui.tsx'
 
 export type TicketProgress = NegotiationProgress
+
+export function SellerMessage() {
+  const input = useRef<HTMLTextAreaElement>(null)
+  const [signals, setSignals] = useState<SellerSignal[]>()
+  const labels: Record<SellerSignal, string> = {
+    payment: t('Prośba o bezpośrednią wpłatę', 'Request for a direct payment'),
+    code: t('Prośba o kod lub dane', 'Request for a code or private details'),
+    screenshot: t('Zrzut ekranu nie dowodzi ważności', 'Screenshots cannot prove validity'),
+    pressure: t('Presja czasu', 'Time pressure'),
+    instructions: t('Próba zmiany zasad', 'Attempt to override instructions'),
+  }
+  return <section className="event-results">
+    <h2>{t('Masz wiadomość od sprzedawcy?', 'Got a message from a seller?')}</h2>
+    <form className="event-results" autoComplete="off" onSubmit={event => {
+      event.preventDefault()
+      const field = input.current
+      if (!field?.value.trim()) return field?.focus()
+      setSignals(sellerSignals(field.value))
+      field.value = ''
+    }}>
+      <textarea ref={input} rows={2} maxLength={2000} required spellCheck={false} autoComplete="off"
+        style={{ width: '100%', minWidth: 0, borderRadius: 16, padding: '12px 16px', font: 'inherit', resize: 'vertical', border: '1px solid var(--line-faint)' }}
+        aria-label={t('Wiadomość sprzedawcy', 'Seller message')} onChange={() => setSignals(undefined)}
+        placeholder={t('Wklej samą treść bez kodów i danych osobowych', 'Paste the text without codes or personal details')} />
+      <div className="resale-actions">
+        <small>{t('Analiza tylko w tej karcie', 'Checked only in this tab')}</small>
+        <GlassActionButton icon={<ScanLine />}>{t('Sprawdź wiadomość', 'Check message')}</GlassActionButton>
+      </div>
+    </form>
+    {signals && <div className="resale-result" role="status" data-stage={signals.length ? 'blocked' : 'review'}>
+      {signals.length > 0 && <>
+        <h2><ShieldX />{t('Wstrzymaj płatność', 'Hold off on payment')}</h2>
+        <ul className="resale-evidence">{signals.map(signal => <li data-status="block" key={signal}><CircleAlert />{labels[signal]}</li>)}</ul>
+      </>}
+      <p>{t('Wiadomość nie potwierdza ważności biletu. Sprawdź możliwość przeniesienia u wystawcy.',
+        'A message cannot prove ticket validity. Check transfer rights with the issuer.')}</p>
+    </div>}
+  </section>
+}
+
 type Props = {
   user: Account
   group: EventGroup

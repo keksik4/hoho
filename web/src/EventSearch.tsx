@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowLeftRight, ChevronRight, Drama, Globe2, Landmark, MapPin, Mic2, Music2, Search, ShieldCheck, Ticket, Trophy, X } from 'lucide-react'
-import { eventLimits, type EventQuery, type EventSearchResult } from '../../shared/events.ts'
+import { eventLimits, eventTiming, type EventQuery } from '../../shared/events.ts'
 import type { EventKind, ResalePass } from '../../shared/resale.ts'
 import { describeError, latestRequest } from './api.ts'
 import { serverText, subscribeLanguage, t } from './i18n.ts'
-import { categories, categoryName, discoverEvents, eventDate, localEvents, type EventGroup } from './eventSearch.ts'
+import { categories, categoryName, discoverEvents, eventDate, localEvents, sourceHeading, type EventDiscovery, type EventGroup } from './eventSearch.ts'
 import { AgentJourney } from './art/AgentJourney.tsx'
 import { GlassActionButton } from './glass/controls.tsx'
 import { resale } from './resaleClient.ts'
-import { Pass, Resale, type TicketProgress } from './Resale.tsx'
+import { Pass, Resale, SellerMessage, type TicketProgress } from './Resale.tsx'
 import { Issue } from './ui.tsx'
 import type { Account } from './logic.ts'
 import './event-search.css'
@@ -32,7 +32,7 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
   const [examples, setExamples] = useState(false)
   const [secondary, setSecondary] = useState(false)
   const [events, setEvents] = useState<EventGroup[]>()
-  const [sources, setSources] = useState<EventSearchResult & { saved: boolean }>()
+  const [sources, setSources] = useState<EventDiscovery>()
   const [passes, setPasses] = useState<ResalePass[]>()
   const [chosen, setChosen] = useState<EventGroup>()
   const [loading, setLoading] = useState(false)
@@ -116,8 +116,11 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
         if (!task.current()) return
         setSources(response)
         const count = response.sources.length
-        report(() => ({ busy: false, summary: response.saved ? t('Zapisane strony wydarzeń', 'Saved event pages') : count ? t('Znalezione źródła', 'Sources found') : t('Brak potwierdzonego źródła', 'No verified source'),
-          steps: [...steps(), { label: response.saved ? t('Zapis z 12.12.2026', 'Saved on 12 Dec 2026') : t('Publiczne strony', 'Public pages'), value: t('Źródła · ', 'Sources · ') + count, status: count && !response.saved ? 'pass' : 'warn' }],
+        const dated = response.sources.filter(s => eventTiming(s.title) === 'dated').length
+        report(() => ({ busy: false, summary: sourceHeading(response, secondary),
+          steps: [...steps(), { label: response.saved ? t('Zapis z 12.12.2026', 'Saved on 12 Dec 2026') : t('Publiczne strony', 'Public pages'),
+            value: count ? t('Strony z datą · ', 'Pages with dates · ') + dated + '/' + count : sourceHeading(response, secondary),
+            status: dated && !response.saved ? 'pass' : 'warn' }],
           checks: [{ source: 'policy', label: t('Dostępność miejsca', 'Seat availability'), value: t('Do sprawdzenia u wystawcy', 'Check with the issuer'), status: 'warn' },
             { source: 'policy', label: t('Płatność', 'Payment'), value: t('Bez przekazywania danych płatniczych', 'No payment details shared'), status: 'pass' }] }))
       }
@@ -139,7 +142,7 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
   const showResults = () => void search(query, examples ? 'demo' : 'public')
   const goBack = () => { clear(); setExamples(false); setPreset(undefined); setQuery(empty); setSecondary(false) }
 
-  return <section className="event-finder" data-idle={!searched && !passes && !chosen} data-market={examples}>
+  return <section className="event-finder" data-idle={!searched && !passes && !chosen && !secondary} data-market={examples}>
     {chosen ? <Resale key={chosen.key} group={chosen} user={user} report={report} onLock={onLock}
       onBack={() => void search(query, 'demo')}
       onPurchase={pass => setEvents(list => list?.map(g => ({ ...g, offers: g.offers.filter(o => o.ticketId !== pass.ticketId) })).filter(g => g.offers.length))} />
@@ -189,14 +192,20 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
         {loading && <p className="ticket-thinking" role="status">{examples ? t('Sprawdzam rejestr', 'Checking the registry') : t('Szukam źródeł wydarzenia', 'Finding event sources')}<i/><i/><i/></p>}
         {error && <Issue message={serverText(error)} />}
         {sources && <section className="event-results" aria-label={t('Źródła wydarzeń', 'Event sources')}>
-          <h2>{sources.saved ? t('Zapisane strony wydarzeń', 'Saved event pages') : sources.sources.length ? t('U organizatorów i sprzedawców', 'Organisers and sellers') : t('Brak potwierdzonych źródeł', 'No verified sources')}</h2>
+          <h2>{sourceHeading(sources, secondary)}</h2>
           {sources.sources.map(source => <a className="ticket-row" key={source.url} href={source.url}
             target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
-            <Globe2 /><span><b>{source.title}</b><small>{new URL(source.url).hostname.replace(/^www\./, '')}</small></span>
+            <Globe2 /><span><b>{source.title}</b><small>{new URL(source.url).hostname.replace(/^www\./, '')} · {eventTiming(source.title) === 'dated'
+              ? t('Podano datę', 'Date listed') : t('Sprawdź termin', 'Check the date')}</small></span>
             <span className="row-action"><span>{t('Sprawdź dostępność', 'Check availability')}</span><ChevronRight /></span>
           </a>)}
-          <p role="status" className="ticket-hint">{serverText(sources.message) || t('Dostępność i prawo do odsprzedaży potwierdza wystawca.', 'Ask the issuer to confirm availability and resale rights.')}</p>
+          <p role="status" className="ticket-hint">{sources.status === 'missing'
+            ? t('Brak wyniku nie wyklucza wydarzenia. Sprawdź pisownię lub dopisz rok.', 'An event may still be scheduled. Check the spelling or add the year.')
+            : secondary && sources.sources.length
+              ? t('U wystawcy sprawdź dostępność i prawo do odsprzedaży. Samo ogłoszenie nie potwierdza ważności biletu.', 'Check availability and resale rights with the issuer. A listing cannot validate a ticket.')
+              : serverText(sources.message)}</p>
         </section>}
+        {!examples && secondary && !loading && <SellerMessage />}
         {events && <section className="event-results" aria-label={t('Wydarzenia w rejestrze', 'Events in the registry')}>
           <h2>{t('Wybierz wydarzenie', 'Choose an event')}</h2>
           {!events.length && <div className="ticket-hint" role="status">{t('Brak takich wydarzeń w symulacji.', 'No matching events in this simulation.')}
@@ -217,7 +226,7 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
             setSecondary(false)
             void search(empty, 'demo')
           }}>
-            {examples ? <><X />{t('Wróć do publicznych wydarzeń', 'Back to public events')}</> : <><Landmark />{t('Pokaż przykłady', 'Show examples')}</>}
+            {examples ? <><X />{t('Wróć do publicznych wydarzeń', 'Back to public events')}</> : <><Landmark />{t('Wypróbuj odsprzedaż w symulacji', 'Try a simulated resale')}</>}
           </button>
         </div>
       </>}
