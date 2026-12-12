@@ -3,13 +3,13 @@ import type { Stop } from './logic.ts'
 
 const cards = [
   { type: 'buy', icon: Headphones, title: 'Kup słuchawki', caption: 'Pokaz JBL · ręcznie Sony 3D' },
-  { type: 'transfer', icon: Gift, title: 'Prezent dla Oli', caption: 'Karta podarunkowa · promocja' },
+  { type: 'transfer', icon: Gift, title: 'Negocjuj cenę', caption: 'Pokaz JBL Flip 7 · ręcznie karta dla Oli' },
   { type: 'verify', icon: Ticket, title: 'Sprawdź bilet', caption: 'Summer Festival · rozmowa z dźwiękiem' },
 ] as const
 
-type Props = { go: (step: Stop) => void; start: (step: Stop) => void; disabled: boolean; canStart: boolean }
+type Props = { gift: () => void; go: (step: Stop) => void; start: (step: Stop) => void; disabled: boolean; canStart: boolean }
 
-export function Examples({ go, start, disabled, canStart }: Props) {
+export function Examples({ go, start, gift, disabled, canStart }: Props) {
   return (
     <section className="examples" aria-label="Przykłady">
       {cards.map(({ type, icon: Icon, title, caption }, i) => (
@@ -30,7 +30,10 @@ export function Examples({ go, start, disabled, canStart }: Props) {
         </button>
         </div>
       ))}
-      <p className="show-info">Pokaz wysyła prośbę. Zakup i przekazanie czekają na zgodę.</p>
+      <button className="plain example-gift" type="button" disabled={!canStart} onClick={gift}>
+        <Gift aria-hidden />Prezent dla Oli <Play aria-hidden />
+      </button>
+      <p className="show-info">Zakup i przekazanie wymagają Twojej zgody.</p>
     </section>
   )
 }
