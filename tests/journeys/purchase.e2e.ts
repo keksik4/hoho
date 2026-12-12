@@ -31,8 +31,8 @@ function checkPrices(headphones: Product, stores: string[]) {
     expect(url.protocol).toBe('https:');
     expect(url.username + url.password).toBe('');
     expect(Number.isFinite(Date.parse(deal.checkedAt))).toBe(true);
-    expect(['pickup', 'shipping']).toContain(deal.fulfilment);
-    if (deal.fulfilment === 'pickup') expect(deal.shippingGrosz).toBe(0);
+    expect(['unknown', 'shipping']).toContain(deal.fulfilment);
+    if (deal.fulfilment === 'unknown') expect(deal.shippingGrosz).toBe(0);
     expect(Number.isSafeInteger(deal.baseGrosz)).toBe(true);
     expect(deal.baseGrosz).toBeGreaterThan(0);
     expect(Number.isSafeInteger(deal.shippingGrosz)).toBe(true);

@@ -3,6 +3,7 @@ import { check, money } from './checks.ts';
 import { catalogStores, categories, market, selection, type PriceBook } from './market.ts';
 import type { Refresh } from './public-prices.ts';
 import type { SearchIntent } from './routing.ts';
+import { byOfferPrice, mixedShippingNotice, shippingNotice, simulatedTotal as total } from '../shared/shipping.ts';
 
 type Options = Extract<Intent, { kind: 'assist' }>;
 export type Match = Omit<Result, 'evidence'> & { reason: 'CATALOG_MATCH' | 'NO_MATCH'; writes: 0 };
@@ -14,7 +15,6 @@ const brands = [...new Set(market.map(p => normalize(p.brand)))];
 const titles = market.map(item => ({ category: item.category, title: normalize(item.title) }));
 const colors = ['niebiesk', 'czarn', 'bial', 'srebrn', 'rozow', 'zielon', 'szar', 'bezow', 'fioletow',
   'czerwon', 'pomaranczow', 'grafitow', 'brazow'];
-const total = (o: CatalogOffer) => o.priceGrosz + (o.shippingGrosz ?? 0);
 
 // Store filters from the form and the message intersect. A bare brand such as JBL is not a store.
 const aliases = new Map<string, string>(catalogStores.map(store => [normalize(store), store]));
@@ -139,7 +139,7 @@ function eligible(request: string, stores: Set<string>, options: Options) {
 }
 
 function amount(offer: CatalogOffer) {
-  return money(total(offer)) + (offer.shippingGrosz === undefined ? ' przy odbiorze' : ' z dostawą');
+  return money(total(offer)) + (offer.shippingGrosz === undefined ? ' za produkt' : ' z dostawą');
 }
 
 export async function search(
@@ -160,10 +160,9 @@ export async function search(
     return matches(item) && item.offers.some(valid);
   });
   const rank = () => items.map(item => {
-    const offers = book.offers(item).filter(valid).sort((a, b) => total(a) - total(b)
-      || Number(a.shippingGrosz !== undefined) - Number(b.shippingGrosz !== undefined));
+    const offers = book.offers(item).filter(valid);
     return { ...item, id: selection(item, offers), offers };
-  }).sort((a, b) => total(a.offers[0]!) - total(b.offers[0]!) || a.title.localeCompare(b.title, 'pl'));
+  }).sort((a, b) => byOfferPrice(a.offers[0]!, b.offers[0]!) || a.title.localeCompare(b.title, 'pl'));
 
   let ranked = rank();
   let refreshed = 0;
@@ -188,13 +187,15 @@ export async function search(
   const signals: string[] = [];
   if (unavailable) signals.push('Nie udało się odświeżyć cen. Sprawdź datę ostatniego odczytu przy ofercie.');
   if (maxDeliveryDays) signals.push('Termin dostawy wymaga sprawdzenia na stronie sklepu.');
-  if (best && best.shippingGrosz === undefined) signals.push('Sklep nie podał kosztu dostawy. W podsumowaniu uwzględnię odbiór.');
-  if (best && shown[0]!.offers.length > 1) {
+  const unknown = shown.some(p => p.offers.some(o => o.shippingGrosz === undefined));
+  if (nearest && nearest.shippingGrosz === undefined) signals.push(shippingNotice);
+  else if (unknown) signals.push(mixedShippingNotice);
+  if (best && shown[0]!.offers.length > 1 && shown[0]!.offers.every(o => o.shippingGrosz !== undefined)) {
     const delta = total(shown[0]!.offers.at(-1)!) - total(best);
     if (delta > 0) signals.push('Różnica między najtańszą i najdroższą ofertą tego modelu wynosi ' + money(delta) + '.');
   }
   const explanation = best
-    ? 'Najtaniej w ' + best.store + ' za ' + amount(best) + '. Wybierz model, aby sprawdzić szczegóły.'
+    ? (unknown ? 'Oferta w ' : 'Najtaniej w ') + best.store + ' · ' + amount(best) + '. Wybierz model, aby sprawdzić szczegóły.'
     : nearest && limitGrosz !== undefined
       ? ranked[0]!.title + ' w ' + nearest.store + ' kosztuje ' + amount(nearest) +
         '. To o ' + money(total(nearest) - limitGrosz) + ' ponad limit. Zmień limit lub filtry.'
@@ -208,7 +209,7 @@ export async function search(
       check('registry', 'Źródła', 'Sprawdzone sklepy · ' + sources.length, sources.length ? 'pass' : 'warn'),
       check('registry', 'Ceny', refreshed ? 'Odczyty ze stron sklepów · ' + refreshed : 'Zapisane odczyty z datą',
         unavailable ? 'warn' : 'pass'),
-      ...(limitGrosz ? [check('policy', 'Limit ceny', money(limitGrosz), best ? 'pass' : 'warn')] : []),
+      ...(limitGrosz ? [check('policy', unknown ? 'Limit symulacji' : 'Limit ceny', money(limitGrosz), best ? 'pass' : 'warn')] : []),
     ],
   };
 }

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { CatalogItem, CatalogOffer, Product } from '../shared/shop.ts';
+import { byOfferPrice, shippingTerms, simulatedTotal } from '../shared/shipping.ts';
 
 export const categories = {
   reader: 'Czytnik e-booków', headphones: 'Słuchawki', speaker: 'Głośnik', backpack: 'Plecak', lamp: 'Lampka',
@@ -118,7 +119,7 @@ export class PriceBook {
 
   offers(item: CatalogItem): CatalogOffer[] {
     return item.offers.map(o => ({ ...o, ...this.#seen.get(o.url) }))
-      .sort((a, b) => a.priceGrosz - b.priceGrosz || a.store.localeCompare(b.store, 'pl'));
+      .sort((a, b) => byOfferPrice(a, b) || a.priceGrosz - b.priceGrosz || a.store.localeCompare(b.store, 'pl'));
   }
 }
 
@@ -127,11 +128,11 @@ export function publicProduct(id: string, prices: PriceBook): Product | undefine
   if (!item) return;
   const deals = prices.offers(item).map(o => ({
     dealId: id + ':' + o.store, merchant: o.store, baseGrosz: o.priceGrosz,
-    shippingGrosz: o.shippingGrosz ?? 0, totalGrosz: o.priceGrosz + (o.shippingGrosz ?? 0),
-    deliveryDays: o.shippingGrosz === undefined ? 1 : 2, version: o.priceGrosz,
+    ...shippingTerms(o), totalGrosz: simulatedTotal(o),
+    deliveryDays: 2, version: o.priceGrosz,
     ...(o.imageUrl ? { imageUrl: o.imageUrl } : {}), ...(o.rating ? { rating: o.rating } : {}),
-    url: o.url, checkedAt: o.checkedAt, fulfilment: o.shippingGrosz === undefined ? 'pickup' as const : 'shipping' as const,
-  })).sort((a, b) => a.totalGrosz - b.totalGrosz || a.deliveryDays - b.deliveryDays);
+    url: o.url, checkedAt: o.checkedAt,
+  }));
   const state = item.offers[0]?.condition;
   const suffix = state === 'used' ? ' · używane' : state === 'refurbished' ? ' · odnowione' : '';
   return { id, referenceId: id, title: item.title + suffix, deals, ...deals[0]! };

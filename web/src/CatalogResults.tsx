@@ -5,6 +5,7 @@ import {
   Package, SearchX, Smartphone, Star, Tablet, Ticket, Watch, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import type { CatalogItem, CatalogOffer, CatalogSearch, GiftUse } from '../../shared/shop.ts'
+import { byOfferPrice, simulatedTotal as total } from '../../shared/shipping.ts'
 import { ObjectArt } from './art/Objects.tsx'
 import { validCredit } from './checkout.ts'
 import { GlassActionButton, still } from './glass/controls.tsx'
@@ -88,10 +89,6 @@ function Condition({ value }: { value?: CatalogOffer['condition'] }) {
   </span>
 }
 
-function total(offer: CatalogOffer) {
-  return offer.priceGrosz + (offer.shippingGrosz ?? 0)
-}
-
 function Price({ offer }: { offer: CatalogOffer }) {
   const shipping = offer.shippingGrosz
   return (
@@ -156,8 +153,7 @@ function Card({ item, prepare, disabled, limit, people }: CardProps) {
   const heading = useId()
   const [detail, setDetail] = useState<'photo' | 'details'>()
   const [broken, setBroken] = useState<string[]>([])
-  const offers = [...item.offers].sort((a, b) =>
-    total(a) - total(b) || Number(a.shippingGrosz !== undefined) - Number(b.shippingGrosz !== undefined))
+  const offers = [...item.offers].sort(byOfferPrice)
   const offer = offers[0]
   const quote = offer ? limit ?? total(offer) : undefined
   const rated = offers.find(o => o.rating)

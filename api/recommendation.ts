@@ -3,9 +3,9 @@ import { check, money } from './checks.ts';
 import { giftPlanFor, matchGift } from './gifts.ts';
 import type { PriceBook } from './market.ts';
 import type { Match } from './search.ts';
+import { simulatedTotal } from '../shared/shipping.ts';
 
 const average = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const delivered = (o: CatalogOffer) => o.priceGrosz + (o.shippingGrosz ?? 0);
 
 function reviews(offers: CatalogOffer[]) {
   // Aggregates from separate sites can contain syndicated reviews. Never pool their denominators.
@@ -31,20 +31,20 @@ export function enrichMatch(match: Match, book: PriceBook, items: Item[], christ
   if (!product || !best) return match;
   const cards = items.filter(item => item.kind === 'gift');
   const limit = match.catalog?.limitGrosz;
-  const offers = product.offers.filter(o => !limit || delivered(o) <= limit);
+  const offers = product.offers.filter(o => !limit || simulatedTotal(o) <= limit);
   const checks = [...match.checks ?? [], check('registry', 'Wariant', product.title, 'pass'), ...reviews(offers),
-    check('registry', best.store, best.shippingGrosz === undefined ? 'Koszt wysyłki do sprawdzenia' :
+    check('registry', best.store, best.shippingGrosz === undefined ? 'Dostawa do sprawdzenia' :
       best.shippingGrosz === 0 ? 'Darmowa dostawa' : 'Dostawa ' + money(best.shippingGrosz),
       best.shippingGrosz === undefined ? 'warn' : 'pass')];
   for (const card of cards) {
     const offer = offers.find(o => o.store === card.merchant);
-    const gift = offer && matchGift([card], offer.store, delivered(offer));
+    const gift = offer && matchGift([card], offer.store, simulatedTotal(offer));
     checks.push(check('registry', 'Karta ' + card.title, gift
       ? 'Pasuje · po użyciu dopłata ' + money(gift.dueGrosz)
       : 'Brak pasującej oferty w tym sklepie', gift ? 'pass' : 'warn'));
   }
   const plan = christmas && cards.map(card => giftPlanFor(product.id, card, book)).find(p => !!p);
-  if (!plan || !offers.some(o => o.url === plan.url && delivered(o) === plan.dueTodayGrosz)) return { ...match, checks };
+  if (!plan || !offers.some(o => o.url === plan.url && simulatedTotal(o) === plan.dueTodayGrosz)) return { ...match, checks };
   return {
     ...match, giftPlan: plan,
     explanation: 'Spotkanie z Olą jest za dwa dni, a promocja zaczyna się za cztery. Możesz dziś podarować jej kartę razem z ofertą.',
