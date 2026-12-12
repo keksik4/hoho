@@ -5,7 +5,7 @@ import type { Refresh } from './public-prices.ts';
 import type { SearchIntent } from './routing.ts';
 
 type Options = Extract<Intent, { kind: 'assist' }>;
-type Match = Omit<Result, 'evidence'> & { reason: 'CATALOG_MATCH' | 'NO_MATCH'; writes: 0 };
+export type Match = Omit<Result, 'evidence'> & { reason: 'CATALOG_MATCH' | 'NO_MATCH'; writes: 0 };
 const normalize = (s: string) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD')
   .replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const compact = (s: string) => normalize(s).replaceAll(' ', '');
@@ -54,6 +54,7 @@ const bikes = [
   /\belektryczn|\be bike\b/, /\bdzieciec|\bdla dzieci|\bdla dziecka/, /\bdamsk|\bdla kobiet/, /\bmesk|\bdla mezczyzn/,
 ];
 const anc = /\banc\b|\bredukcj\w* (?:szum|halas)/;
+const petNeeds = [/\bpilk|\bball\b/, /\bsmycz/, /\b(?:przysmak|smaczk|smakolyk)/, /\bzabaw|\bpilk|\bball\b/];
 const withoutAnc = /\bbez (?:aktywnej )?(?:anc\b|redukcj\w* (?:szum|halas))/;
 
 // The model may suggest a category and literal keywords. It cannot supply prices, IDs or URLs.
@@ -63,6 +64,7 @@ function predicate(request: string, { category, terms }: SearchIntent) {
   const named = /\b(?:marki|marka|firmy|producenta) (\w+)/.exec(request)?.[1];
   const color = colors.filter(word => (' ' + request).includes(' ' + word));
   const types = bikes.filter(pattern => pattern.test(request));
+  const needs = petNeeds.filter(pattern => pattern.test(request));
   const noAnc = withoutAnc.test(request);
   const needsAnc = !noAnc && anc.test(request);
   const wireless = /\b(?:bezprzewodow\w*|bluetooth|wireless)\b/.test(request);
@@ -80,6 +82,7 @@ function predicate(request: string, { category, terms }: SearchIntent) {
     if (brand.length && !brand.some(b => b === normalize(item.brand) || has(title, b))) return false;
     if (color.length && !color.some(c => (' ' + desc).includes(' ' + c))) return false;
     if (item.category === 'bike' && !types.every(type => type.test(desc))) return false;
+    if (item.category === 'pets' && !needs.every(type => type.test(desc))) return false;
     if (noAnc && !withoutAnc.test(desc)) return false;
     if (needsAnc && (!anc.test(desc) || withoutAnc.test(desc))) return false;
     if (wireless && !/\b(?:bluetooth|bezprzewodow\w*|wireless|tws|airpods)\b/.test(desc)) return false;

@@ -6,7 +6,7 @@ import { budgetCheck, check, money } from './checks.ts';
 import { findings, type Assessment } from './claude.ts';
 import { ClientError, user } from './contracts.ts';
 import { giftPlanFor, giftPlanSchema, giftUseSchema, matchGift } from './gifts.ts';
-import { publicProduct } from './market.ts';
+import { publicProduct, ratingSchema } from './market.ts';
 import type { Registry, Session } from './repository.ts';
 
 export type Consent = (source: 'request' | 'confirmation') => boolean;
@@ -25,7 +25,7 @@ const terms = z.discriminatedUnion('kind', [
       dealId: z.string(), merchant: z.string(), baseGrosz: positive, shippingGrosz: z.number().int().nonnegative(),
       totalGrosz: positive, deliveryDays: positive, version: positive,
       url: z.string().optional(), checkedAt: z.string().optional(), fulfilment: z.enum(['pickup', 'shipping']).optional(),
-      imageUrl: z.string().optional(), rating: z.strictObject({ score: z.number(), count: positive }).optional(),
+      imageUrl: z.string().optional(), rating: ratingSchema.optional(),
     }),
   }),
   z.strictObject({

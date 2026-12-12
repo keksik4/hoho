@@ -1,0 +1,220 @@
+import type { CatalogItem, CatalogOffer, GiftInterest, GiftUse, Intent, Item, Result } from '../shared/shop.ts';
+import { check, money } from './checks.ts';
+import { ClientError } from './contracts.ts';
+import { matchGift } from './gifts.ts';
+import { market, publicProduct, selection, type Category, type PriceBook } from './market.ts';
+import type { Refresh } from './public-prices.ts';
+
+type Options = Extract<Intent, { kind: 'assist' }>;
+type Match = Omit<Result, 'evidence'> & { reason: 'CATALOG_MATCH' | 'NO_MATCH'; writes: 0 };
+
+// A category must have a concrete use for the selected interest. No unrelated filler.
+const uses: Record<GiftInterest, Partial<Record<Category, string>>> = {
+  music: { headphones: 'Do słuchania muzyki w drodze', speaker: 'Do wspólnego słuchania muzyki' },
+  reading: { book: 'Na kolejny wieczór z książką', reader: 'Na kilka lektur w jednym urządzeniu',
+    lamp: 'Do czytania po zmroku', tablet: 'Do czytania na ekranie' },
+  travel: { backpack: 'Na bagaż podręczny', powerbank: 'Do ładowania telefonu w trasie',
+    bottle: 'Na napój w podróży', headphones: 'Do słuchania w pociągu' },
+  sport: { bottle: 'Na wodę na trening', smartwatch: 'Na trening z zegarkiem',
+    bike: 'Na wycieczki rowerowe', backpack: 'Na rzeczy na trening' },
+  gaming: { boardgame: 'Do wspólnej gry przy stole', mouse: 'Do sterowania w grach na komputerze',
+    keyboard: 'Do grania na komputerze', monitor: 'Do stanowiska gracza', headphones: 'Do słuchania dźwięku z gry' },
+  home: { mug: 'Do porannej kawy w domu', lamp: 'Do oświetlenia biurka',
+    blanket: 'Na wieczór na kanapie', boardgame: 'Na domowy wieczór z grą', speaker: 'Do muzyki w domu' },
+  tech: { powerbank: 'Do ładowania sprzętu poza domem', keyboard: 'Do pracy przy komputerze',
+    mouse: 'Do obsługi komputera', smartwatch: 'Do noszenia na co dzień', tablet: 'Do aplikacji na większym ekranie',
+    monitor: 'Do rozbudowy stanowiska', phone: 'Do aplikacji mobilnych', laptop: 'Do pracy w podróży' },
+  pets: { pets: 'Dla opiekuna psa' },
+};
+
+type Candidate = {
+  item: CatalogItem;
+  model: string;
+  type: string;
+  total: number;
+  first: CatalogOffer;
+};
+type Pick = { candidate: Candidate; interest: GiftInterest; gift?: GiftUse };
+type Person = { personIndex: number; interests: GiftInterest[]; pool: Candidate[]; picks: Pick[] };
+
+function family(item: CatalogItem) {
+  // Avoid offering a second colour of the same model as a separate idea.
+  return item.title.toLocaleLowerCase('pl')
+    .replace(/\b(?:czarn[ey]|biał[ey]|niebiesk[ie]+|srebrn[ey]|różow[ey]|anc)\b/gu, '')
+    .replace(/\s+/g, ' ').trim();
+}
+
+function inventory(book: PriceBook, profiles: GiftInterest[][], options: Options, limit: number) {
+  const relevant = new Set(profiles.flatMap(tags => tags.flatMap(tag => Object.keys(uses[tag]))));
+  const stores = new Set(options.stores);
+  const counts = new Map<string, number>();
+  const candidates: Candidate[] = [];
+  for (const product of market) {
+    if (!relevant.has(product.category)) continue;
+    const valid = book.offers(product).filter(offer =>
+      (!stores.size || stores.has(offer.store)) && (offer.condition === 'new' || options.includeUsed));
+    if (!valid.length) continue;
+    for (const { store } of valid) counts.set(store, (counts.get(store) ?? 0) + 1);
+
+    // Reuse checkout ranking and its full price. A gift card never stretches the limit.
+    const id = selection(product, valid);
+    const quote = publicProduct(id, book);
+    if (!quote || quote.totalGrosz > limit) continue;
+    const offers = quote.deals.map(deal => valid.find(o => o.url === deal.url)!);
+    const item = { ...product, id, offers };
+    const type = product.category === 'pets' ? product.features[0] ?? 'pets' : product.category;
+    candidates.push({ item, type, model: family(item), total: quote.totalGrosz, first: offers[0]! });
+  }
+  return { candidates, sources: [...counts].map(([store, count]) => ({ store, count })) };
+}
+
+function reason({ candidate, interest }: Pick) {
+  const { item, first } = candidate;
+  const purpose = uses[interest][item.category as Category]!;
+  const fact = item.features.find(text => /\d|regul|logiczn|kieszeń|redukcj|bezprzewodow/i.test(text))
+    ?? item.features[0];
+  const insight = first.rating?.insights;
+  const proof = insight?.pros[0] ? 'Opinie (' + insight.sampleSize + ') · ' + insight.pros[0]
+    : item.features.find(text => text !== fact && !/^(?:bia[łl]|czarn|niebiesk|różow|książka$|gra planszowa$)/iu.test(text));
+  return [purpose, fact, proof].filter(Boolean).join(' · ');
+}
+
+// Maximum number of distinct gifts still assignable in this round (at most eight people).
+// Reassign an earlier match when that frees the only available option for someone else.
+function capacity(people: Set<Person>, excluded?: Candidate) {
+  const owners = new Map<Candidate, Person>();
+  function place(person: Person, seen: Set<Candidate>): boolean {
+    for (const candidate of person.pool) {
+      if (candidate === excluded || seen.has(candidate)) continue;
+      seen.add(candidate);
+      const owner = owners.get(candidate);
+      if (!owner || place(owner, seen)) {
+        owners.set(candidate, person);
+        return true;
+      }
+    }
+    return false;
+  }
+  for (const person of people) place(person, new Set());
+  return owners.size;
+}
+
+function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item[]) {
+  const slots = profiles.length === 1 ? 3 : profiles.length <= 3 ? 2 : 1;
+  const people: Person[] = profiles.map((interests, personIndex) => ({
+    personIndex, interests, picks: [],
+    pool: candidates.filter(c => interests.some(tag => uses[tag][c.item.category as Category])),
+  }));
+  const usedModels = new Set<string>();
+  const usedTypes = new Set<string>();
+  const usedIds = new Set<string>();
+  const usedCards = new Set<string>();
+
+  // One choice per person before any alternatives. Serve the narrowest remaining selection first.
+  for (let round = 0; round < slots; round++) {
+    const waiting = new Set(people);
+    while (waiting.size) {
+      for (const person of waiting) person.pool = person.pool.filter(c =>
+        !usedIds.has(c.item.id) && !person.picks.some(p => p.candidate.model === c.model));
+      const person = [...waiting].sort((a, b) => a.pool.length - b.pool.length)[0]!;
+      waiting.delete(person);
+      const covered = new Set(person.picks.map(p => p.interest));
+      const ranked = person.pool.map(candidate => {
+        const { item, type, total, first } = candidate;
+        const category = item.category as Category;
+        const tags = person.interests.filter(tag => uses[tag][category]);
+        const interest = tags.find(tag => !covered.has(tag)) ?? tags[0]!;
+        const card = matchGift(cards, first.store, total);
+        const gift = card && !usedCards.has(card.itemId) ? card : undefined;
+        return {
+          candidate, interest, gift,
+          freshInterest: !covered.has(interest),
+          freshType: !person.picks.some(p => p.candidate.type === type),
+          variety: !usedTypes.has(type),
+          distinct: !usedModels.has(candidate.model),
+          priority: Object.keys(uses[interest]).indexOf(category),
+          reviewed: !!first.rating?.insights?.sampleSize,
+        };
+      });
+      // Relevance and diversity come before savings. Price breaks ties between comparable gifts.
+      ranked.sort((a, b) =>
+        Number(b.freshInterest) - Number(a.freshInterest) ||
+        Number(b.freshType) - Number(a.freshType) ||
+        Number(b.distinct) - Number(a.distinct) ||
+        Number(b.variety) - Number(a.variety) ||
+        Number(!!b.gift) - Number(!!a.gift) ||
+        a.priority - b.priority ||
+        Number(b.reviewed) - Number(a.reviewed) ||
+        a.candidate.total - b.candidate.total ||
+        a.candidate.item.id.localeCompare(b.candidate.item.id, 'pl'));
+      // If every option costs one remaining match, any choice preserves the maximum.
+      const possible = capacity(waiting);
+      const best = ranked.find(pick => capacity(waiting, pick.candidate) === possible) ?? ranked[0];
+      if (!best) continue;
+      const { candidate, interest, gift } = best;
+      person.picks.push({ candidate, interest, ...(gift ? { gift } : {}) });
+      usedIds.add(candidate.item.id);
+      usedModels.add(candidate.model);
+      usedTypes.add(candidate.type);
+      if (gift) usedCards.add(gift.itemId);
+    }
+  }
+  return people;
+}
+
+
+export async function ideas(book: PriceBook, cards: Item[], options: Options, refresh?: Refresh): Promise<Match> {
+  const form = options.inspiration;
+  if (!form) throw new ClientError(400, 'Wybierz zainteresowania i ustaw limit na osobę.');
+  const { limitGrosz, interests, others = [] } = form;
+  const profiles = [interests, ...others];
+  let { candidates, sources } = inventory(book, profiles, options, limitGrosz);
+
+  let refreshed = 0;
+  let unavailable = false;
+  if (refresh && candidates.length) {
+    // Public price requests must not depend on the user's card balances or merchants.
+    const shortlist = assign(profiles, candidates, []).flatMap(p => p.picks.map(pick => pick.candidate.first))
+      .filter(o => o.condition === 'new').slice(0, 6);
+    if (shortlist.length) {
+      let readings: Awaited<ReturnType<Refresh>> | undefined;
+      try { readings = await refresh(shortlist); } catch { unavailable = true; }
+      if (readings) refreshed = book.observe(shortlist, readings);
+      ({ candidates, sources } = inventory(book, profiles, options, limitGrosz));
+    }
+  }
+
+  const people = assign(profiles, candidates, cards);
+  const items = people.flatMap(({ personIndex, picks }) => picks.map(pick => ({
+    ...pick.candidate.item,
+    suggestion: { personIndex, reason: reason(pick), ...(pick.gift ? { gift: pick.gift } : {}) },
+  })));
+  const missing = people.filter(p => !p.picks.length).map(p => p.personIndex + 1);
+  const matchedCard = items.some(item => item.suggestion.gift);
+  const signals: string[] = [];
+  if (unavailable) signals.push('Nie udało się odświeżyć cen. Sprawdź datę odczytu przy ofercie.');
+  if (items.some(item => item.offers[0]!.shippingGrosz === undefined)) {
+    signals.push('Przy ofertach bez kosztu dostawy uwzględniam odbiór osobisty.');
+  }
+  if (matchedCard) signals.push('Ceny przed użyciem kart mieszczą się w limicie. Karty pozostają w portfelu.');
+  if (missing.length && items.length) {
+    signals.push('Brak osobnego pomysłu w limicie dla ' + (missing.length === 1 ? 'osoby' : 'osób') + ' nr ' + missing.join(', ') + '.');
+  }
+
+  return {
+    decision: 'review', writes: 0, reason: items.length ? 'CATALOG_MATCH' : 'NO_MATCH',
+    explanation: items.length
+      ? 'Pomysły do ' + money(limitGrosz) + ' na osobę. Wybierz prezent, żeby sprawdzić szczegóły.'
+      : 'Brak pasujących prezentów do ' + money(limitGrosz) + ' na osobę. Zmień zainteresowania lub filtry sklepów.',
+    signals, catalog: { total: items.length, limitGrosz, items, sources },
+    checks: [
+      check('registry', 'Źródła', 'Sprawdzone sklepy · ' + sources.length, sources.length ? 'pass' : 'warn'),
+      check('registry', 'Ceny', refreshed ? 'Odczyty ze stron sklepów · ' + refreshed : 'Zapisane odczyty z datą',
+        unavailable ? 'warn' : 'pass'),
+      check('policy', 'Limit na osobę', money(limitGrosz) + ' przed użyciem karty', items.length ? 'pass' : 'warn'),
+      check('registry', 'Osoby z dopasowaniem', (people.length - missing.length) + ' z ' + people.length,
+        missing.length ? 'warn' : 'pass'),
+      check('registry', 'Karty podarunkowe', matchedCard ? 'Dopasowano bez obciążenia' : 'Bez użycia kart', 'pass'),
+    ],
+  };
+}

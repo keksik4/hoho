@@ -2,8 +2,10 @@ import type { Receipt, RequestBody, Result } from '../shared/shop.ts';
 import { findings, type Analyzer } from './claude.ts';
 import { explicitConsent, prepare, resolveProposal, repriceProposal, type Consent } from './operations.ts';
 import { Registry, type Session, type Visibility, isOwner } from './repository.ts';
-import { routeFreeText } from './routing.ts';
+import { interestsIn, routeFreeText } from './routing.ts';
 import { search } from './search.ts';
+import { enrichMatch } from './recommendation.ts';
+import { ideas } from './ideas.ts';
 import type { Refresh } from './public-prices.ts';
 import { listings } from './tickets.ts';
 import { TraceBus } from './trace.ts';
@@ -36,19 +38,34 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         run.step('model', 'Analiza prośby', 'Bez dostępu do portfela', 'active');
         const assessment = await analyze(input);
         registry.assertCurrent(actor, revision);
-        const intent = input.intent.kind === 'assist'
+        const options = input.intent.kind === 'assist' ? input.intent : undefined;
+        const form = options && (options.inspiration ?? interestsIn(input.message, assessment));
+        const routed = input.intent.kind === 'assist'
           ? routeFreeText(registry, actor, input.message, assessment) : input.intent;
+        // A gift recommendation, even from a misclassified input, cannot stage a transfer or a purchase.
+        const intent = form && assessment.action === 'buy' && assessment.recommendation === 'proceed' &&
+          !assessment.concerns.length && (!assessment.productId || assessment.productId === 'unknown')
+          ? { kind: 'ideas' as const }
+          : form && routed.kind !== 'search'
+            ? { kind: 'question' as const, message: 'Podaj opis prezentu albo wybierz inne zainteresowania.' }
+            : routed;
         if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
         run.step('model', 'Rozpoznano', actions[assessment.action], assessment.recommendation === 'proceed' ? 'pass' : 'warn');
-        const ranking = intent.kind === 'search' && input.intent.kind === 'assist'
-          ? await search(registry.prices, intent, input.message, input.intent, refresh) : undefined;
+        const ranking = intent.kind === 'ideas' && options
+          ? await ideas(registry.prices, registry.snapshot(actor).wallet.items, { ...options, inspiration: form }, refresh)
+          : intent.kind === 'search' && options
+            ? await search(registry.prices, form ? { ...intent,
+                limitGrosz: Math.min(form.limitGrosz, intent.limitGrosz ?? form.limitGrosz) } : intent,
+              input.message, options, refresh)
+            : undefined;
         // No network wait while a database transaction is open. Superseded requests cannot commit.
         const answer = registry.transaction(() => {
           registry.assertCurrent(actor, revision);
           if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
-          if (intent.kind === 'search') {
+          if (intent.kind === 'search' || intent.kind === 'ideas') {
             if (!ranking) throw new ClientError(400, 'Sprawdź nazwę produktu i spróbuj ponownie.');
-            return audited(actor, 'assist', ranking);
+            return audited(actor, 'assist', enrichMatch(ranking, registry.prices, registry.snapshot(actor).wallet.items,
+              options?.occasion === 'christmas' && actor.user === 'max'));
           }
           if (intent.kind === 'question') {
             const cancel = assessment.action === 'cancel';

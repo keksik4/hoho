@@ -1,4 +1,4 @@
-import type { Intent, Transfer } from '../shared/shop.ts';
+import type { GiftInterest, Inspiration, Intent, Transfer } from '../shared/shop.ts';
 import { categoryIds, type Category } from './market.ts';
 import type { Assessment } from './claude.ts';
 import type { Registry, Session } from './repository.ts';
@@ -42,6 +42,24 @@ const recipientNames = {
   max: /(?<![\p{L}\d])ma(?:x|ks)(?:a|owi|em|ie)?(?![\p{L}\d])/iu,
 };
 
+// Only infer a broad interest from an explicit gift request. A named model follows the usual search.
+export function interestsIn(message: string, model: Assessment): Inspiration | undefined {
+  const limitGrosz = grosz(model.amountPLN ?? '');
+  if (model.action !== 'buy' || model.productId !== 'unknown' || model.recommendation !== 'proceed' ||
+      model.concerns.length || !limitGrosz || !mentionsAmount(message, limitGrosz) ||
+      !/(prezent|upominek|pod choink|święta|gwiazdk|podarun)/iu.test(message)) return;
+  const topics: Record<GiftInterest, RegExp> = {
+    music: /muzy|słucha|koncert/iu, reading: /książ|czyta|lektur/iu, travel: /podróż|wędrów|wyciecz/iu,
+    sport: /sport|trening|biegani|fitness/iu, gaming: /gracz|\bgrać|\bgry\b|plansz|gier|gaming/iu,
+    home: /domow|do domu|gotowa|przytul/iu, tech: /technik|technolog|gadżet|elektroni/iu, pets: /\bpsa\b|pies|psów|psiak/iu,
+  };
+  const interests = (Object.keys(topics) as GiftInterest[]).filter(key => topics[key].test(message)).slice(0, 4);
+  if (interests.length) return { interests, limitGrosz };
+  if (/nie (?:mam pomysłu|wiem co)|zaproponuj coś|jakiś prezent|pomysł na prezent/iu.test(message)) {
+    return { interests: ['home', 'gaming', 'music', 'reading'], limitGrosz };
+  }
+}
+
 // Only the server can bind a proposal to a catalog entry or to a card the current user owns.
 export function routeFreeText(registry: Registry, actor: Session, input: string, model: Assessment): Route {
   if (model.action === 'verify') {
@@ -57,7 +75,7 @@ export function routeFreeText(registry: Registry, actor: Session, input: string,
   const explicitAmount = mentionsAmount(input, amount);
   if (model.action === 'buy') {
     const category = categoryIds.find(id => id === model.productId);
-    if (!category) return question('Podaj jeden rodzaj produktu, np. słuchawki, plecak lub smartfon.');
+    if (!category) return question('Podaj nazwę produktu albo kliknij plus i wybierz, dla kogo szukasz prezentu.');
     if ((model.amountPLN && !explicitAmount) || (!amount && /\d\s*(?:zł|pln)/iu.test(input)) ||
         /(?:\d\s*(?:eur(?:o)?|usd|gbp|[€$£])|[€$£]\s*\d)/iu.test(input)) {
       return question('Podaj limit w złotych, np. „Słuchawki do 400 zł”.');

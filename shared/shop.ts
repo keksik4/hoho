@@ -14,7 +14,10 @@ export type Item = {
   giftPlan?: GiftPlan;
 };
 export type Wallet = { user: Exclude<Person, 'leo'>; items: Item[] };
-export type Rating = { score: number; count: number };
+export type Rating = {
+  score: number; count: number;
+  insights?: { sampleSize: number; pros: string[]; cons: string[] } | undefined;
+};
 
 export type Deal = {
   dealId: string;

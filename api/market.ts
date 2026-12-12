@@ -27,17 +27,26 @@ const shops: Record<string, string> = {
 export const imageOrigins: readonly string[] = [
   'https://assets.mmsrg.com', 'https://pl.jbl.com', 'https://images.scentre.pl',
   'https://czytio.pl', 'https://cdn.4f.com.pl', 'https://api-products.sungroup.pl', 'https://media.zooplus.com',
+  'https://ecsmedia.pl', 'https://i05.appmifile.com', 'https://files.refurbed.com',
+  'https://www.ikea.com',
 ];
 const secureUrl = z.url({ protocol: /^https$/ }).refine(value => {
   const url = new URL(value);
   return !url.password && !url.username && !url.port && !url.hash;
 });
+export const ratingSchema = z.strictObject({
+  score: z.number().positive().max(5), count: z.number().int().positive(),
+  insights: z.strictObject({
+    sampleSize: z.number().int().positive(),
+    pros: z.array(z.string().min(1).max(200)).max(4), cons: z.array(z.string().min(1).max(200)).max(4),
+  }).optional(),
+}).refine(value => !value.insights || value.insights.sampleSize <= value.count);
 const offerSchema = z.strictObject({
   store: z.string().min(1), url: secureUrl, priceGrosz: z.number().int().positive().max(10_000_000),
   checkedAt: z.union([z.iso.datetime({ offset: true }), z.iso.date()]),
   condition: z.enum(['new', 'refurbished', 'used']), shippingGrosz: z.number().int().nonnegative().optional(),
   imageUrl: secureUrl.refine(value => imageOrigins.includes(new URL(value).origin)).optional(),
-  rating: z.strictObject({ score: z.number().positive().max(5), count: z.number().int().positive() }).optional(),
+  rating: ratingSchema.optional(),
 }).refine(value => {
   const url = new URL(value.url);
   return url.hostname === shops[value.store] && (!url.search ||
