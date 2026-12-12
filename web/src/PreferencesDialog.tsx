@@ -136,7 +136,7 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
                   setChoices({ ...choices, actions })
                   setPlace(actions.includes(id) ? id : actions.at(-1) ?? 'idle')
                 }}>
-                  {winter ? <ChoiceArt id={id} /> : <Icon aria-hidden />}{label}
+                  <Icon aria-hidden />{label}
                   {choices.actions.includes(id) && <Check className="pref-check" aria-hidden />}
                 </button>
               ))}
@@ -152,7 +152,7 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
                   setProduct(interests.includes(id) ? id : interests.at(-1))
                   setPlace(interests.length ? 'buy' : choices.actions.at(-1) ?? 'idle')
                 }}>
-                  {winter ? <ChoiceArt id={id} /> : <Icon aria-hidden />}{label}
+                  <Icon aria-hidden />{label}
                   {winter && choices.interests.includes(id) && <Check className="pref-check" aria-hidden />}
                 </button>
               ))}

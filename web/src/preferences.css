@@ -174,6 +174,9 @@ dialog.preferences[data-season=winter][open] {
   .pref-heading .plain { padding-inline: 14px; min-height: 40px; border-radius: 24px; font-size: 15px }
   .pref-heading .plain:hover { background: #fae9e5; text-decoration: none }
   .pref-choices { gap: 12px }
+  .pref-choices button > svg:not(.pref-check) { width: 28px; height: 28px; stroke-width: 1.65; transition: transform .36s var(--spring) }
+  .pref-choices button:hover > svg:not(.pref-check) { transform: translateY(-2px) rotate(-8deg) }
+  .pref-choices.categories button > svg:not(.pref-check) { width: 22px; height: 22px }
   .pref-choices button {
     font-size: 16px;
     font-weight: 620;
@@ -184,15 +187,15 @@ dialog.preferences[data-season=winter][open] {
     background: transparent;
     border-radius: 20px;
   }
-  .pref-choices .pref-art { width: 65px; height: auto; stroke-width: 4; transition: transform .36s var(--spring) }
+
   .pref-choices.categories { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px }
   .pref-choices.categories button {
     padding: 5px 0; min-height: 82px; font-size: clamp(11px, 1.35vw, 13px);
     flex-direction: column; border-radius: 13px; letter-spacing: -.025em;
   }
-  .categories .pref-art { width: 41px; height: auto }
+
   .pref-choices button:hover { transform: translateY(-2px); background: #f8efe6 }
-  .pref-choices button:hover .pref-art { transform: translateY(-2px) rotate(-8deg) }
+
   .pref-choices button[aria-pressed=true] {
     background: #e3f2e8; color: var(--pine);
   }
@@ -255,13 +258,13 @@ dialog.preferences[data-season=winter][open] {
     .pref-form legend { font-size: 17px; margin-bottom: 9px }
     .pref-choices { gap: 9px }
     .pref-choices button { min-height: 79px; font-size: 14px; gap: 2px; border-radius: 13px }
-    .pref-choices .pref-art { width: 48px }
+
     .pref-choices.categories { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 10px 7px }
     .pref-choices.categories button {
       grid-column: span 2; min-height: 60px; padding: 4px 0; font-size: 13px;
     }
     .pref-choices.categories button:nth-child(n+4) { grid-column: span 3; flex-direction: row; gap: 8px; min-height: 46px }
-    .categories .pref-art { width: 32px }
+
     .pref-choices button > .pref-check { width: 16px; height: 16px; padding: 2px }
     .pref-save { min-height: 48px; font-size: 16px }
     .pref-actions { gap: 7px }
@@ -276,10 +279,10 @@ dialog.preferences[data-season=winter][open] {
     .pref-street { width: min(100%, 164px); justify-self: end }
     .pref-portrait { max-width: 98px }
     .pref-choices button { min-height: 64px }
-    .pref-choices .pref-art { width: 39px }
+
     .pref-choices.categories button { min-height: 51px }
     .pref-choices.categories button:nth-child(n+4) { min-height: 44px }
-    .categories .pref-art { width: 27px }
+
     .pref-form legend { font-size: 15px; margin-bottom: 7px }
     .pref-actions { gap: 4px }
     .pref-actions .plain { min-height: 38px }
