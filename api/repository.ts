@@ -6,7 +6,7 @@ import { ClientError, type User } from './contracts.ts';
 
 export type Session = { space: string; user: User; digest: string };
 export type Entry = Ticket & { owner: Person };
-export type Outcome = Pick<Evidence, 'action' | 'decision' | 'reason' | 'writes'>;
+export type Outcome = Pick<Evidence, 'action' | 'decision' | 'reason' | 'writes' | 'checks'>;
 export type Visibility = (viewer: User, ticket: Entry) => boolean;
 export const isOwner: Visibility = (viewer, ticket) => ticket.owner === viewer;
 const sessionHash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -47,6 +47,10 @@ export class Registry {
         person TEXT NOT NULL, time TEXT NOT NULL, action TEXT NOT NULL,
         decision TEXT NOT NULL CHECK(decision IN ('allow','deny','review')),
         reason TEXT NOT NULL, writes INTEGER NOT NULL CHECK(writes >= 0)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS checks (
+        event_id TEXT PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+        details TEXT NOT NULL CHECK(json_valid(details))
       ) STRICT;
       CREATE INDEX IF NOT EXISTS event_owner ON events(space, person);
     `);
@@ -128,8 +132,12 @@ export class Registry {
       .all(space) as Entry[];
     const tickets = entries.filter(t => visible(user, t)).map(({ id, event, sector, version }) =>
       ({ id, event, sector, version }));
-    const events = this.db.prepare(`SELECT id,time,action,decision,reason,writes FROM events
-      WHERE space=? AND person=? ORDER BY rowid DESC LIMIT 20`).all(space, user) as Evidence[];
+    const rows = this.db.prepare(`SELECT e.id,e.time,e.action,e.decision,e.reason,e.writes,c.details
+      FROM events e LEFT JOIN checks c ON e.id=c.event_id
+      WHERE e.space=? AND e.person=? ORDER BY e.rowid DESC LIMIT 20`).all(space, user);
+    const events = rows.map(({ details, ...event }) => ({
+      ...event, ...(typeof details === 'string' ? { checks: JSON.parse(details) } : {}),
+    })) as Evidence[];
     return {
       wallet: { user, balanceGrosz: this.balance(space, user), tickets },
       offers: catalog(this.price(space)),
@@ -181,7 +189,10 @@ export class Registry {
     const time = new Date().toISOString();
     this.db.prepare('INSERT INTO events VALUES(?,?,?,?,?,?,?,?)')
       .run(id, session.space, session.user, time, action, decision, reason, writes);
-    return { id, time, action, decision, reason, writes };
+    if (outcome.checks) {
+      this.db.prepare('INSERT INTO checks VALUES(?,?)').run(id, JSON.stringify(outcome.checks));
+    }
+    return { id, time, ...outcome };
   }
 
   close() {

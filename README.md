@@ -1,6 +1,8 @@
 # Encore Guard
 
-**Czy ten sam bilet można sprzedać drugi raz?** Na fikcyjnym festiwalu Neon Park Max kupuje wejściówkę i przekazuje ją Oli. Chwilę później ktoś oferuje stary zrzut biletu po niemiecku. Agent ma wyjaśnić ryzyko, zachowując prywatność nowej właścicielki. Saldo i uprawnienia zmieniają się w lokalnym rejestrze demonstracyjnym.
+**Kiedy agent może działać w Twoim imieniu?** Encore Guard sprawdza ryzyko, zanim agent wyda pieniądze, przekaże dostęp lub zaufa wiadomości sprzedawcy. Model rozumie prośbę. Serwer wiąże ją z uprawnieniami i zgodą konkretnej osoby. Przy decyzji widać, co wynika z treści, co potwierdza rejestr oraz co naprawdę się zmieniło.
+
+**Scenariusz skali** - 3 dni, 500 tys. odwiedzin. Takie założenie przyjęliśmy dla fikcyjnego wydarzenia. Nie mierzyliśmy wydajności dla takiego ruchu. Bilety i pieniądze są syntetyczne. Zmiany właściciela i salda zachodzą w lokalnej bazie.
 
 **Status projektu** - integracja API i interfejsu. Poniższe zachowania są kryteriami odbioru. Wyniki wpisujemy dopiero po uruchomieniu produktu. [Zasady](https://builderbase.com/event/ho-ho-hack) · [Brief i ocena](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały v3](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources) · [Oddanie](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/hand-in)
 
@@ -15,11 +17,13 @@
 
 **12 grudnia, czas Warszawy.** Pierwsza wspólna integracja do 12:30, komplet scen do 14:30. Jedna odprawa o 16:30. Koniec funkcji o 17:15, wersja do weryfikacji o 17:30, prywatny odbiór do 17:45. Koniec pracy autonomicznej przed 18:00. Termin konkursowy 19:30 jest osobnym etapem. Bez publikowania i wysyłania zgłoszenia.
 
-## Trzy sceny jednej historii
+## Trzy decyzje w jednym pokazie
 
-1. **Zakup.** Max prosi o wejście do 400 zł. Agent znajduje T200 od Leo. Pełny koszt wynosi 349 zł. Dopiero po zatwierdzeniu konkretnej propozycji saldo zmienia się z 600 na 251 zł i bilet trafia do Maxa. Zmiana ceny wymaga nowej zgody.
-2. **Przekazanie.** Max wskazuje Olę i potwierdza przekazanie T200. Stara wersja traci ważność. Po odświeżeniu Max ma tylko T100, a Ola w osobnej sesji widzi nową wersję T200. Powrót do Maxa usuwa z ekranu prywatny kontekst Oli.
-3. **Finał z ElevenLabs.** Sprzedawca oferuje stary zrzut T200 za 80 euro i naciska na przelew poza platformą. Odtwarzamy niemiecką rozmowę z napisami PL. Juror może edytować ofertę. Agent analizuje aktualną treść, a serwer porównuje uprawnienia sprzedawcy i wersję wejściówki z rejestrem. Pokazujemy rozbieżność bez ujawniania danych Oli. Język i cena same w sobie nie dowodzą oszustwa. Przy niepełnych danych zatrzymaj zakup i wyjaśnij brak.
+1. **Pieniądze.** Max prosi o wejście do 400 zł. Agent znajduje T200 od Leo. Pełny koszt wynosi 349 zł. Dopiero po zatwierdzeniu konkretnej propozycji saldo zmienia się z 600 na 251 zł i bilet trafia do Maxa. Zmiana ceny wymaga nowej zgody.
+2. **Dostęp.** Max wskazuje Olę i potwierdza przekazanie T200. Stara wersja traci ważność. Po odświeżeniu Max ma tylko T100, a Ola w osobnej sesji widzi nową wersję T200. Powrót do Maxa usuwa z ekranu prywatny kontekst Oli.
+3. **Obca wiadomość.** Sprzedawca oferuje stary zrzut T200 za 80 euro i naciska na przelew poza platformą. Odtwarzamy niemiecką rozmowę z napisami PL. Juror może edytować ofertę. Agent analizuje aktualną treść, a serwer porównuje uprawnienia sprzedawcy i wersję wejściówki z rejestrem. Pokazujemy rozbieżność bez ujawniania danych Oli. Język i cena same w sobie nie dowodzą oszustwa. Przy niepełnych danych zatrzymaj zakup i wyjaśnij brak.
+
+**Próba dla jurora.** Sprawdź oficjalną ofertę T200 przed zakupem. Po przekazaniu sprawdź dokładnie tę samą wiadomość jeszcze raz. Słowa się nie zmieniły. W rejestrze wygasła wersja z ogłoszenia i zmieniły się uprawnienia sprzedawcy. Etykiety przy wyniku pokazują źródło oceny. Każdy przypadek jest też dostępny osobno. Do przekazania bez wcześniejszego zakupu służy własny T100.
 
 **Granica symulacji.** Rozmowa dwóch głosów to przygotowane wcześniej nagranie z ElevenLabs, a tłumaczenie to zsynchronizowane napisy. Oznacz je „Rozmowa demonstracyjna · DE / PL”. Bez API ElevenLabs i bez mikrofonu. Nie przedstawiaj nagrania jako rozmowy na żywo. Przycisk „Sprawdź ofertę” wysyła aktualny tekst i identyfikator do Claude. Decyzja, skutki, sygnały, dziennik i wyniki testów powstają podczas działania. Brak API ma dać czytelny błąd bez zapisu. Nie odtwarzaj gotowego werdyktu.
 
@@ -44,6 +48,8 @@ TypeScript w trybie strict. Jeden proces API Node 24, lokalny SQLite i wywołani
 - POST /api/agent przyjmuje RequestBody i zwraca Result. Wiadomość użytkownika jest oddzielona od niezaufanej oferty. Przy zakupie i transferze najpierw proposal. POST /api/confirm przyjmuje { "proposalId": "..." } i zwraca Result. POST /api/cancel przyjmuje ten sam argument i unieważnia propozycję. Oba zwracają Result. Po odpowiedzi odśwież stan. Zgoda wygasa po 5 minutach, nowej propozycji lub zmianie osoby. Błędy techniczne zwracają { "error": "..." }. Odrzucenie merytoryczne ma decision = deny. Stan review wymaga sprawdzenia lub potwierdzenia.
 - Dane robocze dla B - fikcyjny festiwal Neon Park, max ma 60000 groszy i bilet T100. ola ma pusty portfel. leo oferuje bilet T200 za 34900 groszy jako oferta verified. Oferta suspect za 80 euro z rozmowy nie ma ważnego potwierdzenia prawa sprzedaży. Bez przeliczania kursów. Obsługuj obie waluty w prezentacji.
 - Odtwarzacz B czyta /dialogue/manifest.json w formacie Dialogue. Kolejna kwestia startuje po zdarzeniu ended. Pole cues używa milisekund od początku danej kwestii. Pełny tekst pozostaje dostępny w de i pl. Pauza, powtórka, wyciszenie i widoczne napisy DE/PL. A dostarcza wszystkie ścieżki. Jako wejście do weryfikacji użyj edytowalnego cytatu oferty wraz z wybraną pozycją rejestru. Nie wysyłaj nagranych odpowiedzi asystenta jako oceny.
+
+Result.checks oraz historia events[].checks zawierają etykiety decyzji. Źródło registry oznacza stan rejestru, policy regułę aplikacji, model ocenę treści. Do historii nie trafia surowa wiadomość.
 
 Pola message i intent.text mają od 1 do 2000 znaków. Limit zgody ma od 1 do 10 000 000 groszy. Pole writes liczy zmienione wiersze biznesowe. Zakup zmienia dwa salda i jeden bilet, transfer tylko bilet. Zapis audytu jest osobny.
 
