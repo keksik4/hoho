@@ -1,5 +1,5 @@
 import { t } from './i18n.ts'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Backpack, BookOpen, Check, Gift, Headphones, LampDesk, ShoppingBag, Speaker, Ticket, WandSparkles } from 'lucide-react'
 import type { Account, Stop } from './logic.ts'
 import type { Category, Preferences } from './preferences.ts'
@@ -89,7 +89,7 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
   const [choices, setChoices] = useState(value)
   const [place, setPlace] = useState<Stop | 'idle'>(value.actions[0] ?? 'idle')
   const [product, setProduct] = useState<Category | undefined>(value.interests[0])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = box.current!
     node.showModal()
     return () => node.close()

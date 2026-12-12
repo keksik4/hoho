@@ -245,3 +245,15 @@
 .app[data-view=negotiation] main { margin-top: clamp(14px, 3svh, 36px) }
 .examples .example-gift { justify-self: center; color: var(--blue); font-size: 15px }
 .examples .example-gift svg:last-child { width: 14px; fill: currentColor }
+
+/* Make room for the first-run guide within the same viewport as the town. */
+.app[data-view=front][data-inside=false] .user-view:has(.gift-coach) {
+  padding-top: clamp(14px,calc(10svh - 44px),72px);
+}
+.app[data-view=front][data-inside=false] .workspace:has(.gift-coach) { margin-top: clamp(12px,2.5svh,32px) }
+.app[data-view=front][data-inside=false] .user-view:has(.gift-coach) .street-view {
+  flex: 1 0 0px; min-height: clamp(110px,calc(42svh - 212px),220px);
+}
+@media (max-height: 680px) {
+  .app[data-view=front][data-inside=false] .workspace:has(.gift-coach) .trade > .prompt { gap: 6px }
+}
