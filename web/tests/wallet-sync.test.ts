@@ -71,6 +71,26 @@ test('a same-account zero-write result updates history without resetting the for
   assert.equal(view.snapshot, next)
 })
 
+test('a late read-only gift result cannot expire an open quote or interrupt a payment', async () => {
+  const { sync, calls, view } = tab(async () => assert.fail('Checkout owns its state read'), proposal)
+  await sync.receive('ideas')
+  assert.equal(view.operation.result, proposal)
+  view.operation.phase = 'confirm'
+  await sync.receive('ideas')
+  view.operation.result = undefined
+  view.operation.phase = undefined
+  await sync.settle()
+  assert.deepEqual(calls, [])
+})
+
+test('read-only gift searches refresh history when the account is idle', async () => {
+  const next = state({ ...opened, action: 'assist', reason: 'CATALOG_MATCH' })
+  const { sync, calls, view } = tab(async () => next)
+  await sync.receive('ideas')
+  assert.equal(view.snapshot, next)
+  assert.deepEqual(calls, ['update'])
+})
+
 test('a new request immediately dismisses the previous consent even without a reply', async () => {
   const { sync, calls } = tab(async () => assert.fail('No result yet'), proposal)
   await sync.receive('request')

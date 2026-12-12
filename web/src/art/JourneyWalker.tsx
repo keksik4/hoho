@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Account } from '../logic.ts'
 
 const ink = '#233752'
@@ -71,7 +72,7 @@ function Head({ ola, winter }: { ola: boolean; winter: WinterOutfit }) {
 
 // Positions are in the actor's local space, with the ground at y=0.
 // The supporting ankle moves exactly opposite the distance covered by the body.
-const stride = 104
+export const stride = 104
 const tau = 2 * Math.PI
 const idleLeg = (near: boolean) => ({ x: near ? -15 : 14, y: -11, angle: 0 })
 type Foot = ReturnType<typeof idleLeg>
@@ -108,17 +109,18 @@ function shoePosition(foot: Foot) {
   return `translate(${foot.x} ${foot.y}) rotate(${foot.angle})`
 }
 
-function Leg({ near, ola }: { near: boolean; ola: boolean }) {
+export function Leg({ near, ola, shoe }: { near: boolean; ola?: boolean; shoe?: string }) {
   const foot = idleLeg(near)
+  const denim = shoe ? (near ? '#4a6481' : '#354c68') : ola ? (near ? '#7470ad' : '#535482') : (near ? '#44577d' : '#334566')
   return (
     <g data-leg={near ? 'near' : 'far'}>
       <g data-trouser="" fill="none">
         <path d={legPath(near, foot)} strokeWidth="23" />
-        <path d={legPath(near, foot)} strokeWidth="17" stroke={ola ? (near ? '#7470ad' : '#535482') : (near ? '#44577d' : '#334566')} />
+        <path d={legPath(near, foot)} strokeWidth="17" stroke={denim} />
       </g>
       <g data-foot="" transform={shoePosition(foot)}>
         <path d="M-9-5h18v7H-9Z" fill={cream} />
-        <path d="M-10-1Q-9-7 0-5L6-8Q12-8 15-3Q27-1 25 7H-11Z" fill={ola ? '#6fd9bb' : sun} />
+        <path d="M-10-1Q-9-7 0-5L6-8Q12-8 15-3Q27-1 25 7H-11Z" fill={shoe ?? (ola ? '#6fd9bb' : sun)} />
         <path d="M-11 5h36v5h-36Z" fill={cream} strokeWidth="2.6" />
         <path d="M9-5 6-1m8-3-2 3" strokeWidth="2" />
       </g>
@@ -126,9 +128,11 @@ function Leg({ near, ola }: { near: boolean; ola: boolean }) {
   )
 }
 
-function Arm({ near, shirt, knit }: { near: boolean; shirt: string; knit: boolean }) {
+export function Arm({ near, shirt, knit, mitten, children }: {
+  near: boolean; shirt: string; knit?: boolean; mitten?: string; children?: ReactNode
+}) {
   return (
-    <g transform={near ? 'translate(-18 -91)' : 'translate(19 -92)'}>
+    <g transform={mitten ? near ? 'translate(-24 -91)' : 'translate(23 -92)' : near ? 'translate(-18 -91)' : 'translate(19 -92)'}>
       <g data-arm={near ? 'near' : 'far'}>
         <g className={near ? 'j-near-arm' : 'j-far-arm'}>
           <g transform="translate(0 20)">
@@ -140,7 +144,8 @@ function Arm({ near, shirt, knit }: { near: boolean; shirt: string; knit: boolea
                     <rect x="-5" y="-21" width="19" height="31" rx="5" fill="#4585ff"/>
                     <circle cx="7" cy="-15" r="2.4" fill={cream} strokeWidth="1.5" />
                   </g>}
-                  <path d="M-6-4Q-9 8 4 9Q14 8 12 0Q11-4 8-4Z" fill={skin} />
+                  {children}
+                  <path d="M-6-4Q-9 8 4 9Q14 8 12 0Q11-4 8-4Z" fill={mitten ?? skin} />
                   <path d="M-10-6 5-13 9-6-7 1Z" fill={cream} />
                 </g>
               </g>
@@ -209,14 +214,19 @@ function bindLimb(root: SVGGElement, near: boolean) {
   const shoe = leg.querySelector('[data-foot]')!
   const arm = root.querySelector(`[data-arm="${side}"]`)!
   const elbow = arm.querySelector('[data-elbow]')!
+  const book = arm.querySelector('[data-carry="book"]')
+  const bag = arm.querySelector('[data-carry="bag"]')
   return (cycles: number, weight: number, rise: number) => {
     const foot = footAt(near, cycles, weight)
     const line = legPath(near, foot, rise, weight)
     trouser.forEach(path => path.setAttribute('d', line))
     shoe.setAttribute('transform', shoePosition(foot))
     const swing = Math.cos(tau * cycles) * (near ? 1 : -1)
-    arm.setAttribute('transform', `rotate(${-35 * swing * weight})`)
-    elbow.setAttribute('transform', `rotate(${-(14 + 12 * swing) * weight})`)
+    const shoulder = -(book ? 11 : bag ? 22 : 35) * swing * weight
+    const bend = book ? -26 - 5 * swing * weight : -(14 + 12 * swing) * weight
+    arm.setAttribute('transform', `rotate(${shoulder})`)
+    elbow.setAttribute('transform', `rotate(${bend})`)
+    bag?.setAttribute('transform', `rotate(${-bend - shoulder * .66}) translate(0 28) scale(.8)`)
   }
 }
 

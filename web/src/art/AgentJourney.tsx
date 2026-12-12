@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Decision } from '../../../shared/shop.ts'
+import type { GiftPerson } from '../FamilyPicker.tsx'
 import type { Account, Mode } from '../logic.ts'
 import type { Phase } from '../useOperation.ts'
 import { JourneyCity, districtWidth, tileWidth } from './JourneyCity.tsx'
 import { JourneyStops } from './JourneyStops.tsx'
 import { Walker, bindWalker } from './JourneyWalker.tsx'
+import { FamilyWalker, bindFamilyWalker } from './FamilyWalker.tsx'
 import { Gift } from './Objects.tsx'
 import { Snowfall, WinterCity } from './WinterCity.tsx'
 import { Family, HolidayTree, WinterFamily, WrappedCard } from './WinterSquare.tsx'
@@ -23,7 +25,7 @@ export type AgentJourneyProps = {
   sender?: Account
   paused?: boolean
   interrupted?: boolean
-  hasGuest?: boolean
+  guest?: GiftPerson
   winter?: boolean | 'black'
 }
 
@@ -116,7 +118,9 @@ function routeTo(destination: Destination, { x, camera }: { x: number; camera: n
 }
 
 export function AgentJourney(props: AgentJourneyProps) {
-  const { product, sender = 'max', reason, paused = false } = props
+  const { product, sender = 'max', reason, paused = false, guest } = props
+  const person = guest?.person
+  const pet = person === 'dog' || person === 'cat'
   const winter = props.winter !== false
   const giftPlan = props.winter === 'black' && (props.destination === 'buy' || props.destination === 'assist')
   const destination = giftPlan ? 'buy' : props.destination
@@ -138,7 +142,7 @@ export function AgentJourney(props: AgentJourneyProps) {
     const node = root.current!
     const actor = node.querySelector<SVGGElement>('[data-walker]')!
     const stop = node.querySelector<SVGGElement>('[data-stop]')!
-    const walk = bindWalker(actor)
+    const walk = person ? bindFamilyWalker(actor) : bindWalker(actor)
     const scenery = layers.map(([name, speed, offset]) => ({
       node: node.querySelector<SVGGElement>(`[data-layer="${name}"]`)!,
       speed, offset, period: name === 'tiles' ? tileWidth : districtWidth,
@@ -177,7 +181,7 @@ export function AgentJourney(props: AgentJourneyProps) {
     node.setAttribute('data-striding', '')
     draw(start)
     return () => cancelAnimationFrame(handle)
-  }, [destination, interrupted, winter, giftPlan])
+  }, [destination, interrupted, winter, giftPlan, person])
 
   return (
     <div className="agent-journey" data-place={destination} data-mood={found ? 'found' : mood} data-paused={paused}
@@ -188,16 +192,19 @@ export function AgentJourney(props: AgentJourneyProps) {
         <g data-stop="">
           {winter && (destination === 'idle' || destination === 'assist') && <>
             <g transform="translate(-174 244) scale(.86)"><HolidayTree /></g>
-            {!props.hasGuest && <Family />}
+            {!person && <Family />}
           </>}
           {winter && destination === 'buy' ? <WinterShop product={product} black={giftPlan} />
             : winter && destination === 'transfer' ? <WinterFamily sender={sender} />
             : <JourneyStops destination={destination} product={product} sender={sender} />}
-          {destination === 'idle' && !props.hasGuest && <><Pigeon x={winter ? 94 : 135} /><Pigeon x={winter ? 135 : 179} small /></>}
+          {destination === 'idle' && !person && <><Pigeon x={winter ? 94 : 135} /><Pigeon x={winter ? 135 : 179} small /></>}
         </g>
         <g data-walker="">
-          <Walker person={sender} winter={giftPlan ? true : winter && 'festive'} />
-          {looking || found ? <WinterInquiry found={found} /> : <Reaction key={mood} mood={mood} />}
+          {person ? <FamilyWalker key={person} person={person} />
+            : <Walker person={sender} winter={giftPlan ? true : winter && 'festive'} />}
+          <g transform={pet ? 'translate(9 42)' : undefined}>
+            {looking || found ? <WinterInquiry found={found} /> : <Reaction key={mood} mood={mood} />}
+          </g>
           {destination === 'buy' && purchased && (winter ? <WinterGift /> : <Parcel />)}
           {destination === 'transfer' && !interrupted && <g transform="translate(64 -84)">
             <g className="j-gift" data-sent={sent}>

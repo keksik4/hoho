@@ -128,10 +128,7 @@ export function Outcome({ result, text, inline = false }: { result: Result; text
       <Checks items={blockers} />
       {signals.length > 0 && <p className="signal">{signals.slice(0, 2).join(' ')}</p>}
       <Proof items={checks} signals={signals} quote={quote} />
-      <div className="fine">
-        {result.evidence.writes === 0 ? 'Portfel bez zmian' : 'Zapisano w rejestrze'}
-        <span aria-hidden> · </span> Zmienione wpisy <b>{result.evidence.writes}</b>
-      </div>
+      {result.evidence.writes === 0 && !neutral && <div className="fine">Portfel bez zmian</div>}
     </section>
   )
 }

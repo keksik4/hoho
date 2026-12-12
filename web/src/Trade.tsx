@@ -2,17 +2,16 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ArrowRight, Backpack, BookOpen, ChevronDown, CornerDownLeft, Headphones, LampDesk, ListFilter, LockKeyhole, Minus, Package, Plus, Search, Speaker, X } from 'lucide-react'
 import type { Item, Offer, Product, RequestBody, Snapshot } from '../../shared/shop.ts'
 import { GlassActionButton } from './glass/controls.tsx'
-import { ChoiceArt } from './art/ChoiceArt.tsx'
 import { budget, duration, names, pln } from './logic.ts'
 import type { Account, Mode, Stop } from './logic.ts'
 import { flyTicket } from './motion.ts'
 import { Busy, Issue, Modal, Outcome } from './ui.tsx'
 import type { Operation } from './useOperation.ts'
 import type { Preferences } from './preferences.ts'
-import { categories, shortcuts, suggestion as placeholder } from './preferences.ts'
+import { shortcuts, suggestion as placeholder } from './preferences.ts'
 import { FamilyPicker, type GiftPerson } from './FamilyPicker.tsx'
 import { FamilyPortrait } from './FamilyPortrait.tsx'
-import { giftPrompt, headphoneQuote, purchasePrompt } from './presentation.ts'
+import { giftPrompt, guidedHeadphoneId, guidedHeadphoneQuote, purchasePrompt } from './presentation.ts'
 import { giftRequests } from './giftSearch.ts'
 import { GiftDashboard } from './GiftDashboard.tsx'
 import { Consent } from './Consent.tsx'
@@ -89,11 +88,9 @@ function Catalog({ products, pick }: { products: Product[]; pick: (product: Prod
     <div className="catalog" role="group" aria-label="Produkty do wyboru">
       {products.map(p => {
         const Device = devices[p.id] ?? Package
-        const category = categories.find(id => id === p.id)
         return (
         <button type="button" className="catalog-item" key={p.id} onClick={() => pick(p)}
           aria-label={(shortNames[p.id] ?? p.title) + ' · Wstaw do prośby · ' + p.title}>
-          {category && <ChoiceArt id={category} className="shortcut-art" />}
           <Device aria-hidden />
           <span>{shortNames[p.id] ?? p.title}</span>
         </button>
@@ -140,8 +137,8 @@ export function Trade(props: Props) {
   const invalid = (personal ? !inspiration : !message.trim()) || refresh || (buy && (!product || !limit)) || (step === 'transfer' && !gift)
   const stats = snapshot.catalogStats
   const listing = (own || (guided && buy) || (holidayShow && operation.submitted?.intent.kind === 'assist')) ? result?.catalog : undefined
-  const nextQuote = autoQuote && props.continueShow && listing && operation.focusItem?.id === 'sony-wh-ch720n'
-    && result?.decision !== 'deny' ? headphoneQuote(listing) : undefined
+  const nextQuote = autoQuote && props.continueShow && listing && operation.focusItem?.id === guidedHeadphoneId
+    && result?.decision !== 'deny' ? guidedHeadphoneQuote(listing) : undefined
   const quoting = !!nextQuote
   const risky = result?.decision === 'deny' && result.evidence.reason !== 'CANCELLED'
 
@@ -310,7 +307,7 @@ export function Trade(props: Props) {
           </div>
           {holidayShow && !plan && <p className="signal">Nie udało się potwierdzić karty i terminu promocji dla tego prezentu. Możesz zmienić prośbę.</p>}
           {nextQuote && <div className="quote-next" role="status">
-            <span>Za chwilę przygotuję ofertę Sony WH-CH720N.</span>
+            <span>Przygotowuję ofertę JBL Tune 730BT.</span>
             <button type="button" className="plain" onClick={() => setAutoQuote(false)}>Zatrzymaj</button>
           </div>}
           <CatalogResults catalog={listing} onFocusItem={operation.focusListing} explanation={result.explanation}

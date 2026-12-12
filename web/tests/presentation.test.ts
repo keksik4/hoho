@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { CatalogItem, Deal, Offer, Snapshot } from '../../shared/shop.ts'
-import { christmasRequest, exampleRequest, giftPrompt, headphoneQuote, headphoneSearch, holiday, inspirationRequest, purchasePrompt, shortcut } from '../src/presentation.ts'
+import type { CatalogItem, CatalogOffer, Deal, Offer, Snapshot } from '../../shared/shop.ts'
+import {
+  christmasRequest, exampleRequest, giftPrompt, guidedHeadphoneQuote, headphoneQuote, headphoneSearch, holiday,
+  inspirationRequest, purchasePrompt, shortcut,
+} from '../src/presentation.ts'
 
 const deal = {
   dealId: 'headphones-1', merchant: 'Fala', baseGrosz: 32_900, shippingGrosz: 2_000,
@@ -57,6 +60,14 @@ const sony = {
   id: 'sony-wh-ch720n', category: 'headphones', brand: 'Sony', title: 'Sony WH-CH720N niebieskie',
   features: ['ANC'], offers: [listing],
 } satisfies CatalogItem
+const mediaExpert = {
+  store: 'Media Expert', priceGrosz: 18_900, shippingGrosz: 0, checkedAt: '2026-12-12', condition: 'new',
+  url: 'https://www.mediaexpert.pl/telewizory-i-rtv/sluchawki/wszystkie-sluchawki/sluchawki-nauszne-jbl-tune-730bt-czarny',
+} satisfies CatalogOffer
+const jbl = {
+  id: 'jbl-tune-730bt.1', category: 'headphones', brand: 'JBL', title: 'JBL Tune 730BT czarne',
+  features: ['Czarne', 'Bluetooth 6.0'], offers: [mediaExpert],
+} satisfies CatalogItem
 
 test('only Alt with 1, 2 or 3 selects a single example, including the numeric keypad', () => {
   for (const prefix of ['Digit', 'Numpad']) {
@@ -80,12 +91,9 @@ test('shortcuts build only the named request and cannot pay, transfer, switch ac
   assert.equal(headphoneSearch(), 'Znajdź niebieskie słuchawki Sony WH-CH720N z ANC do 400 zł')
   assert(!holiday(headphoneSearch()))
   assert(holiday(christmasRequest))
-  assert.deepEqual(exampleRequest('buy', live), {
-    message: headphoneSearch(), intent: { kind: 'assist' },
-  })
-  assert.deepEqual(exampleRequest('buy', state), {
-    message: 'Znajdź słuchawki bezprzewodowe do 400 zł z dostawą.',
-    intent: { kind: 'buy', productId: 'headphones', limitGrosz: 40_000 },
+  for (const snapshot of [live, state, { ...state, products: [] }]) assert.deepEqual(exampleRequest('buy', snapshot), {
+    message: 'Znajdź czarne słuchawki JBL Tune 730BT w Media Expert do 200 zł z dostawą.',
+    intent: { kind: 'assist', stores: ['Media Expert'] },
   })
   assert.deepEqual(exampleRequest('transfer', live), {
     message: 'Za dwa dni daję Oli prezent. Znajdź dla niej czarne słuchawki JBL Tune 730BT do 200 zł.',
@@ -98,7 +106,55 @@ test('shortcuts build only the named request and cannot pay, transfer, switch ac
   assert.equal(fetch.mock.callCount(), 0)
 })
 
-test('Alt+1 can request a quote only for the returned Sony headphones within the delivered limit', t => {
+test('Alt+1 can ask for terms only for the filtered black JBL in Media Expert, without choosing a payment', t => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected request'))
+  const catalog = { total: 1, items: [jbl], limitGrosz: 20_000, sources: [{ store: 'Media Expert', count: 2 }] }
+  const before = structuredClone(catalog)
+  const expected = {
+    message: 'Przygotuj zakup czarnych słuchawek JBL Tune 730BT w Media Expert do 200 zł z dostawą.',
+    intent: { kind: 'buy', productId: 'jbl-tune-730bt.1', limitGrosz: 20_000 },
+  }
+  assert.deepEqual(guidedHeadphoneQuote(catalog), expected)
+  assert.deepEqual(guidedHeadphoneQuote({ ...catalog, limitGrosz: 50_000 }), expected)
+  assert.deepEqual(catalog, before)
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('Alt+1 never substitutes the unfiltered product, another color, condition, seller or store selection', () => {
+  const items: CatalogItem[] = [
+    sony, { ...jbl, id: 'jbl-tune-730bt' }, { ...jbl, id: 'jbl-tune-730bt.2' },
+    { ...jbl, title: 'JBL Tune 730BT białe' }, { ...jbl, title: 'JBL Tune 720BT czarne' },
+    { ...jbl, category: 'speaker' }, { ...jbl, brand: 'Sony' },
+    { ...jbl, offers: [] }, { ...jbl, offers: [mediaExpert, listing] },
+    { ...jbl, offers: [{ ...mediaExpert, store: 'x-kom' }] },
+    { ...jbl, offers: [{ ...mediaExpert, condition: 'used' }] },
+    { ...jbl, offers: [{ ...mediaExpert, condition: 'refurbished' }] },
+    { ...jbl, offers: [{ ...mediaExpert, url: 'https://www.mediaexpert.pl.example/730' }] },
+    { ...jbl, offers: [{ ...mediaExpert, url: mediaExpert.url.replace('https:', 'http:') }] },
+  ]
+  for (const item of items) assert.equal(guidedHeadphoneQuote({ total: 1, items: [item], limitGrosz: 20_000 }), undefined)
+  assert.equal(guidedHeadphoneQuote({ total: 0, items: [], limitGrosz: 20_000 }), undefined)
+})
+
+test('Alt+1 requires a known delivered cost and honors a stricter limit to the last grosz', () => {
+  const quote = (offer: CatalogOffer, limitGrosz?: number) =>
+    guidedHeadphoneQuote({ total: 1, items: [{ ...jbl, offers: [offer] }], limitGrosz })
+  const shipped = { ...mediaExpert, shippingGrosz: 1_099 }
+  assert.deepEqual(quote(shipped, 19_999), {
+    message: 'Przygotuj zakup czarnych słuchawek JBL Tune 730BT w Media Expert do 199,99 zł z dostawą.',
+    intent: { kind: 'buy', productId: 'jbl-tune-730bt.1', limitGrosz: 19_999 },
+  })
+  assert.equal(quote(shipped, 19_998), undefined)
+  for (const limit of [undefined, 0, -1, NaN, 20_000.1, Infinity]) assert.equal(quote(mediaExpert, limit), undefined)
+  for (const shippingGrosz of [undefined, -1, 0.1, NaN, 1_101]) {
+    assert.equal(quote({ ...mediaExpert, shippingGrosz }, 20_000), undefined)
+  }
+  for (const priceGrosz of [-1, 0, 0.1, NaN, 20_001]) {
+    assert.equal(quote({ ...mediaExpert, priceGrosz }, 20_000), undefined)
+  }
+})
+
+test('the separate Sony search can request terms for the returned headphones within the delivered limit', t => {
   const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected request'))
   const unrelated = { ...sony, id: 'used-sony-wh-ch720n' }
   const items = [unrelated, { ...sony, offers: [{ ...listing, priceGrosz: 45_000 }, listing] }]
@@ -120,7 +176,7 @@ test('Alt+1 can request a quote only for the returned Sony headphones within the
   assert.equal(fetch.mock.callCount(), 0)
 })
 
-test('the guided quote keeps a stricter personal limit including the last grosz', () => {
+test('the Sony quote keeps a stricter personal limit including the last grosz', () => {
   const items = [{ ...sony, offers: [{ ...listing, priceGrosz: 23_600 }] }]
   assert.deepEqual(headphoneQuote({ total: 1, items, limitGrosz: 24_899 }), {
     message: 'Przygotuj zakup Sony WH-CH720N do 248,99 zł.',
@@ -129,8 +185,7 @@ test('the guided quote keeps a stricter personal limit including the last grosz'
   assert.equal(headphoneQuote({ total: 1, items, limitGrosz: 24_898 }), undefined)
 })
 
-test('an unavailable example cannot substitute a different product, gift, owner or ticket', () => {
-  assert.equal(exampleRequest('buy', { ...state, products: state.products.slice(0, 1) }), undefined)
+test('an unavailable example cannot substitute a different gift, owner or ticket', () => {
   assert.equal(exampleRequest('verify', { ...state, offers: state.offers.slice(0, 1) }), undefined)
   const { wallet } = state
   for (const change of [

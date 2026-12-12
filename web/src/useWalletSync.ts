@@ -84,8 +84,15 @@ export function createWalletSync(current: () => View, read = api.state) {
 
   function receive(change: unknown) {
     if (change === 'session') return reload()
-    // The registry invalidates previous consent as soon as /agent starts,
-    // even if the request is subsequently interrupted and produces no event.
+    // Completing a read-only search must not dismiss a checkout in progress.
+    // A pending write will fetch its own current account state.
+    if (change === 'ideas') {
+      const { operation } = current()
+      if (operation.result?.proposal || operation.phase || reading || pending) return
+      pending = true
+      return settle()
+    }
+    // Ordinary requests invalidate previous consent when they start.
     if (change === 'request') {
       const view = current()
       invalidated = view.operation.result?.proposal?.id
@@ -142,11 +149,7 @@ export function useWalletSync(
 
   return useCallback<Notify>(change => {
     if (change === 'session') sync.reset()
-    // A group of read-only searches contributes only one account refresh.
-    if (change === 'ideas') {
-      void sync.receive('result')
-      change = 'result'
-    }
+    if (change === 'ideas') void sync.receive('ideas')
     if (channel.current) channel.current.postMessage(change)
     else {
       try {

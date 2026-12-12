@@ -3,7 +3,6 @@ import type { Account, Mode } from './logic.ts'
 import type { Operation } from './useOperation.ts'
 import { AgentJourney } from './art/AgentJourney.tsx'
 import type { GiftPerson } from './FamilyPicker.tsx'
-import { FamilyGuest } from './FamilyGuest.tsx'
 import { routeFor } from './route.ts'
 
 const heads = {
@@ -47,11 +46,8 @@ export function Welcome({ guest, winter, draft, mode, operation, user, paused, p
         {(phase || error || syncing) && <p key={line} role="status">{line}</p>}
       </div>
       <div className="street-view">
-        <AgentJourney {...trip} hasGuest={!!guest} winter={winter} phase={phase} decision={result?.decision} reason={reason}
+        <AgentJourney {...trip} guest={guest} winter={winter} phase={phase} decision={result?.decision} reason={reason}
           sender={user} paused={paused} interrupted={!!error} />
-        {guest && <span className="journey-guest" key={guest.id}>
-          <FamilyGuest person={guest.person} name={guest.name} paused={paused} />
-        </span>}
         {typing && <span className="thought" aria-hidden="true" key={hint?.product ?? hint?.destination}><Icon /></span>}
       </div>
     </div>

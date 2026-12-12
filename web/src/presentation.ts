@@ -36,7 +36,7 @@ export const headphoneSearch = (name = 'Sony WH-CH720N') => name === 'Sony WH-CH
   ? 'Znajdź niebieskie słuchawki Sony WH-CH720N z ANC do 400 zł'
   : 'Znajdź słuchawki ' + name + ' i porównaj ceny.'
 
-// A guided search may request a quote for the exact returned item. It can never confirm it.
+// The manual Sony search stays independent of the guided JBL example.
 export function headphoneQuote(catalog: CatalogSearch): RequestBody | undefined {
   const item = catalog.items.find(i => i.id === 'sony-wh-ch720n' && i.category === 'headphones')
   const limitGrosz = Math.min(40_000, catalog.limitGrosz ?? 40_000)
@@ -47,14 +47,32 @@ export function headphoneQuote(catalog: CatalogSearch): RequestBody | undefined 
   }
 }
 
+const guidedStore = 'Media Expert'
+const guidedLimit = 20_000
+// The server's .1 selection restricts checkout to Media Expert. The bare ID would reopen all stores.
+export const guidedHeadphoneId = 'jbl-tune-730bt.1'
+
+export function guidedHeadphoneQuote(catalog: CatalogSearch): RequestBody | undefined {
+  const item = catalog.items.find(i => i.id === guidedHeadphoneId)
+  if (!item || item.category !== 'headphones' || item.brand !== 'JBL' || item.title !== 'JBL Tune 730BT czarne'
+    || item.offers.length !== 1 || !catalog.limitGrosz || !Number.isSafeInteger(catalog.limitGrosz)) return
+  const [offer] = item.offers
+  const limitGrosz = Math.min(guidedLimit, catalog.limitGrosz)
+  if (!offer || offer.store !== guidedStore || !offer.url.startsWith('https://www.mediaexpert.pl/')
+    || offer.condition !== 'new' || !Number.isSafeInteger(offer.priceGrosz) || offer.priceGrosz <= 0
+    || offer.shippingGrosz === undefined || !Number.isSafeInteger(offer.shippingGrosz) || offer.shippingGrosz < 0
+    || offer.priceGrosz + offer.shippingGrosz > limitGrosz) return
+  return {
+    message: 'Przygotuj zakup czarnych słuchawek JBL Tune 730BT w ' + guidedStore + ' do ' + pln(limitGrosz) + ' z dostawą.',
+    intent: { kind: 'buy', productId: item.id, limitGrosz },
+  }
+}
+
 export function exampleRequest(step: Stop, state: Snapshot): RequestBody | undefined {
   if (step === 'buy') {
-    if (state.catalogStats?.products) return { message: headphoneSearch(), intent: { kind: 'assist' } }
-    const product = state.products.find(p => p.id === 'headphones')
-    if (!product) return
     return {
-      message: purchasePrompt(product.title, '400'),
-      intent: { kind: 'buy', productId: product.id, limitGrosz: 40_000 },
+      message: 'Znajdź czarne słuchawki JBL Tune 730BT w ' + guidedStore + ' do ' + pln(guidedLimit) + ' z dostawą.',
+      intent: { kind: 'assist', stores: [guidedStore] },
     }
   }
   if (step === 'transfer') {

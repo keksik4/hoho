@@ -258,7 +258,7 @@ export function App() {
   const selectedProduct = operation.result?.product?.id ?? (operation.submitted?.intent.kind === 'buy' ? operation.submitted.intent.productId : undefined)
   const showModels = example === 'buy' && !!operation.result && (
     selectedProduct === 'headphones' || selectedProduct === 'sony-wh-ch720n' ||
-    (operation.result.catalog && operation.focusItem?.id === 'sony-wh-ch720n'))
+    (operation.result.catalog?.items.length === 1 && operation.result.catalog.items[0]?.id === 'sony-wh-ch720n'))
   const purchasing = operation.result?.proposal?.intent.kind === 'buy' || operation.result?.evidence.reason === 'PURCHASED'
   const featured = purchasing ? operation.result?.product ?? product : undefined
   const receipt = operation.result?.receipt
