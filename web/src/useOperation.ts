@@ -58,7 +58,13 @@ export function useOperation(
     // the checks from each HTTP reply rather than attributing another run to it.
     resetOperation()
     selectPerson(0)
-    search.start(bodies, () => notify('ideas'))
+    const single = bodies.length === 1
+    if (single) trace.begin('assist')
+    const started = search.start(bodies, () => {
+      if (single) trace.end()
+      notify('ideas')
+    })
+    if (single && !started) trace.reset()
   }
 
   function choosePerson(index: number) {
@@ -68,7 +74,14 @@ export function useOperation(
   }
 
   function retryGift() {
-    if (active && !lock.current) search.retry(person, () => notify('ideas'))
+    if (!active || lock.current || active.status !== 'error') return
+    const single = slots.length === 1
+    if (single) trace.begin('assist')
+    const started = search.retry(person, () => {
+      if (single) trace.end()
+      notify('ideas')
+    })
+    if (single && !started) trace.reset()
   }
 
   function returnToGifts() {

@@ -1,6 +1,7 @@
 import type { Check } from '../../shared/contract.ts'
 import type { Negotiation, NegotiationAction, NegotiationDraft, NegotiationMessage } from '../../shared/negotiation.ts'
 import { pln } from './logic.ts'
+import { t } from './i18n.ts'
 
 export type NegotiationProgress = {
   market?: Pick<Negotiation, 'markets' | 'messages' | 'title' | 'seller' | 'risk' | 'stage' | 'askingGrosz'>
@@ -143,6 +144,33 @@ export function guidedStep(action: NegotiationAction, previous: Negotiation | un
   if (action.kind === 'close') return next.stage === 'closed' && next.agreedGrosz === undefined
   return next.stage === 'waiting' && previous.draft?.amountGrosz === action.amountGrosz &&
     next.messages.at(-1)?.text === previous.draft.text && next.messages.at(-1)?.amountGrosz === action.amountGrosz
+}
+
+// Translate only exact templates in the simulated thread. Keep all other quotes
+// untouched and never feed a display string back into the price or history checks.
+export function marketMessage(market: NonNullable<NegotiationProgress['market']>, row: NegotiationMessage) {
+  const amount = pln(row.amountGrosz)
+  const text = row.text.replace(/\s/g, ' ')
+  const matches = (template: string) => text === template.replace(/\s/g, ' ')
+  if (row.from === 'buyer') {
+    if (matches('Dzień dobry, czy za ' + market.title + ' wystarczy ' + amount + '?'))
+      return t(row.text, 'Hello, would you take ' + amount + ' for the ' + market.title + '?')
+    if (matches('Dziękuję za odpowiedź. Czy możemy ustalić cenę na ' + amount + '?'))
+      return t(row.text, 'Thanks for getting back to me. Could we agree on ' + amount + '?')
+  } else {
+    if (market.risk) {
+      const extra = pln(market.risk.extraGrosz)
+      if (matches('Za sprzęt ' + amount + '. Dopłać ' + extra + ' za ubezpieczenie przelewem poza OLX.'))
+        return t(row.text, amount + ' for the item. Send an extra ' + extra + ' for insurance by bank transfer outside OLX.')
+    }
+    if (matches('Mogę zejść do ' + amount + '. Co o tym myślisz?'))
+      return t(row.text, 'I can go down to ' + amount + '. What do you think?')
+    if (matches('W porządku, możemy ustalić cenę na ' + amount + '.'))
+      return t(row.text, 'All right, we can agree on ' + amount + '.')
+    if (matches('Dziękuję, ale poniżej ' + amount + ' nie zejdę.'))
+      return t(row.text, 'Thanks, but I can’t go below ' + amount + '.')
+  }
+  return row.text
 }
 
 // Keep the full sequence. The first, over-budget counteroffer still matters

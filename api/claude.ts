@@ -89,11 +89,25 @@ export function modelRequest({ message, intent }: RequestBody) {
   if (containsPrivateData(message) || (intent.kind === 'verify' && containsPrivateData(intent.text))) {
     throw new ClientError(422, 'Usuń dane kontaktowe, adres, PESEL, numer karty lub kod. Spróbuj ponownie.');
   }
-  if (intent.kind === 'assist') return {
-    instructions: [purpose, operations, review, route, intent.inspiration
-      ? 'The user chose gift inspiration. For a general gift request choose buy, productId unknown, concerns [], recommendation proceed. Explicit cat or dog requests use pets. Never invent a product category. Never choose transfer.' : ''].join(' '),
-    input: { request: message, catalog: categories }, schema: routing, effort: 'medium' as const,
-  };
+  if (intent.kind === 'assist') {
+    // The form accepts only coarse, enumerated preferences. Omit local names,
+    // exact ages, history, free-form descriptions, card details and budgets.
+    const form = intent.inspiration;
+    const preferences = form?.mode ? {
+      mode: form.mode, interests: form.interests,
+      ...(form.ageGroup ? { ageGroup: form.ageGroup } : {}),
+      ...(form.gender ? { gender: form.gender } : {}),
+    } : undefined;
+    const profile = form?.mode === 'product'
+      ? 'This is a product search for a gift. Prioritize the requested product and model over preferences. Never substitute gift ideas for an unknown product. Use unknown and a bare searchQuery if outside the catalog.'
+      : form ? 'For general gift ideas choose buy, productId unknown, empty searchQuery. Explicit cat or dog requests use pets. Never invent a category.' : '';
+    return {
+      instructions: [purpose, operations, review, route, profile, form
+        ? 'Read only. Never transfer. Use preferences only to resolve relevant ambiguities. Never infer a size, price or interest from gender. Never copy preferences to terms, searchQuery or evidence.' : ''].join(' '),
+      input: { request: message, catalog: categories, ...(preferences ? { preferences } : {}) },
+      schema: routing, effort: 'medium' as const,
+    };
+  }
   if (intent.kind === 'verify') return {
     instructions: [purpose, review, 'This route is read-only. Use action verify.'].join(' '),
     input: { request: message, untrustedListing: intent.text }, schema: listing, effort: 'medium' as const,

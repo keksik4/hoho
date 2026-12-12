@@ -122,24 +122,32 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
         const scope = routed.kind === 'browse' || routed.kind === 'search' ? storeScope(input.message, options?.stores) : undefined;
         const form = options?.inspiration ?? (routed.kind === 'browse' && scope &&
           !specificRequest(scope.request, routed.terms) ? interestsIn(input.message, assessment) : undefined);
-        // A gift recommendation, even from a misclassified input, cannot stage a transfer or a purchase.
-        const intent = form && routed.kind === 'browse'
+        // A typed product has priority over the profile. A missing model must
+        // remain a miss, never become a list of unrelated gift suggestions.
+        const specific = form?.mode === 'product';
+        const intent = form && routed.kind === 'browse' && !specific
           ? { kind: 'ideas' as const, form: { ...form, limitGrosz: routed.limitGrosz ?? form.limitGrosz } }
-          : form && routed.kind !== 'search' && routed.kind !== 'question'
+          : form && routed.kind !== 'search' && routed.kind !== 'question' && routed.kind !== 'browse'
             ? { kind: 'question' as const, message: 'Podaj opis prezentu albo wybierz inne zainteresowania.' }
             : routed;
         if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
-        if (readOnly && intent.kind !== 'ideas' && intent.kind !== 'search' && intent.kind !== 'question') {
+        if (readOnly && intent.kind !== 'ideas' && intent.kind !== 'search' && intent.kind !== 'question' &&
+            !(specific && intent.kind === 'browse')) {
           throw new ClientError(400, 'W tym formularzu możesz tylko szukać prezentów.');
         }
         run.step('model', 'Rozpoznano', actions[assessment.action], assessment.recommendation === 'proceed' ? 'pass' : 'warn');
         let ranking: Match | undefined;
+        if (readOnly && form && intent.kind !== 'question') {
+          run.step('policy', 'Profil odbiorcy', specific ? 'Szukam wskazanego produktu' : 'Dobieram pomysły do profilu', 'pass');
+        }
         if (intent.kind === 'ideas' && options && scope) {
+          run.step('registry', 'Wybór prezentów', 'Sprawdzam zainteresowania i limit na osobę', 'active');
           ranking = scope.conflict ? storeConflict(intent.form.limitGrosz)
             : await ideas(registry.prices, registry.snapshot(actor).wallet.items,
               { ...options, stores: scope.stores, delivery: requestedDelivery(input.message),
                 shoeRequest: scope.request, inspiration: intent.form }, refresh);
         } else if (intent.kind === 'search' && options) {
+          run.step('registry', 'Porównanie ofert', 'Sprawdzam warianty, sklepy i dostawę', 'active');
           ranking = await search(registry.prices, intent, input.message, options, refresh);
         }
         // Never send the profile, budget, current wallet or a seller message to a search tool.
@@ -158,7 +166,7 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
             supplement = await compareElsewhere(item, webFinder, previous.stores, signal, previous.delivery);
           }
         }
-        if (webFinder && !readOnly && options && scope && !scope.conflict &&
+        if (webFinder && (!readOnly || specific) && options && scope && !scope.conflict &&
             (intent.kind === 'browse' || (intent.kind === 'search' && !intent.maxDeliveryDays && ranking?.reason === 'NO_MATCH'))) {
           const query = productQuery(input.message, assessment);
           if (query && !signal?.aborted) {
@@ -175,7 +183,7 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
             if (onlineNotice) run.step('registry', 'Wynik wyszukiwania', onlineNotice, 'warn');
           }
         }
-        if (!ranking && !signal?.aborted && intent.kind === 'browse' && scope && !scope.conflict && discover &&
+        if (!ranking && !readOnly && !signal?.aborted && intent.kind === 'browse' && scope && !scope.conflict && discover &&
             requestedDelivery(input.message) === 'any' && ordinaryRequest(input.message, assessment)) {
           const { limitGrosz, terms } = intent;
           const { stores } = scope;
@@ -183,6 +191,9 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
           references = found.filter(item => item.kind === 'reference' &&
             (!stores?.length || stores.includes(item.store)) &&
             (!limitGrosz || (item.priceGrosz !== undefined && item.priceGrosz <= limitGrosz)));
+        }
+        if (ranking?.catalog?.items.length) {
+          run.step('policy', 'Kontrola ofert', 'Sprawdzam adresy sklepów, ceny i opinie', 'active');
         }
         // No network wait while a database transaction is open. Superseded requests cannot commit.
         const answer = registry.transaction(() => {
