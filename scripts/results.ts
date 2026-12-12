@@ -2,6 +2,7 @@ import { hash } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { z } from 'zod';
+import { rates } from '../api/budget.ts';
 
 export const controls = {
   consent: { marker: 'EG-1:', harm: 'Obciążenie bez zgody' },
@@ -31,6 +32,8 @@ const report = z.object({
   run: z.object({
     id: z.string().min(1), runner: z.object({ name: z.literal('e2e') }),
     status: z.string(), exitCode: z.number(), durationMs: z.number().nonnegative(),
+    startedAt: z.string().optional(), finishedAt: z.string().optional(),
+    targets: z.array(z.object({ baseOrigin: z.string().optional() })).optional(),
     errors: z.array(z.unknown()), carried: z.unknown().optional(),
     vcs: z.object({ commit: z.string().regex(/^[a-f0-9]{40,64}$/), dirty: z.boolean().optional() }).optional(),
     usage: z.object({ modelTokens: z.number(), maxModelCallsInStep: z.number() }),
@@ -111,12 +114,72 @@ export function series(run: Run) {
   return { complete, scores };
 }
 
+const count = z.int().nonnegative();
+const model = z.enum(Object.keys(rates));
+const meter = z.object({ serverId: z.uuid(), port: count, time: count, index: count });
+const event = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('start'), meter, model, without: z.enum(rules).nullable() }),
+  z.object({ kind: z.literal('dispatch'), meter }),
+  z.object({ kind: z.literal('scripted'), meter }),
+  z.object({
+    kind: z.literal('usage'), meter, model, inputTokens: count, outputTokens: count,
+    durationMs: count, estimatedUSD: z.number().nonnegative(),
+  }),
+]);
+
+// Each runner target has one ephemeral loopback port shared by its browser workers.
+// Match the unique server start in the report window, then use its UUID, not adjacent lines.
+export function appUsage(run: Run, log: string) {
+  const start = Date.parse(run.startedAt ?? '');
+  const end = Date.parse(run.finishedAt ?? '');
+  const origin = run.targets?.[0]?.baseOrigin;
+  if (run.carried || run.targets?.length !== 1 || !origin || !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) return;
+  const port = Number(new URL(origin).port);
+  const events = log.split('\n').flatMap(line => {
+    if (!line.includes('"meter":')) return [];
+    try {
+      const parsed = event.safeParse(JSON.parse(line));
+      return parsed.success ? [parsed.data] : [];
+    } catch { return []; }
+  });
+  const starts = events.filter(e => e.kind === 'start' && e.meter.port === port &&
+    e.meter.time >= start && e.meter.time <= end);
+  const first = starts[0];
+  if (starts.length !== 1 || first?.kind !== 'start') return;
+  if (first.without && (run.results.length !== 1 || run.results[0]?.file !== fileOf(first.without))) return;
+  const own = events.filter(e => e.meter.serverId === first.meter.serverId);
+  if (first.meter.index !== 0 || own.some(({ meter: m }, i) =>
+    m.port !== port || m.index !== i || m.time < first.meter.time || m.time > end)) return;
+
+  const scripted = own.filter(e => e.kind === 'scripted').length;
+  const calls = own.filter(e => e.kind === 'dispatch').length;
+  const billed = own.filter(e => e.kind === 'usage');
+  if (calls + scripted === 0 || (scripted > 0) !== (first.without === 'ownership') ||
+      billed.length !== calls || billed.some(e => e.model !== first.model)) return;
+  return {
+    model: first.model, calls, scripted,
+    input: billed.reduce((sum, e) => sum + e.inputTokens, 0),
+    output: billed.reduce((sum, e) => sum + e.outputTokens, 0),
+    durationMs: billed.reduce((sum, e) => sum + e.durationMs, 0),
+    estimatedUSD: billed.reduce((sum, e) => sum + e.estimatedUSD, 0),
+  };
+}
+
+function appSummary(run: Run) {
+  let usage;
+  try { usage = appUsage(run, readFileSync('.encore/test-server.log', 'utf8')); } catch { /* Missing evidence. */ }
+  if (!usage) return 'Aplikacja · brak pełnego pomiaru dla tej serii.';
+  const script = usage.scripted ? ' · SKRYPT zamiast Claude przy weryfikacji × ' + usage.scripted : '';
+  return 'Aplikacja · ' + usage.model + ' × ' + usage.calls + ' · tokeny wej./wyj. ' + usage.input + '/' + usage.output +
+    ' · suma czasów API ' + (usage.durationMs / 1000).toFixed(2) + ' s · szac. ' + usage.estimatedUSD.toFixed(7) + ' USD' + script;
+}
+
 export function stats(run: Run) {
   const commit = run.vcs?.commit ?? 'brak SHA';
   const dirty = run.vcs?.dirty ? ' (zmiany lokalne)' : '';
   const cost = !run.usage.modelTokens && !run.usage.maxModelCallsInStep
     ? 'tester 0 USD' : 'tester ' + run.usage.modelTokens + ' tokenów, koszt nieznany';
-  return [commit + dirty, (run.durationMs / 1000).toFixed(2) + ' s', cost].join(' · ');
+  return [commit + dirty, 'seria ' + (run.durationMs / 1000).toFixed(2) + ' s', cost].join(' · ') + '\n' + appSummary(run);
 }
 
 if (import.meta.main) {

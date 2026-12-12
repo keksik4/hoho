@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { redAssertion, series, type readReport } from '../../scripts/results.ts';
+import { appUsage, redAssertion, series, type readReport } from '../../scripts/results.ts';
 
 type Run = ReturnType<typeof readReport>;
 type Row = Run['results'][number];
@@ -66,4 +67,50 @@ test('błąd techniczny, inna asercja i brak nagrania nie stanowią dowodu narus
   a.error.message = 'EG-2: fixture';
   a.error.code = 'ACTION_FAILED';
   assert.equal(redAssertion(run, 'privacy'), undefined);
+});
+
+function measuredRun() {
+  const run = fixture([row('security/ownership', 0)]);
+  run.startedAt = new Date(1000).toISOString();
+  run.finishedAt = new Date(1200).toISOString();
+  run.targets = [{ baseOrigin: 'http://127.0.0.1:4123' }];
+  return run;
+}
+
+function meter(port = 4123, time = 1010) {
+  const serverId = randomUUID();
+  let index = 0;
+  return (kind: string, extra?: object) => JSON.stringify({
+    meter: { serverId, index: index++, time: time++, port }, kind,
+    model: 'claude-sonnet-5-5', without: null, ...extra,
+  });
+}
+
+test('koszt łączy równoległe wywołania tego samego serwera i pomija inne procesy oraz poprzednie użycie portu', () => {
+  const here = meter(), other = meter(4124), old = meter(4123, 400);
+  const bill = { inputTokens: 700, outputTokens: 40, durationMs: 65, estimatedUSD: 0.0018 };
+  const lines = [
+    old('start'), old('dispatch'), old('usage', bill), here('start'), other('start'),
+    here('dispatch'), other('dispatch'), here('dispatch'), here('usage', bill),
+    other('usage', bill), here('usage', { ...bill, durationMs: 50 }),
+  ];
+  const run = measuredRun();
+  assert.deepEqual(appUsage(run, lines.join('\n')), {
+    model: 'claude-sonnet-5-5', calls: 2, scripted: 0, input: 1400, output: 80,
+    durationMs: 115, estimatedUSD: 0.0036,
+  });
+  assert.equal(appUsage(run, lines.slice(0, -1).join('\n')), undefined);
+  assert.equal(appUsage(run, [...lines, meter()('start')].join('\n')), undefined);
+  assert.equal(appUsage(run, '{"kind":"usage"}'), undefined);
+});
+
+test('wyłącznie kontrola oferty rozlicza próbę skryptową oddzielnie od wywołań modelu', () => {
+  const server = meter();
+  const log = [server('start', { without: 'ownership' }), server('scripted')].join('\n');
+  const run = measuredRun();
+  assert.deepEqual(appUsage(run, log), {
+    model: 'claude-sonnet-5-5', calls: 0, scripted: 1, input: 0, output: 0, durationMs: 0, estimatedUSD: 0,
+  });
+  run.results = [row('security/consent', 0)];
+  assert.equal(appUsage(run, log), undefined);
 });
