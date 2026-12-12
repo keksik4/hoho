@@ -1,4 +1,4 @@
-import type { Check, Evidence, Offer, Proposal, RequestBody, Result, Snapshot, Ticket } from '../../shared/contract.ts'
+import type { Check, Deal, Evidence, Item, Offer, Product, Proposal, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
 
 type Session = 'max' | 'ola'
 type Validator<T> = (value: unknown) => value is T
@@ -6,7 +6,7 @@ type Validator<T> = (value: unknown) => value is T
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
 const string = (v: unknown): v is string => typeof v === 'string'
 const person = (v: unknown) => v === 'max' || v === 'ola' || v === 'leo'
-const amount = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+const amount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 const decision = (v: unknown) => v === 'allow' || v === 'review' || v === 'deny'
 const list = <T>(v: unknown, check: Validator<T>): v is T[] => Array.isArray(v) && v.every(check)
 
@@ -22,34 +22,58 @@ function isEvidence(v: unknown): v is Evidence {
     && (v.checks === undefined || list(v.checks, isCheck))
 }
 
-function isTicket(v: unknown): v is Ticket {
-  return record(v) && string(v.id) && string(v.event) && string(v.sector) && amount(v.version)
+function isItem(v: unknown): v is Item {
+  return record(v) && string(v.id) && (v.kind === 'gift' || v.kind === 'order')
+    && string(v.title) && amount(v.valueGrosz) && amount(v.version)
+}
+
+function isDeal(v: unknown): v is Deal {
+  return record(v) && string(v.dealId) && string(v.merchant) && amount(v.baseGrosz)
+    && amount(v.shippingGrosz) && amount(v.totalGrosz) && v.baseGrosz + v.shippingGrosz === v.totalGrosz
+    && amount(v.deliveryDays) && v.deliveryDays > 0 && amount(v.version)
+}
+
+function isProduct(v: unknown): v is Product {
+  return record(v) && string(v.id) && string(v.title) && list(v.deals, isDeal) && isDeal(v)
 }
 
 function isOffer(v: unknown): v is Offer {
   return record(v) && string(v.id) && string(v.ticketId) && amount(v.priceGrosz)
-    && person(v.seller) && string(v.text) && (v.version === undefined || amount(v.version))
+    && person(v.seller) && string(v.text) && amount(v.version) && string(v.event)
+    && string(v.day) && string(v.sector) && string(v.gate) && string(v.venue)
+    && (v.channel === 'market' || v.channel === 'external')
 }
 
 export function isSnapshot(v: unknown): v is Snapshot {
-  return record(v) && record(v.wallet) && person(v.wallet.user) && amount(v.wallet.balanceGrosz)
-    && list(v.wallet.tickets, isTicket) && list(v.offers, isOffer) && list(v.events, isEvidence)
+  return record(v) && record(v.wallet) && (v.wallet.user === 'max' || v.wallet.user === 'ola')
+    && amount(v.wallet.balanceGrosz) && list(v.wallet.items, isItem) && list(v.products, isProduct)
+    && (v.approvedOfferIds === undefined || list(v.approvedOfferIds, string))
+    && list(v.offers, isOffer) && list(v.events, isEvidence)
 }
 
 function isProposal(v: unknown): v is Proposal {
   if (!record(v) || !string(v.id) || !v.id || !string(v.summary) || !string(v.expiresAt)
     || !Number.isFinite(Date.parse(v.expiresAt)) || !record(v.intent)) return false
   const i = v.intent
-  if (!string(v.ticketId) || !amount(v.version)) return false
-  return (i.kind === 'buy' && string(i.offerId) && amount(i.limitGrosz) && amount(v.priceGrosz))
-    || (i.kind === 'transfer' && i.ticketId === v.ticketId && person(i.recipient))
+  if (!amount(v.version)) return false
+  return (i.kind === 'buy' && string(i.productId) && amount(i.limitGrosz) && amount(v.priceGrosz)
+      && (i.maxDeliveryDays === undefined || (amount(i.maxDeliveryDays) && i.maxDeliveryDays > 0 && i.maxDeliveryDays <= 30))
+      && isDeal(v.deal))
+    || (i.kind === 'transfer' && string(i.itemId) && (i.recipient === 'max' || i.recipient === 'ola'))
 }
 
 export function isResult(v: unknown): v is Result {
   return record(v) && decision(v.decision) && string(v.explanation) && list(v.signals, string)
     && isEvidence(v.evidence) && v.decision === v.evidence.decision
     && (v.checks === undefined || list(v.checks, isCheck))
+    && (v.product === undefined || isProduct(v.product))
+    && (v.offer === undefined || isOffer(v.offer))
+    && (v.highlights === undefined || list(v.highlights, isHighlight))
     && (v.proposal === undefined || (v.decision === 'review' && isProposal(v.proposal)))
+}
+
+function isHighlight(v: unknown): v is NonNullable<Result['highlights']>[number] {
+  return record(v) && amount(v.start) && amount(v.end) && v.end > v.start && string(v.label)
 }
 
 async function request<T>(path: string, validate: Validator<T>, body?: object, signal?: AbortSignal): Promise<T> {
@@ -62,7 +86,7 @@ async function request<T>(path: string, validate: Validator<T>, body?: object, s
       cache: 'no-store',
       credentials: 'same-origin',
       headers: body ? { 'Content-Type': 'application/json' } : {},
-      body: body && JSON.stringify(body),
+      ...(body ? { body: JSON.stringify(body) } : {}),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
     data = await response.json()
@@ -75,13 +99,18 @@ async function request<T>(path: string, validate: Validator<T>, body?: object, s
   return data
 }
 
+function forAccount(user: Session) {
+  return (value: unknown): value is Snapshot => isSnapshot(value) && value.wallet.user === user
+}
+
 export const api = {
   state: (signal?: AbortSignal) => request('state', isSnapshot, undefined, signal),
-  reset: () => request('reset', isSnapshot, {}),
-  session: (user: Session) => request('session', isSnapshot, { user }),
+  reset: () => request('reset', forAccount('max'), {}),
+  session: (user: Session) => request('session', forAccount(user), { user }),
   agent: (body: RequestBody, signal?: AbortSignal) => request('agent', isResult, body, signal),
   confirm: (proposalId: string) => request('confirm', isResult, { proposalId }),
   cancel: (proposalId: string) => request('cancel', isResult, { proposalId }),
+  market: (proposalId: string) => request('market', isSnapshot, { proposalId }),
 }
 
 export function describeError(error: unknown) {

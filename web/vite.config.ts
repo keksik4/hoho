@@ -5,7 +5,8 @@ const local = {
   host: '127.0.0.1',
   port: 5173,
   strictPort: true,
-  proxy: { '/api': 'http://127.0.0.1:3217' },
+  // Keep the browser's Host intact so the API can validate the original Origin.
+  proxy: { '/api': { target: 'http://127.0.0.1:3217', changeOrigin: false } },
 }
 
 export default defineConfig({

@@ -19,7 +19,7 @@ export function Tree({ x, y, scale = 1, color = '#8ed691' }: { x: number; y: num
 
 export function Wheel() {
   return (
-    <g transform="translate(255 144)" strokeWidth="2.8">
+    <g transform="translate(90 256) scale(1.16)" strokeWidth="2.8">
       <path d="M-46 99-2 0H2L46 99H34L0 19-34 99Z" fill="#fff3d4" />
       <g className="wheel">
         <circle r="92" fill="none" strokeWidth="5" />
@@ -42,9 +42,9 @@ export function Wheel() {
   )
 }
 
-export function Stage() {
+export function Stage({ led }: { led: string }) {
   return (
-    <g transform="translate(720 250)">
+    <g transform="translate(465 394) scale(1.32)">
       <path d="M-278-6H278L268 4H-268Z" fill="#374c81" />
       {[-1, 1].map(side => (
         <g key={side} transform={`scale(${side} 1)`}>
@@ -57,7 +57,7 @@ export function Stage() {
         </g>
       ))}
       <path d="M-195-6V-178Q0-279 195-178V-6Z" fill="#3f5c99" />
-      <path d="M-173-6V-159Q0-250 173-159V-6Z" fill="url(#led)" />
+      <path d="M-173-6V-159Q0-250 173-159V-6Z" fill={`url(#${led})`} />
       <path d="M-195-174Q0-274 195-174V-150Q0-249-195-150Z" fill={sun} />
       {sequence(19).map(i => <circle key={i} cx={(i-9)*20} cy={-211+(i-9)**2*.52} r="4.3" fill={cream} strokeWidth="2" />)}
       {[-1, 1].map(side => (
@@ -77,14 +77,15 @@ export function Stage() {
         </g>
       ))}
       <g transform="rotate(-6)">
-        <path d="M-104-105l-13-2M101-119l13-8M-92-64l-12 9M92-70l18 1" stroke="#ffa4c3" strokeWidth="5" />
-        <text className="neon" y="-109" textAnchor="middle" fill={cream} textLength="205" lengthAdjust="spacingAndGlyphs">ENCORE</text>
-        <text className="neon" y="-57" textAnchor="middle" fill={sun} textLength="191" lengthAdjust="spacingAndGlyphs">GUARD</text>
+        <text className="neon" y="-109" textAnchor="middle" fill={cream} textLength="231" lengthAdjust="spacingAndGlyphs">SUMMER</text>
+        <text className="neon" y="-57" textAnchor="middle" fill={sun} textLength="246" lengthAdjust="spacingAndGlyphs">FESTIVAL</text>
       </g>
       <g strokeWidth="2.5">
-        <circle className="bounce" cy="-36" r="12" fill="#ffbb82"/>
-        <path d="M-12-36q8-2 13-9 5 7 12 6Q10-52 0-51T-12-36" fill={ink}/>
-        <path d="M-24-20-43-42m67 22 17-23" stroke={cream} strokeWidth="8"/>
+        <g className="dj">
+          <circle cy="-36" r="12" fill="#ffbb82"/>
+          <path d="M-12-36q8-2 13-9 5 7 12 6Q10-52 0-51T-12-36" fill={ink}/>
+          <path d="M-16-20-37-42m53 22 17-23" stroke={cream} strokeWidth="8"/>
+        </g>
         <path d="M-19-9Q-19-29 0-29T19-9Z" fill={sun} />
         <rect x="-47" y="-20" width="94" height="14" fill={blue}/>
       </g>
@@ -121,10 +122,10 @@ export function Tent({ x, color }: { x: number; color: string }) {
 export function Skyline() {
   return (
     <g stroke="#648db8" fill="#a3cfea" strokeWidth={2}>
-      {sequence(74).map(i => {
+      {sequence(23).map(i => {
         const height = 41 + ((i*357)%79)
         return (
-          <g key={i} transform={`translate(${i*53-870} ${232-height})`}>
+          <g key={i} transform={`translate(${i*53-112} ${232-height})`}>
             <rect width="61" height={height} rx="2" />
             <rect x="7" y="-6" width="37" height="6" />
             <path d="M8 13h8m8 0h8m8 0h8M8 27h8m8 0h8m8 0h8M8 41h8m8 0h8m8 0h8"

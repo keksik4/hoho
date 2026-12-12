@@ -1,5 +1,5 @@
 import type { Phase } from '../useOperation.ts'
-import type { Decision } from '../../../shared/contract.ts'
+import type { Decision } from '../../../shared/shop.ts'
 
 const dark = '#12264a'
 const gold = '#ffdb46'
@@ -7,10 +7,10 @@ const white = '#fffcf0'
 const skin = '#ffbf8b'
 
 // Heads, shoes and hands are separate groups so gestures keep their pivots.
-export function Fan({ ola = false }: { ola?: boolean }) {
+export function Fan({ ola = false, phone = false }: { ola?: boolean; phone?: boolean }) {
   const shirt = ola ? '#ff785e' : '#3f74ff'
   return (
-    <g stroke={dark} strokeWidth="4.3" strokeLinejoin="round" strokeLinecap="round">
+    <g className={ola ? 'ola' : 'max'} stroke={dark} strokeWidth="4.3" strokeLinejoin="round" strokeLinecap="round">
       <ellipse cx="-4" cy="-1" rx="75" ry="10" stroke="none" fill="#22294a" opacity=".23" />
       {ola && <path d="M-59-210Q-83-194-68-180Q-88-157-68-144Q-85-117-61-109Q-69-81-39-79L24-96Q63-110 40-138L28-207Z" fill="#703440"/>}
       <g className="shoes">
@@ -30,6 +30,18 @@ export function Fan({ ola = false }: { ola?: boolean }) {
         <path d="M-37-141Q-69-134-63-90Q-60-68-27-77Z" fill={ola ? '#9655b1' : '#ff884c'} />
         <path d="M-50-113q-21-3-15 17l3 9 10 2" fill={gold}/>
         <path d="M24-138q23 2 23 23l-2 23q-15 4-25-3Z" fill={shirt} />
+        {phone && (
+          <g className="phone">
+            <path d="M41-108Q57-98 77-124L88-109Q66-79 39-92Z" fill={skin} />
+            <g transform="translate(78 -144) rotate(15)">
+              <rect x="-16" y="-19" width="36" height="62" rx="8" fill={dark} />
+              <rect x="-12" y="-19" width="32" height="62" rx="7" fill={ola ? '#6fe9bc' : '#648fff'} />
+              <circle cx="10" cy="-9" r="5" fill={white} strokeWidth="3" />
+              <path d="M-9-11V9" stroke={white} strokeWidth="3"/>
+              <path d="M-13 37Q-24 23-15 17Q-1 14 2 28Q1 44-13 37Z" fill={skin} />
+            </g>
+          </g>
+        )}
         <path d="M-34-148Q-60-129-44-112L-46-83Q-6-72 41-83L36-128Q24-152-1-154Z" fill={shirt} />
         <path d="M-45-93Q-5-86 40-93v11Q-5-71-45-82Z" fill={ola ? '#d34449' : '#3051c8'} strokeWidth="3" />
         <path d="M-48-132Q-64-133-49-151L13-149Q21-129-15-123Z" fill={shirt} />
@@ -63,7 +75,11 @@ export function Fan({ ola = false }: { ola?: boolean }) {
             <circle cx="10" cy="-181" r="2" fill={white} />
             <circle cx="46" cy="-183" r="1.8" fill={white} />
           </g>
-          <path d="M19-160q8 9 16-1" strokeWidth="3.3" fill="none"/>
+          <g strokeWidth="3.3" fill="none">
+            <path className="smile" d="M19-160q8 9 16-1" />
+            <path className="unsure" d="M22-156q5-7 11 0" />
+            <path className="delighted" d="M3-177q6-10 12 0m24-1q6-10 12 0M17-161q12 2 21-1q-11 20-21 1Z" />
+          </g>
           <path d="M-6-162h5m48-2h3" stroke="#fb8162" strokeWidth="6"/>
           <path d="M3-192l8-2m30-2 7 1" strokeWidth="3.5"/>
           {!ola && (

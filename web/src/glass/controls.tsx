@@ -11,11 +11,12 @@ export function still() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.app.paused')
 }
 
-export function GlassTabs<T extends string>({ options, value, onValueChange, disabled }: {
+export function GlassTabs<T extends string>({ options, value, onValueChange, disabled, label = 'Przykłady' }: {
   options: readonly { value: T; label: string; icon: ReactNode }[]
   value: T
   onValueChange: (value: T) => void
   disabled?: boolean
+  label?: string
 }) {
   const meter = useRef<HTMLSpanElement>(null)
   const index = options.findIndex(item => item.value === value)
@@ -37,13 +38,13 @@ export function GlassTabs<T extends string>({ options, value, onValueChange, dis
     return () => cancelAnimationFrame(frame)
   }, [index])
   return (
-    <nav className="journey glass" aria-label="Etapy">
+    <nav className="journey glass" aria-label={label} style={{ '--count': options.length } as CSSProperties}>
       <span className="lens" ref={meter} aria-hidden />
       {options.map((option, i) => (
         <button key={option.value} type="button" aria-label={option.label} disabled={disabled}
           aria-current={i === index ? 'step' : undefined} onClick={() => onValueChange(option.value)}>
           <span className="stop" aria-hidden>{option.icon}</span>
-          {option.label}
+          <span>{option.label}</span>
         </button>
       ))}
     </nav>
@@ -119,6 +120,7 @@ export function GlassSlideToConfirm({ onConfirm, disabled, label }: {
       <span aria-hidden className="slide-ink" />
       <span className="slide-label" aria-hidden>{value >= .96 ? 'Puść, by zatwierdzić' : label}</span>
       <span className="slide-thumb" ref={thumb} role="slider" aria-label={label} aria-valuenow={Math.round(value * 100)}
+        aria-valuetext={value >= .96 ? 'Naciśnij Enter, by potwierdzić' : 'Przesuń do końca lub użyj klawisza End'}
         aria-valuemin={0} aria-valuemax={100} aria-disabled={disabled} tabIndex={disabled ? -1 : 0}
         onPointerDown={down} onPointerUp={letGo} onPointerCancel={letGo} onLostPointerCapture={letGo}
         onPointerMove={event => {
@@ -129,7 +131,7 @@ export function GlassSlideToConfirm({ onConfirm, disabled, label }: {
           if (disabled || grip.current || event.repeat) return
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
-            onConfirm()
+            if (value >= .96) onConfirm()
           } else if (['Home', 'End', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft'].includes(event.key)) {
             event.preventDefault()
             const up = event.key === 'ArrowRight' || event.key === 'ArrowUp'
