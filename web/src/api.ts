@@ -6,6 +6,7 @@ import { externalMethod, giftCredit, validCredit } from './checkout.ts'
 import type { CheckoutMethod, ChristmasPlan } from './checkout.ts'
 import type { NegotiationAction } from '../../shared/negotiation.ts'
 import { isNegotiation } from './negotiationState.ts'
+import { isControlAd, isOfferSafety } from '../../shared/safety.ts'
 
 type Session = 'max' | 'ola'
 type Validator<T> = (value: unknown) => value is T
@@ -42,6 +43,7 @@ function isDeal(v: unknown): v is Deal {
     && amount(v.shippingGrosz) && amount(v.totalGrosz) && v.baseGrosz + v.shippingGrosz === v.totalGrosz
     && amount(v.deliveryDays) && v.deliveryDays > 0 && amount(v.version)
     && (v.url === undefined || validUrl(v.url))
+    && (v.safety === undefined || (isOfferSafety(v.safety) && v.safety.status !== 'blocked'))
     && (v.imageUrl === undefined || validUrl(v.imageUrl))
     && (v.rating === undefined || validRating(v.rating))
     && (v.checkedAt === undefined || validDate(v.checkedAt))
@@ -118,6 +120,7 @@ function isReference(v: unknown): v is Reference {
 
 function isListing(v: unknown): v is CatalogOffer {
   return record(v) && validSource(v) && amount(v.priceGrosz) && v.priceGrosz > 0
+    && (v.safety === undefined || (isOfferSafety(v.safety) && v.safety.status !== 'blocked'))
     && (v.shippingGrosz === undefined || amount(v.shippingGrosz))
     && (v.rating === undefined || validRating(v.rating))
     && (v.condition === undefined || v.condition === 'new' || v.condition === 'used' || v.condition === 'refurbished')
@@ -134,6 +137,7 @@ function validSuggestion(v: unknown, offers: CatalogOffer[]) {
 function isCatalogItem(v: unknown): v is CatalogItem {
   return record(v) && string(v.id) && string(v.title) && string(v.brand) && string(v.category)
     && list(v.features, string) && list(v.offers, isListing) && v.offers.length > 0
+    && (v.controlAd === undefined || isControlAd(v.controlAd, { id: v.id, title: v.title }))
     && (v.suggestion === undefined || validSuggestion(v.suggestion, v.offers))
 }
 

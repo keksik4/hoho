@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { giftInterests, type RequestBody } from '../shared/shop.ts';
 import { productIds } from './catalog.ts';
-import { catalogStores, categoryIds, reference } from './market.ts';
+import { catalogStores, categoryIds, isLiveId, reference } from './market.ts';
 
 export const user = z.enum(['max', 'ola']);
 export type User = z.infer<typeof user>;
@@ -31,7 +31,7 @@ export const request = z.strictObject({
     z.strictObject({ kind: z.literal('verify'), offerId: identifier, text }),
     z.strictObject({
       kind: z.literal('buy'),
-      productId: z.string().max(68).refine(id => productIds.some(key => key === id) || !!reference(id)),
+      productId: z.string().max(68).refine(id => productIds.some(key => key === id) || isLiveId(id) || !!reference(id)),
       limitGrosz: budget,
       maxDeliveryDays: z.number().int().min(1).max(30).optional(),
     }),

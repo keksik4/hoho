@@ -2,6 +2,7 @@
 export type { Dialogue, DialogueLine } from './contract.ts';
 import type { Check, Decision, Evidence, Person } from './contract.ts';
 import type { WalletEntry } from './wallet.ts';
+import type { ControlAd, OfferSafety } from './safety.ts';
 export type { Check, Decision, Evidence, Person };
 
 export type Item = {
@@ -20,6 +21,7 @@ export type Rating = {
 };
 
 export type Deal = {
+  safety?: OfferSafety;
   dealId: string;
   merchant: string;
   baseGrosz: number;
@@ -45,6 +47,7 @@ export type Product = Deal & {
 };
 
 export type CatalogOffer = {
+  safety?: OfferSafety;
   store: string;
   url: string;
   priceGrosz: number;
@@ -55,6 +58,7 @@ export type CatalogOffer = {
   condition?: 'new' | 'used' | 'refurbished';
 };
 export type CatalogItem = {
+  controlAd?: ControlAd;
   id: string;
   category: string;
   title: string;
