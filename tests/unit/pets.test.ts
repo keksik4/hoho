@@ -90,7 +90,7 @@ test('pomysły dla dwóch osób nie mieszają gatunków i nie podmieniają braku
 });
 
 test('skrót dla kota ma pierwszeństwo przed ogólnym zainteresowaniem, bez zewnętrznych usług i zakupu', async t => {
-  fixtures(t);
+  const options = { kind: 'assist' as const, stores: ['zooplus'] };
   const registry = new Registry(':memory:');
   t.after(() => registry.close());
   const actor = registry.open().session;

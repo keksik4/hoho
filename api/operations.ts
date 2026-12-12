@@ -6,8 +6,9 @@ import { budgetCheck, check, money } from './checks.ts';
 import { findings, type Assessment } from './claude.ts';
 import { ClientError, user } from './contracts.ts';
 import { giftPlanFor, giftPlanSchema, giftUseSchema, matchGift } from './gifts.ts';
-import { publicProduct, ratingSchema } from './market.ts';
+import { ratingSchema } from './market.ts';
 import type { Registry, Session } from './repository.ts';
+import { checkedProduct } from './safety.ts';
 import { deliveryUnknown, mixedShippingNotice, shippingNotice } from '../shared/shipping.ts';
 
 export type Consent = (source: 'request' | 'confirmation') => boolean;
@@ -50,7 +51,11 @@ const delivery = (d: Deal) => deliveryUnknown(d)
 
 // Time limits apply only to the local scenario, never to a merchant's actual delivery time.
 function select(product: Product, maxDays: number | null) {
-  return product.deals.find(d => maxDays === null || d.deliveryDays <= maxDays);
+  const selected = product.deals.find(d => maxDays === null || d.deliveryDays <= maxDays);
+  if (!selected) return;
+  // The display assessment is recalculated, never stored as part of the user's consent.
+  const { safety: _display, ...deal } = selected;
+  return deal;
 }
 
 const arrival = (a: Deal, b: Deal) => Number(deliveryUnknown(a)) - Number(deliveryUnknown(b))
@@ -101,7 +106,7 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
 } | Decision {
   if (intent.kind === 'buy') {
     const product = registry.products(actor.space).find(p => p.id === intent.productId)
-      ?? publicProduct(intent.productId, registry.prices);
+      ?? checkedProduct(intent.productId, registry.prices);
     if (!product) return deny('OUTSIDE_MARKET', 'Wybierz produkt z katalogu sklepów.');
     const maxDeliveryDays = intent.maxDeliveryDays ?? null;
     const deal = select(product, maxDeliveryDays);
@@ -178,7 +183,7 @@ function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boo
         : 'Karta pokrywa cały zakup. Potwierdź użycie karty podarunkowej.');
     }
     const product = registry.products(actor.space).find(p => p.id === agreed.productId)
-      ?? publicProduct(agreed.productId, registry.prices);
+      ?? checkedProduct(agreed.productId, registry.prices);
     if (!product) return deny('UNAVAILABLE', 'Produkt jest niedostępny. Porównaj oferty ponownie.');
     const deal = select(product, agreed.maxDeliveryDays);
     // Compare every term, including the individual price components, even if the total still fits.
@@ -270,7 +275,8 @@ export function prepare(
     proposal: {
       id, summary, intent, expiresAt: new Date(expires).toISOString(),
       ...(agreed.kind === 'buy'
-        ? { version: agreed.deal.version, priceGrosz: agreed.deal.totalGrosz, deal: agreed.deal,
+        ? { version: agreed.deal.version, priceGrosz: agreed.deal.totalGrosz,
+            deal: product?.deals.find(d => d.dealId === agreed.deal.dealId) ?? agreed.deal,
             ...(agreed.gift ? { gift: agreed.gift } : {}) }
         : { version: agreed.version }),
     },

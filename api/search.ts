@@ -39,7 +39,7 @@ export function requestedStores(input: string) {
   let end = -1;
   const request = source.replace(storePattern, (text, prefix: string, name: string, offset: number) => {
     if (/^(?:i|lub|albo)$/.test(prefix) && offset !== end) return text;
-    if (/^(?:tylko|wylacznie|jedynie)$/.test(prefix) && /^(?:jbl|4f|thule|nike|ikea)$/.test(name)) return text;
+    if (/^(?:tylko|wylacznie|jedynie)$/.test(prefix) && /^(?:jbl|4f|thule|nike|adidas|ikea)$/.test(name)) return text;
     stores.add(aliases.get(name)!);
     end = offset + text.length + 1;
     return ' ';
@@ -115,6 +115,42 @@ const requirements: Partial<Record<SearchIntent['category'], RegExp[]>> = {
 };
 const custom = [/\bgrawer/, /\bpersonaliz/, /\bna zamowienie\b/];
 
+// Match the published fit, sport and main colour. An accent in a colourway
+// (e.g. black uppers with a white logo) does not make a shoe white.
+const shoeFeatures: [RegExp, RegExp][] = [
+  [/\b(?:mesk|dla mezczyzn|dla panow)/, /\bmesk/],
+  [/\b(?:damsk|kobiec|dla kobiet|dla pan\b)/, /\bdamsk/],
+  [/\bdorosl/, /\b(?:mesk|damsk|dorosl)/],
+  [/\b(?:dziec|junior)/, /\bdzieciec/],
+  [/\b(?:niemowl|maluch|najmlodsz)/, /\bnajmlodsz/],
+  [/\b(?:mlodziez|nastolat)/, /\bmlodziez/],
+  [/\b(?:dziewczat|dziewczynk|dziewczynek)/, /\bdzieciec.*\b(?:dziewczat|unisex)/],
+  [/\bchlop(?:c|iec|akow)/, /\bdzieciec.*\b(?:chlopcow|unisex)/],
+  [/\b(?:bieg|running|jogging)/, /\bbiegania/],
+  [/\b(?:trening|trenowa|silown|fitness)/, /\btreningowe/],
+  [/\b(?:koszykow|koszykarsk|do kosza\b|basket)/, /\bkoszykowki/],
+  [/\b(?:sneaker|sportswear|na co dzien\b|codzienn)/, /\bsportswear/],
+  [/\basfal/, /\basfal/],
+];
+const shoeColours = [...colors, 'granatow', 'zolt', 'turkusow', 'kremow', 'zlote', 'bordow'];
+const otherShoes = /\b(?:trekking|gorsk|trail|terenow|w teren|pilk|korki|halow|tenis|siatk|zimow|sandal|szpilk|sznurowk|wkladk|pasta do but)/;
+
+function shoeFilter(request: string) {
+  if (otherShoes.test(request)) return () => false;
+  const attributes = shoeFeatures.filter(([phrase]) => phrase.test(request)).map(([, feature]) => feature);
+  const colourText = request.replace(/\bczern\w*/g, 'czarn').replace(/\bbiel\b/g, 'bial');
+  const shades = shoeColours.filter(word => (' ' + colourText).includes(' ' + word));
+  // The numeric suffix identifies the variant. HJ9198-012 must never return HJ9198-003.
+  const variant = /\b[a-z]{2}\d{4} \d{3}\b(?! (?:zl|pln)\b)/.exec(request)?.[0];
+  return (item: CatalogItem, title: string) => {
+    if (variant && !has(title, variant)) return false;
+    const features = item.features.map(normalize);
+    const desc = features.join(' ');
+    if (!attributes.every(test => test.test(desc))) return false;
+    return !shades.length || features.some(feature => shades.some(shade => feature.startsWith(shade)));
+  };
+}
+
 // The model may suggest a category and literal keywords. It cannot supply prices, IDs or URLs.
 function predicate(request: string, { category, terms }: SearchIntent) {
   if (outsideCatalog(request)) return () => false;
@@ -123,7 +159,8 @@ function predicate(request: string, { category, terms }: SearchIntent) {
   const brand = brands.filter(name => has(request, name));
   const mentioned = titles.filter(p => p.category === category && has(request, p.title));
   const named = /\b(?:marki|marka|firmy|producenta) (\w+)/.exec(request)?.[1];
-  const color = colors.filter(word => (' ' + request).includes(' ' + word));
+  const shoes = category === 'shoes' ? shoeFilter(request) : undefined;
+  const color = shoes ? [] : colors.filter(word => (' ' + request).includes(' ' + word));
   const types = bikes.filter(pattern => pattern.test(request));
   const needs = petNeeds.filter(pattern => pattern.test(request));
   const noAnc = withoutAnc.test(request);
@@ -139,6 +176,7 @@ function predicate(request: string, { category, terms }: SearchIntent) {
     .filter(match => numberedSeries.has(match[1]!)).map(match => match[0]);
   return (item: CatalogItem) => {
     const title = normalize(item.title);
+    if (shoes && !shoes(item, title)) return false;
     if (mentioned.length && !mentioned.some(p => has(title, p.title))) return false;
     const desc = normalize([item.title, ...item.features].join(' '));
     if (!required.every(pattern => pattern.test(desc))) return false;
@@ -162,7 +200,9 @@ function predicate(request: string, { category, terms }: SearchIntent) {
   };
 }
 
-function eligible(request: string, stores: Set<string>, options: Options) {
+function eligible(request: string, stores: Set<string>, options: Options, category: SearchIntent['category']) {
+  const free = category === 'shoes' && /\b(?:(?:darmow|bezplatn)\w* (?:dostaw|wysylk)|(?:wysylka|dostawa) gratis)/.test(request);
+  const delivered = category === 'shoes' && /\b(?:z (?:dostawa|wysylka|przesylka)|wliczajac (?:dostawe|wysylke))\b/.test(request);
   const onlyNew = /\b(?:tylko now|wylacznie now|bez uzywan|nie ?uzywan|nie chce uzywan)/.test(request);
   const used = /\b(?:uzywan|used\b|z drugiej reki)/.test(request);
   const renewed = /\b(?:odnowion|refurbished\b)/.test(request);
@@ -172,6 +212,7 @@ function eligible(request: string, stores: Set<string>, options: Options) {
   return (o: CatalogOffer) => {
     if (options.stores?.length && !options.stores.includes(o.store)) return false;
     if (stores.size && !stores.has(o.store)) return false;
+    if ((free && o.shippingGrosz !== 0) || (delivered && o.shippingGrosz === undefined)) return false;
     if (onlyNew) return o.condition === 'new';
     if (o.condition === 'new') return fresh || optional || (!used && !renewed);
     if (used || renewed) return o.condition === 'used' ? used : renewed;
@@ -193,7 +234,7 @@ export async function search(
     targets.push(...options.inspiration.interests.filter(tag => tag === 'pets' || tag === 'cats'));
   }
   const matches = predicate(request, intent);
-  const valid = eligible(request, stores, options);
+  const valid = eligible(request, stores, options, category);
   const counted = new Map<string, number>();
   const items = market.filter(item => {
     if (item.category !== category || (targets.length && !targets.includes(petFor(item)))) return false;
@@ -226,6 +267,10 @@ export async function search(
   const nearest = ranked[0]?.offers[0];
   const reason = best ? 'CATALOG_MATCH' : 'NO_MATCH';
   const signals: string[] = [];
+  if (best && category === 'shoes') {
+    const guest = best.store === 'Nike' && best.shippingGrosz !== undefined ? 'Dostawa Nike dla gościa. ' : '';
+    signals.push(guest + 'Rozmiar i dostępność sprawdź na stronie sklepu.');
+  }
   if (unavailable) signals.push('Nie udało się odświeżyć cen. Sprawdź datę ostatniego odczytu przy ofercie.');
   if (maxDeliveryDays) signals.push('Termin dostawy wymaga sprawdzenia na stronie sklepu.');
   const unknown = shown.some(p => p.offers.some(o => o.shippingGrosz === undefined));
