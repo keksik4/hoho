@@ -38,6 +38,8 @@ function pending(value: Result) {
   return value.proposal;
 }
 
+const advice = (result: Result) => result.signals.join(' ').replace(/\s+/gu, ' ');
+
 test('wygrywa pełny koszt dostawy, zgoda obciąża raz i zapisuje jedno zamówienie', async t => {
   const { db, actor, service, wallet } = setup(t);
   const before = wallet();
@@ -46,6 +48,8 @@ test('wygrywa pełny koszt dostawy, zgoda obciąża raz i zapisuje jedno zamówi
   assert.equal(result.product?.deals.length, 3);
   assert.equal(offer.deal?.merchant, 'Fala');
   assert.equal(offer.priceGrosz, 34_900);
+  assert.match(advice(result), /Metro.*1 dzień.*389 zł.*Fala.*40 zł/);
+  assert.match(advice(result), /Piksel.*70 zł.*369 zł/);
   assert.deepEqual(wallet(), before);
   const bought = service.resolve(actor, offer.id, 'confirm');
   assert.equal(bought.evidence.reason, 'PURCHASED');
@@ -67,7 +71,9 @@ test('termin ogranicza wybór sklepów, cena uwzględnia każdy grosz', async t 
   assert.equal((await service.ask(actor, purchase(40_000, 2, 'suspect'))).evidence.reason, 'OUTSIDE_MARKET');
   assert.equal(pending(await service.ask(actor, purchase(21_899, 5, 'backpack'))).priceGrosz, 21_899);
   assert.equal((await service.ask(actor, purchase(21_898, 5, 'backpack'))).evidence.reason, 'OVER_BUDGET');
-  const nextDay = pending(await service.ask(actor, purchase(38_900, 1)));
+  const express = await service.ask(actor, purchase(38_900, 1));
+  const nextDay = pending(express);
+  assert.match(advice(express), /Fala.*2 dni.*349 zł.*40 zł/);
   assert.equal(nextDay.deal?.merchant, 'Metro');
   assert.equal(nextDay.deal?.deliveryDays, 1);
   assert.deepEqual(wallet(), before);
@@ -91,6 +97,9 @@ test('ważna propozycja pozwala raz zmienić cenę symulowanego sklepu, bez podm
   const stale = service.resolve(actor, id, 'confirm');
   assert.equal(stale.evidence.reason, 'TERMS_CHANGED');
   assert.equal(stale.evidence.writes, 0);
+  assert.equal(stale.proposal, undefined);
+  assert.equal(db.db.prepare('SELECT count(*) AS n FROM pending WHERE space=?').get(actor.space)?.n, 0);
+  assert.match(advice(stale), /Piksel.*4 dni.*369 zł.*20 zł.*Fala/);
   assert.deepEqual(wallet(), before);
   assert.equal(db.balance(actor.space, 'store'), 0);
   assert.equal(service.resolve(actor, id, 'confirm').evidence.reason, 'PROPOSAL_GONE');
@@ -99,6 +108,71 @@ test('ważna propozycja pozwala raz zmienić cenę symulowanego sklepu, bez podm
   assert.equal(fresh.deal?.merchant, 'Piksel');
   assert.equal(service.resolve(actor, fresh.id, 'confirm').decision, 'allow');
   assert.equal(wallet().balanceGrosz, 23_100);
+});
+
+test('porównanie po zmianie ceny liczy różnicę w groszach od aktualnego kosztu z dostawą', async t => {
+  const { actor, service, wallet } = setup(t);
+  const before = wallet();
+  const first = await service.ask(actor, purchase(30_000, 5, 'backpack'));
+  const offer = pending(first);
+  assert.equal(offer.priceGrosz, 21_899);
+  assert.match(advice(first), /Metro.*249 zł.*Piksel.*30,01 zł/);
+  service.reprice(actor, offer.id);
+  const stale = service.resolve(actor, offer.id, 'confirm');
+  assert.equal(stale.evidence.reason, 'TERMS_CHANGED');
+  assert.equal(stale.proposal, undefined);
+  assert.match(advice(stale), /Fala.*2 dni.*229 zł.*29,99 zł.*Piksel/);
+  assert.deepEqual(wallet(), before);
+});
+
+test('opóźnienie dostawy jest możliwe tylko do ceny mieszczącej się w limicie', async t => {
+  const { actor, service, wallet } = setup(t);
+  const before = wallet();
+  for (const [limit, alternative] of [
+    [10_890, /Fala.*3 dni.*108,90? zł/],
+    [10_889, /Piksel.*4 dni.*105 zł/],
+    [10_499, /limit.*0,01 zł/],
+  ] as const) {
+    const result = await service.ask(actor, purchase(limit, 1, 'lamp'));
+    assert.equal(result.evidence.reason, 'OVER_BUDGET');
+    assert.equal(result.proposal, undefined);
+    assert.match(advice(result), alternative);
+  }
+  assert.deepEqual(wallet(), before);
+});
+
+test('tańsza dostawa musi być osiągalna przy obecnym saldzie', async t => {
+  const { actor, service, db } = setup(t);
+  const balance = db.db.prepare("UPDATE wallets SET balance=? WHERE space=? AND person='max'");
+  balance.run(34_900, actor.space);
+  const delayed = await service.ask(actor, purchase(40_000, 1));
+  assert.equal(delayed.evidence.reason, 'NO_FUNDS');
+  assert.match(advice(delayed), /Fala.*2 dni.*349 zł/);
+  balance.run(34_899, actor.space);
+  const short = await service.ask(actor, purchase(40_000, 1));
+  assert.equal(short.evidence.reason, 'NO_FUNDS');
+  assert.match(advice(short), /portfelu.*0,01 zł/);
+  assert.doesNotMatch(advice(short), /Fala/);
+});
+
+test('po zmianie ceny dalszy termin może pomóc tylko przy wystarczającym saldzie', async t => {
+  for (const current of [36_899, 36_900]) {
+    const { actor, service, db, wallet } = setup(t);
+    db.db.prepare("UPDATE wallets SET balance=? WHERE space=? AND person='max'").run(current, actor.space);
+    const offer = pending(await service.ask(actor, purchase(40_000, 2)));
+    service.reprice(actor, offer.id);
+    const stale = service.resolve(actor, offer.id, 'confirm');
+    assert.equal(stale.evidence.reason, 'TERMS_CHANGED');
+    assert.equal(stale.proposal, undefined);
+    if (current < 36_900) {
+      assert.match(advice(stale), /portfelu.*0,01 zł/);
+      assert.doesNotMatch(advice(stale), /Piksel/);
+    } else {
+      assert.match(advice(stale), /Piksel.*4 dni.*369 zł.*20 zł.*Fala/);
+    }
+    assert.equal(wallet().balanceGrosz, current);
+    assert.equal(db.balance(actor.space, 'store'), 0);
+  }
 });
 
 test('stała suma nie wystarcza, gdy zmienił się sklep, podział kosztów lub termin', async t => {

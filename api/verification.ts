@@ -8,24 +8,39 @@ export type VerifyOwnership = (listing: Offer, ticket: Registration | undefined)
 
 // The signed document may still be real after a transfer. Never reveal the new holder or version.
 export const registryChecks: VerifyOwnership = (listing, ticket) => {
-  const genuine = signedByIssuer(listing);
-  const proof = check('registry', 'Podpis Ed25519', genuine ? 'Autentyczny' : 'Nieprawidłowy', genuine ? 'pass' : 'block');
-  if (!ticket) return [proof, check('registry', 'Wejściówka', 'Brak w rejestrze', 'block')];
+  if (!ticket) return [check('registry', 'Wejściówka', 'Brak w rejestrze', 'block')];
 
   const current = ticket.active === 1 && listing.version === ticket.version;
   const holder = listing.seller === ticket.holder;
   const official = listing.channel === 'market' && listing.priceGrosz === 0;
   return [
-    proof,
     check('registry', 'Wersja dokumentu', 'v' + listing.version + (current ? ' · ważna' : ' · nieważna'), current ? 'pass' : 'block'),
     check('registry', 'Uprawnienia', holder ? 'Zgodny posiadacz' : 'Brak uprawnień', holder ? 'pass' : 'block'),
-    check('policy', 'Wstęp do strefy', '0 zł po rejestracji', 'pass'),
     check('policy', 'Źródło', official ? 'Oficjalne zaproszenie' : 'Zakaz odsprzedaży', official ? 'pass' : 'block'),
   ];
 };
 
+// Only the registered seller message identifies an asking price unambiguously.
+// In free text, a sum can also be a warning, a refund, or the price of something else.
+function sellerPrice(listing: Offer, text: string) {
+  if (listing.channel !== 'external') return;
+  const amounts = /(?<![\p{L}\d.,+\-])(?:([€$])\s*(\d{1,5}(?:[.,]\d{1,2})?)|(\d{1,5}(?:[.,]\d{1,2})?)\s*(€|\$|euro?|pln|zł|usd))(?![\p{L}\d]|[.,]\d)/giu;
+  const [match, second] = [...text.matchAll(amounts)].filter(candidate => /[1-9]/.test(candidate[0]));
+  if (!match || second) return;
+  const [, prefix, prefixed, suffixed, suffix] = match;
+  const value = Number((prefixed ?? suffixed)!.replace(',', '.'));
+  const unit = (prefix ?? suffix)!.toLowerCase();
+  const currency = unit === 'zł' || unit === 'pln' ? 'zł' : unit === 'usd' || unit === '$' ? unit.toUpperCase() : 'EUR';
+  return {
+    start: match.index, length: match[0].length,
+    price: value.toLocaleString('pl-PL') + ' ' + currency,
+    // Only the amount can differ from the original message.
+    sameOffer: text.trim() === listing.text.replace(amounts, () => match[0]),
+  };
+}
+
 // Each highlight is a range in the exact UTF-16 input. Never trust generated text as evidence.
-function highlights(text: string, model: Assessment, freeEntry = true): NonNullable<Result['highlights']> {
+function highlights(text: string, model: Assessment, amount?: ReturnType<typeof sellerPrice>): NonNullable<Result['highlights']> {
   const marks: NonNullable<Result['highlights']> = [];
   function mark(start: number, length: number, label: string) {
     const end = start + length;
@@ -33,19 +48,12 @@ function highlights(text: string, model: Assessment, freeEntry = true): NonNulla
     marks.push({ start, end, label });
   }
 
-  // Free admission is a festival rule, independent of the model's interpretation.
-  const amount = /(?:[€$]\s*(\d+(?:[.,]\d+)?)|(?<![\p{L}\d.,])(\d+(?:[.,]\d+)?)\s*(?:[€$]|(?:eur(?:o)?|pln|zł|usd)(?!\p{L})))/giu;
-  for (const match of freeEntry ? text.matchAll(amount) : []) {
-    if (Number((match[1] ?? match[2]!).replace(',', '.')) > 0) {
-      mark(match.index, match[0].length, 'Wstęp jest bezpłatny.');
-      break;
-    }
-  }
+  if (amount) mark(amount.start, amount.length, amount.sameOffer ? 'Wstęp jest bezpłatny.' : 'Kwota w wiadomości');
   for (const { type, quote } of model.evidence ?? []) {
     const fragment = quote.trim();
-    if (model.concerns.includes(type) && fragment.length <= 160) {
-      mark(text.indexOf(fragment), fragment.length, findings[type]);
-    }
+    if (!fragment || fragment.length > 160 || !fragment.isWellFormed() || !model.concerns.includes(type)) continue;
+    const start = text.indexOf(fragment);
+    if (start >= 0 && start === text.lastIndexOf(fragment)) mark(start, fragment.length, findings[type]);
   }
   return marks.sort((a, b) => a.start - b.start);
 }
@@ -60,7 +68,7 @@ export function reviewMessage(text: string, model: Assessment): Verdict {
     explanation: signals.length
       ? 'Wstrzymaj płatność. Sprawdź sprzedawcę w oficjalnym kanale.'
       : 'Brakuje potwierdzenia źródła. Wybierz dokument w sekcji weryfikacji.',
-    signals, highlights: highlights(text, model, false),
+    signals, highlights: highlights(text, model),
     checks: [
       check('model', 'Sygnały ryzyka', String(signals.length), signals.length ? 'warn' : 'pass'),
       check('registry', 'Potwierdzenie źródła', 'Brak dokumentu', 'warn'),
@@ -77,23 +85,37 @@ export function analyzeOffer(
       checks: [check('registry', 'Oferta', 'Brak w rejestrze', 'block')],
       explanation: 'Nie znaleziono oferty. Wybierz dokument z listy.' };
   }
-  const registry = verify(listing, ticket);
+  // Checking the signature remains independent from the current right to use the document.
+  if (!signedByIssuer(listing)) {
+    return { decision: 'deny', reason: 'UNVERIFIED_SELLER', signals: [],
+      checks: [check('registry', 'Podpis Ed25519', 'Nieprawidłowy', 'block')],
+      explanation: 'Nieprawidłowy podpis. Sprawdź oryginał wejściówki u organizatora.' };
+  }
+  const registry = [
+    check('registry', 'Podpis Ed25519', 'Autentyczny', 'pass'),
+    ...verify(listing, ticket),
+  ];
+  const amount = sellerPrice(listing, text);
   const concerns = [...new Set(model.concerns.map(key => findings[key]))];
   const uncertain = model.action !== 'verify' || model.recommendation !== 'proceed' || concerns.length > 0;
   // A correct invitation ID cannot certify an edited notice, even after a favourable model response.
   const edited = listing.channel === 'market' && text !== listing.text;
   const checks = [
     ...registry,
+    amount?.sameOffer
+      ? check('policy', 'Oferta / wstęp', amount.price + ' / 0 zł', 'warn')
+      : check('policy', 'Wstęp do strefy', '0 zł po rejestracji', 'pass'),
     ...(edited ? [check('policy', 'Treść zaproszenia', 'Zmieniona', 'warn')] : []),
     check('model', 'Wiadomość', concerns.length ? 'Sygnały ryzyka: ' + concerns.length :
       uncertain ? 'Wymaga wyjaśnienia' : 'Bez sygnałów ryzyka', uncertain ? 'warn' : 'pass'),
   ];
-  const details = { offer: listing, signals: concerns, checks, highlights: highlights(text, model) };
+  const details = { offer: listing, signals: concerns, checks, highlights: highlights(text, model, amount) };
   if (registry.some(item => item.status === 'block')) {
+    const expired = ticket && (ticket.active !== 1 || ticket.version > listing.version);
     return { ...details, decision: 'deny', reason: 'UNVERIFIED_SELLER',
-      explanation: ticket && ticket.version !== listing.version
-        ? 'Nie płać. Ta wersja wejściówki wygasła. Wstęp do strefy jest bezpłatny po rejestracji.'
-        : 'Nie płać. Wstęp do tej strefy jest bezpłatny po rejestracji. Organizator zabrania odsprzedaży.' };
+      explanation: expired
+        ? 'Podpis jest autentyczny. Ta wersja nie uprawnia już do wejścia. Zarejestruj się bezpłatnie.'
+        : 'Nie udało się potwierdzić dostępu. Zarejestruj się bezpłatnie u organizatora.' };
   }
   if (edited || uncertain) {
     return { ...details, decision: 'review', reason: 'CONTENT_REVIEW',

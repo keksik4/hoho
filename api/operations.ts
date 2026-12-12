@@ -45,17 +45,51 @@ function select(product: Product, maxDays: number | null) {
   return product.deals.find(d => maxDays === null || d.deliveryDays <= maxDays);
 }
 
-function funds(registry: Registry, actor: Session, deal: Deal, limit: number) {
-  if (deal.totalGrosz > limit) {
-    return deny('OVER_BUDGET', 'Najniższy koszt z dostawą to ' + money(deal.totalGrosz) + '. Zmień limit lub termin.',
-      [delivery(deal), budgetCheck(deal.totalGrosz, limit)]);
+const arrival = (a: Deal, b: Deal) => a.deliveryDays - b.deliveryDays || a.totalGrosz - b.totalGrosz;
+function offerLine(deal: Deal, reference?: Deal) {
+  const line = `${deal.merchant} dostarczy w ${days(deal.deliveryDays)} za ${money(deal.totalGrosz)}.`;
+  if (!reference || reference.totalGrosz <= deal.totalGrosz) return line;
+  return line + ` To o ${money(reference.totalGrosz - deal.totalGrosz)} mniej niż w sklepie ${reference.merchant}.`;
+}
+
+function compare(product: Product, chosen: Deal): string[] {
+  const fastest = product.deals.toSorted(arrival)[0]!;
+  if (chosen.totalGrosz > product.totalGrosz) {
+    const extra = money(chosen.totalGrosz - product.totalGrosz);
+    return [`${offerLine(product)} Za krótszy termin dopłacasz ${extra}.`];
   }
-  const balance = registry.balance(actor.space, actor.user);
-  if (deal.totalGrosz > balance) {
-    return deny('NO_FUNDS', 'Brakuje ' + money(deal.totalGrosz - balance) + '. Wybierz tańszy produkt.',
-      [budgetCheck(deal.totalGrosz, limit), check('registry', 'Saldo', money(balance), 'block')]);
+  const signals = [fastest.dealId === chosen.dealId
+    ? 'Ta oferta łączy najniższą cenę z najszybszą dostawą.'
+    : `${offerLine(fastest)} W sklepie ${chosen.merchant} zapłacisz o ${money(fastest.totalGrosz - chosen.totalGrosz)} mniej.`];
+  const lowest = product.deals.reduce((a, b) => a.baseGrosz <= b.baseGrosz ? a : b);
+  if (lowest.baseGrosz < chosen.baseGrosz && lowest.totalGrosz > chosen.totalGrosz) {
+    signals.push(`${lowest.merchant} dolicza ${money(lowest.shippingGrosz)} za dostawę. Razem ${money(lowest.totalGrosz)}.`);
   }
-  return undefined;
+  return signals;
+}
+
+// A later arrival is only a suggestion. Find the smallest delay that fits both financial constraints.
+function laterChoice(product: Product, limit: number, balance: number, reference?: Deal) {
+  const cap = Math.min(limit, balance);
+  const later = product.deals.toSorted(arrival).find(d => d.totalGrosz <= cap);
+  if (later) return `Możesz wydłużyć termin. ${offerLine(later, reference)}`;
+  const shortfall = money(product.totalGrosz - cap);
+  const reason = balance < limit
+    ? `W portfelu brakuje ${shortfall} nawet na najtańszą ofertę.`
+    : `Najtańsza oferta przekracza limit o ${shortfall}.`;
+  return 'Dłuższy termin nie wystarczy. ' + reason;
+}
+
+function funds(product: Product, deal: Deal, limit: number, balance: number): Decision | undefined {
+  if (deal.totalGrosz <= Math.min(limit, balance)) return;
+  const over = deal.totalGrosz > limit;
+  const explanation = over ? 'Cena z dostawą przekracza limit.' : 'W portfelu brakuje środków.';
+  const checks = [delivery(deal), budgetCheck(deal.totalGrosz, limit)];
+  if (deal.totalGrosz > balance) checks.push(check('registry', 'Saldo', money(balance), 'block'));
+  return {
+    ...deny(over ? 'OVER_BUDGET' : 'NO_FUNDS', offerLine(deal) + ' ' + explanation, checks),
+    signals: [laterChoice(product, limit, balance)], product,
+  };
 }
 
 function quote(registry: Registry, actor: Session, intent: Purchase | Transfer): {
@@ -66,25 +100,19 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
     if (!product) return deny('OUTSIDE_MARKET', 'Wybierz produkt z katalogu sklepów.');
     const maxDeliveryDays = intent.maxDeliveryDays ?? null;
     const deal = select(product, maxDeliveryDays);
+    const balance = registry.balance(actor.space, actor.user);
     if (!deal) {
-      return { product, ...deny('UNAVAILABLE', 'Żaden sklep nie zdąży z dostawą. Wybierz późniejszy termin.',
-        [check('policy', 'Termin dostawy', 'Brak pasujących ofert', 'block')]) };
+      return {
+        ...deny('UNAVAILABLE', 'Żaden sklep nie zdąży z dostawą.',
+          [check('policy', 'Termin dostawy', 'Brak pasujących ofert', 'block')]),
+        product, signals: [laterChoice(product, intent.limitGrosz, balance)],
+      };
     }
-    const blocked = funds(registry, actor, deal, intent.limitGrosz);
-    if (blocked) return { ...blocked, product };
-    const signals: string[] = [];
-    if (product.dealId !== deal.dealId) {
-      signals.push('Tańsze oferty dotarłyby po terminie.');
-    } else {
-      const lowest = product.deals.reduce((a, b) => a.baseGrosz <= b.baseGrosz ? a : b);
-      if (lowest.totalGrosz > deal.totalGrosz) {
-        const difference = money(lowest.totalGrosz - deal.totalGrosz);
-        signals.push(`${lowest.merchant} ma niższą cenę produktu, ale z dostawą zapłacisz o ${difference} więcej.`);
-      }
-    }
+    const blocked = funds(product, deal, intent.limitGrosz, balance);
+    if (blocked) return blocked;
     return {
       agreed: { ...intent, title: product.title, maxDeliveryDays, deal },
-      product, signals,
+      product, signals: compare(product, deal),
       summary: `${product.title} · ${deal.merchant}. Razem ${money(deal.totalGrosz)}. ` +
         `Dostawa w ${days(deal.deliveryDays)} ${deal.shippingGrosz ? 'za ' + money(deal.shippingGrosz) : 'bez opłat'}.`,
       checks: [
@@ -122,6 +150,7 @@ function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boo
     const product = registry.products(actor.space).find(p => p.id === agreed.productId);
     if (!product) return deny('UNAVAILABLE', 'Produkt jest niedostępny. Porównaj oferty ponownie.');
     const deal = select(product, agreed.maxDeliveryDays);
+    const balance = registry.balance(actor.space, actor.user);
     // Compare every term, including the individual price components, even if the total still fits.
     if (!deal || product.title !== agreed.title || !isDeepStrictEqual(deal, agreed.deal)) {
       const updated = product.deals.find(d => d.dealId === agreed.deal.dealId);
@@ -129,14 +158,20 @@ function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boo
       const change = updated && updated.totalGrosz !== agreed.deal.totalGrosz
         ? `Cena w sklepie ${agreed.deal.merchant} zmieniła się z ${old} na ${money(updated.totalGrosz)}.`
         : 'Warunki oferty się zmieniły.';
-      return { product, ...deny('TERMS_CHANGED', change + ' Porównaj oferty ponownie. Nie pobrano pieniędzy.', [
+      const blocked = deny('TERMS_CHANGED', change + ' Porównaj oferty ponownie. Nie pobrano pieniędzy.', [
         check('registry', 'Pierwotna oferta', agreed.deal.merchant + ' · ' + old, 'warn'),
         check('registry', 'Aktualna oferta', updated ? updated.merchant + ' · ' + money(updated.totalGrosz) : 'Wycofana', 'block'),
         check('policy', 'Zgoda', 'Potrzebna nowa zgoda', 'block'),
-      ]) };
+      ]);
+      if (product.title !== agreed.title) return blocked;
+      // Compare with today's price at the original store, never the obsolete quote or the user's limit.
+      if (!deal || deal.totalGrosz > Math.min(agreed.limitGrosz, balance)) {
+        return { ...blocked, product, signals: [laterChoice(product, agreed.limitGrosz, balance, updated)] };
+      }
+      return { ...blocked, product, signals: [offerLine(deal, updated)] };
     }
-    const blocked = funds(registry, actor, deal, agreed.limitGrosz);
-    if (blocked) return { ...blocked, product };
+    const blocked = funds(product, deal, agreed.limitGrosz, balance);
+    if (blocked) return blocked;
     const orderId = registry.purchase(actor, product, deal);
     return {
       decision: 'allow', reason: 'PURCHASED', writes: 3, product, signals: [],
