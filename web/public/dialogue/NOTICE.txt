@@ -1,0 +1,9 @@
+Encore Guard | Rozmowa demonstracyjna DE / PL
+Głosy syntetyczne: ElevenLabs (https://elevenlabs.io/), Eleven v4.
+Emily - Natural & Likable / Jonas - Deep, Clear.
+Oryginalny scenariusz i napisy przygotowane dla prototypu. 12.12.2026.
+
+Wyłącznie do niekomercyjnej demonstracji z oznaczeniem ElevenLabs.
+Nagrania nie są objęte licencją kodu aplikacji. Przed zastosowaniem komercyjnym
+zastąp ścieżki nagraniami z odpowiednimi prawami.
+https://elevenlabs.io/text-to-speech
