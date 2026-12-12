@@ -102,6 +102,23 @@
 .monitor .guard-detail .step-marker { width: 17px; height: 17px; margin-top: 2px; color: white; background: var(--tone) }
 .monitor-ticket { border-top: 1px solid var(--line); display: grid; gap: 4px; padding-top: 10px; color: var(--body); font-size: .94em }
 .monitor-ticket h3 { color: var(--ink) }
+.market-monitor { display: grid; gap: 6px; font-size: .94em; line-height: 1.27 }
+.market-monitor header, .market-row { display: flex; justify-content: space-between; gap: 6px; align-items: center }
+.market-monitor small, .market-row span { color: var(--body); font-size: .9em }
+.market-row { border: 1px solid var(--line); padding: 8px 10px; border-radius: 12px }
+.market-row[data-selected=true] { border-color: #69c2b5; background: #e7f8f3 }
+.market-row[data-blocked=true] { background: #fff3f1; border-color: #eeb1b0 }
+.market-row > div { display: flex; gap: 5px 8px; align-items: baseline; flex-wrap: wrap }
+.market-row b { color: #b63a00; letter-spacing: -.025em }
+.market-row[data-channel=OLX] b { color: #003e42; font-size: 1.23em; font-weight: 860; letter-spacing: -.06em }
+.market-row strong, .market-total strong { white-space: nowrap; font-variant-numeric: tabular-nums }
+.market-quote { padding: 9px 10px; background: var(--muted); border-radius: 12px; animation: monitor-in .3s var(--ease) both }
+.market-quote b { display: block; font-size: .9em; margin-bottom: 3px; color: var(--accent) }
+.market-quote[data-blocked=true] { color: #851932; background: #ffe4e4 }
+.market-quote[data-blocked=true] b { color: inherit }
+.market-total { display: grid; gap: 4px; grid-template-columns: minmax(0,1fr) max-content; color: #066043 }
+.market-total :nth-child(-n+2) { color: #951835 }
+.market-total strong { text-align: right }
 .monitor .trace-controls button:focus-visible { outline-offset: -2px }
 .monitor .step-name { display: grid; align-items: baseline; grid-template-columns: minmax(0,1fr) max-content; column-gap: 5px }
 .monitor .step-name small { font-size: 12px; color: var(--body); font-weight: 550 }

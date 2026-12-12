@@ -8,6 +8,7 @@ import { updateWallet } from './wallet.ts';
 import { negotiations } from './negotiation.ts';
 import { resale } from './resale.ts';
 import { showFinish } from './show.ts';
+import { mcpEndpoint } from './mcp.ts';
 
 const local = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
 type Context = ReturnType<typeof context>;
@@ -59,6 +60,7 @@ function send(res: ServerResponse, status: number, data: unknown) {
 
 export function api(primary: Registry, shop: Shop, site?: Site) {
   const regular = context(primary, shop);
+  const handleMcp = mcpEndpoint(shop.advisor);
   let presentation: Context | undefined;
   function isolated() {
     if (!presentation) {
@@ -70,6 +72,13 @@ export function api(primary: Registry, shop: Shop, site?: Site) {
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 8_000 }, async (req, res) => {
     try {
       if (!sameMachine(req)) throw new ClientError(403, 'Użyj lokalnej wersji aplikacji.');
+      if (req.url === '/mcp') {
+        if (req.method !== 'POST') {
+          res.setHeader('Allow', 'POST');
+          return send(res, 405, { error: 'Użyj żądania POST.' });
+        }
+        return await handleMcp(req, res, await readJson(req));
+      }
       if (site && !req.url?.startsWith('/api/')) return site(req, res);
       const url = req.url ?? '';
       const show = url.startsWith('/api/show/');

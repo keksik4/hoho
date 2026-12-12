@@ -20,6 +20,7 @@ import { productQuery, type WebFinder } from './web-search.ts';
 import type { PublicSearch } from './hosted-search.ts';
 import { findEvents } from './events.ts';
 import { compareBeforePayment, compareElsewhere } from './comparison.ts';
+import { publicAdvisor } from './advisor.ts';
 
 export type Safeguards = { visible: Visibility; checkOwnership: VerifyOwnership; consent: Consent };
 export const protections: Readonly<Safeguards> = Object.freeze({
@@ -63,6 +64,7 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
   webFinder?: WebFinder, events?: PublicSearch) {
   const traces = new TraceBus();
   return {
+    advisor: publicAdvisor(analyze, refresh, webFinder, events),
     ...forRegistry(registry, traces, analyze, guards, refresh, discover, webFinder, events),
     // Same analyzer, budget and shutdown hook. No shared prices, private records or pending approvals.
     forPresentation: (isolated: Registry) =>
@@ -135,7 +137,8 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
         if (intent.kind === 'ideas' && options && scope) {
           ranking = scope.conflict ? storeConflict(intent.form.limitGrosz)
             : await ideas(registry.prices, registry.snapshot(actor).wallet.items,
-              { ...options, stores: scope.stores, inspiration: intent.form }, refresh);
+              { ...options, stores: scope.stores, delivery: requestedDelivery(input.message),
+                shoeRequest: scope.request, inspiration: intent.form }, refresh);
         } else if (intent.kind === 'search' && options) {
           ranking = await search(registry.prices, intent, input.message, options, refresh);
         }

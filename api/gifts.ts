@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import type { GiftPlan, GiftUse, Item } from '../shared/shop.ts';
+import type { CatalogOffer, Deal, GiftPlan, GiftUse, Item } from '../shared/shop.ts';
+import { simulatedTotal } from '../shared/shipping.ts';
+import { money } from './checks.ts';
 import { reference, type PriceBook } from './market.ts';
 
 const amount = z.number().int().positive();
@@ -18,6 +20,46 @@ export function matchGift(items: Item[], merchant: string, totalGrosz: number): 
     itemId: best.id, merchant, version: best.version, valueGrosz: best.valueGrosz,
     appliedGrosz, remainingGrosz: best.valueGrosz - appliedGrosz, dueGrosz: totalGrosz - appliedGrosz,
   };
+}
+
+function terms(offer: CatalogOffer | Deal) {
+  // Public catalog offers share one simulated delivery time. At checkout the
+  // actual deal carries its own deadline, including for the local scenarios.
+  return 'store' in offer
+    ? { merchant: offer.store, total: simulatedTotal(offer), days: undefined,
+        fulfilment: offer.shippingGrosz === undefined ? 'unknown' : 'shipping', condition: offer.condition }
+    : { merchant: offer.merchant, total: offer.totalGrosz, days: offer.deliveryDays,
+        fulfilment: offer.fulfilment ?? 'shipping', condition: undefined };
+}
+
+// Break only exact ties at the first eligible position. Preserve the public
+// price order and never mutate the index or feed card preferences to a shop.
+export function preferGift<T extends CatalogOffer | Deal>(ordered: T[], cards: Item[], first = 0): T[] {
+  const lead = ordered[first];
+  if (!lead || !cards.length || first + 1 >= ordered.length) return ordered;
+  const base = terms(lead);
+  const covered = (merchant: string) => matchGift(cards, merchant, base.total)?.appliedGrosz ?? 0;
+  let winner = first;
+  let coverage = covered(base.merchant);
+  for (let i = first + 1; i < ordered.length && coverage < base.total; i++) {
+    const candidate = terms(ordered[i]!);
+    if (candidate.total !== base.total || candidate.days !== base.days ||
+        candidate.fulfilment !== base.fulfilment || candidate.condition !== base.condition) continue;
+    const value = covered(candidate.merchant);
+    if (value > coverage) {
+      winner = i;
+      coverage = value;
+    }
+  }
+  if (winner === first) return ordered;
+  const result = ordered.slice();
+  result[first] = ordered[winner]!;
+  result[winner] = lead;
+  return result;
+}
+
+export function giftPayment(gift: GiftUse) {
+  return gift.merchant + ' · po użyciu karty dopłata ' + money(gift.dueGrosz);
 }
 
 // A local scenario campaign. No merchant is asked to accept this code or promise a future price.

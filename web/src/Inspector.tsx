@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Check, ChevronDown, CircleAlert, EyeOff, Footprints, Gift, ListChecks, LoaderCircle, RotateCcw, ShieldCheck, ShieldX, Store, Ticket, X } from 'lucide-react'
 import type { CatalogItem, Item, Offer, Product, Snapshot } from '../../shared/shop.ts'
 import type { OfferSafety } from '../../shared/safety.ts'
@@ -27,6 +27,7 @@ type Props = {
   negotiation?: NegotiationProgress
   negotiating?: boolean
   tickets?: NegotiationProgress
+  showLatest?: boolean
 }
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -79,23 +80,28 @@ function Timeline({ items, paused, complete, live, failed }: {
 }) {
   const box = useRef<HTMLOListElement>(null)
   const reduced = useSyncExternalStore(subscribe, () => motion.matches)
-  const [limit, setLimit] = useState(1)
+  // Mounting a panel is an observation, never a request to replay a run.
+  const [limit, setLimit] = useState(() => items.length)
+  const [replay, setReplay] = useState(false)
+  const mounted = useRef(false)
   const [skip, setSkip] = useState(false)
-  const instant = paused || reduced || skip
+  const instant = paused || reduced || skip || (!replay && !!live)
   const shown = instant ? items.length : Math.min(items.length, limit)
   const advancing = shown < items.length
   const latest = items[shown - 1]
   useEffect(() => {
     if (!advancing) return
-    const handle = window.setTimeout(() => setLimit(n => n + 1), items.length > 14 ? 720 : 930)
+    const interval = replay ? 670 : Math.min(360, Math.max(100, 2350 / items.length))
+    const handle = window.setTimeout(() => setLimit(n => n + 1), interval)
     return () => clearTimeout(handle)
-  }, [advancing, items.length, limit])
+  }, [advancing, items.length, limit, replay])
   useEffect(() => {
     if (instant) setLimit(items.length)
   }, [instant, items.length])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = box.current
-    if (node) node.scrollTo({ top: node.scrollHeight, behavior: instant || still() ? 'instant' : 'smooth' })
+    if (node) node.scrollTo({ top: node.scrollHeight, behavior: !mounted.current || instant || still() ? 'instant' : 'smooth' })
+    mounted.current = true
   }, [shown, instant, latest?.label, latest?.value])
   return <div className="progress-log" data-instant={instant}>
     <div className="trace-controls row">
@@ -104,7 +110,7 @@ function Timeline({ items, paused, complete, live, failed }: {
       {!reduced && !paused && (advancing ? (
         <button onClick={() => setSkip(true)} type="button"><ListChecks />Pokaż całość</button>
       ) : complete && items.length > 1 && (
-        <button onClick={() => { setLimit(1); setSkip(false) }} type="button"><RotateCcw />Odtwórz</button>
+        <button onClick={() => { setLimit(1); setReplay(true); setSkip(false) }} type="button"><RotateCcw />Odtwórz</button>
       ))}
     </div>
     <ol className="stream" ref={box} tabIndex={0} aria-live="polite" aria-label="Przebieg zadania"
@@ -168,7 +174,7 @@ function currentItem({ result, family, focusItem }: Operation) {
   return previewItem(result, family.active && !result?.catalog ? undefined : focusItem)
 }
 
-function Sources({ step, operation, offer, gift, paused, trace, storeIndex }: Props & { storeIndex?: number }) {
+function Sources({ step, operation, offer, gift, paused, trace, storeIndex, showLatest }: Props & { storeIndex?: number }) {
   const { result, phase, family, error } = operation
   const [localIndex, setIndex] = useState(0)
   const index = storeIndex ?? localIndex
@@ -180,7 +186,7 @@ function Sources({ step, operation, offer, gift, paused, trace, storeIndex }: Pr
   const note = privateProfile ? 'Imię i opis pozostają na tym urządzeniu.' : model ? 'AI nie ma dostępu do portfela.' : ''
   const listing = !!item && (!!item.controlAd || !!item.offers[index]?.safety)
   return <>
-    {item && storeIndex === undefined && <StorePreview item={item} paused={paused || reading} onOfferChange={setIndex} />}
+    {item && storeIndex === undefined && <StorePreview item={item} showLatest={showLatest} paused={paused || reading} onOfferChange={setIndex} />}
     <Heading left />
     {listing && <div className="listing-checks">
       <ListingChecks item={item} index={index} reading={setReading} />
@@ -202,12 +208,32 @@ function Sources({ step, operation, offer, gift, paused, trace, storeIndex }: Pr
   </>
 }
 
+function MarketMonitor({ market }: { market: NonNullable<NegotiationProgress['market']> }) {
+  const { messages, markets, seller, risk, stage } = market
+  const latest = messages.at(-1)
+  return <section className="market-monitor" aria-label="Porównanie ogłoszeń" data-stage={stage}>
+    <header><strong>{market.title}</strong><small>Symulacja</small></header>
+    {markets?.map(ad => <div className="market-row" key={ad.channel} data-channel={ad.channel}
+      data-selected={ad.channel === 'OLX'} data-blocked={ad.channel === 'OLX' && !!risk}>
+      <div><b>{ad.channel}</b><span>{ad.seller}</span></div>
+      <strong>{pln(ad.askingGrosz)}</strong>
+    </div>)}
+    {latest && <div className="market-quote" key={messages.length} data-blocked={!!risk} role="status">
+      <b>{latest.from === 'buyer' ? 'Wysłano na OLX' : seller + ' na OLX'}</b>
+      <p>{latest.text}</p>
+    </div>}
+    {risk && <div className="market-total"><span>Razem na OLX</span><strong>{pln(risk.totalGrosz)}</strong>
+      <span>{risk.merchant} · nowy</span><strong>{pln(risk.priceGrosz)}</strong></div>}
+  </section>
+}
+
 function LocalProgress({ side, negotiating, negotiation, tickets, paused }: Props) {
   const progress = negotiating ? negotiation : tickets
   if (!progress) return <Waiting busy text="Czekam na rozpoczęcie negocjacji" />
   const { steps, summary, checks, busy } = progress
   return side === 'sources' ? <>
-    {negotiating && <p className="monitor-note">Symulacja negocjacji</p>}
+    {progress.market ? <MarketMonitor market={progress.market} />
+      : negotiating && <p className="monitor-note">Symulacja negocjacji</p>}
     {busy && <Waiting busy text="Sprawdzam warunki" />}
     <Evidence checks={checks} />
   </> : <>
@@ -280,7 +306,7 @@ function MobileInspector(props: Props) {
     {item && !!stores && <aside id={id + 'store'} className="monitor mobile-store" aria-label="Podgląd źródła"
       aria-hidden={selected !== 'store'} inert={selected !== 'store'}>
       <div className="monitor-body">
-        <StorePreview item={item} paused={props.paused || selected !== 'store'} onOfferChange={setStoreIndex} />
+        <StorePreview item={item} showLatest={props.showLatest} paused={props.paused || selected !== 'store'} onOfferChange={setStoreIndex} />
       </div>
     </aside>}
     <Panel {...props} id={id + 'sources'} side="sources" active={selected === 'sources'} storeIndex={storeIndex} />
@@ -290,6 +316,12 @@ function MobileInspector(props: Props) {
 
 export function Inspector(props: Props) {
   const mobile = useSyncExternalStore(onResize, () => narrow.matches)
-  if (mobile) return props.active && props.side === 'sources' ? <MobileInspector {...props} /> : null
-  return <Panel {...props} />
+  const id = props.operation.result?.evidence.id
+  const [hiddenResult, rememberHidden] = useState<string>()
+  useLayoutEffect(() => {
+    if (!props.active) rememberHidden(id)
+  }, [props.active, id])
+  const showLatest = !!id && hiddenResult === id
+  if (mobile) return props.active && props.side === 'sources' ? <MobileInspector {...props} showLatest={showLatest} /> : null
+  return <Panel {...props} showLatest={showLatest} />
 }

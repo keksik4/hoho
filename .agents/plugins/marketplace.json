@@ -1,0 +1,11 @@
+{
+  "name": "shohop-local",
+  "plugins": [
+    {
+      "name": "shohop",
+      "source": { "source": "local", "path": "./plugins/shohop" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

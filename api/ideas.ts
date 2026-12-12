@@ -1,13 +1,16 @@
-import type { CatalogItem, CatalogOffer, GiftInterest, GiftUse, Intent, Item, Result } from '../shared/shop.ts';
+import type { CatalogItem, CatalogOffer, GiftInterest, GiftUse, Inspiration, Intent, Item, Result } from '../shared/shop.ts';
 import { check, money } from './checks.ts';
 import { ClientError } from './contracts.ts';
-import { matchGift } from './gifts.ts';
+import { matchGift, preferGift } from './gifts.ts';
 import { market, publicProduct, selection, type Category, type PriceBook } from './market.ts';
 import type { Refresh } from './public-prices.ts';
-import { petFor, petType } from './search.ts';
+import { petFor, petType, shoeFilter } from './search.ts';
 import { byOfferPrice, mixedShippingNotice } from '../shared/shipping.ts';
 
-type Options = Extract<Intent, { kind: 'assist' }>;
+type Options = Extract<Intent, { kind: 'assist' }> & {
+  delivery?: 'any' | 'known' | 'free';
+  shoeRequest?: string;
+};
 type Match = Omit<Result, 'evidence'> & { reason: 'CATALOG_MATCH' | 'NO_MATCH'; writes: 0 };
 
 // A category must have a concrete use for the selected interest. No unrelated filler.
@@ -18,7 +21,7 @@ const uses: Record<GiftInterest, Partial<Record<Category, string>>> = {
   travel: { backpack: 'Na bagaż podręczny', powerbank: 'Do ładowania telefonu w trasie',
     bottle: 'Na napój w podróży', headphones: 'Do słuchania w pociągu' },
   sport: { bottle: 'Na wodę na trening', smartwatch: 'Na trening z zegarkiem',
-    bike: 'Na wycieczki rowerowe', backpack: 'Na rzeczy na trening' },
+    bike: 'Na wycieczki rowerowe', backpack: 'Na rzeczy na trening', shoes: 'Obuwie sportowe' },
   gaming: { boardgame: 'Do wspólnej gry przy stole', mouse: 'Do sterowania w grach na komputerze',
     keyboard: 'Do grania na komputerze', monitor: 'Do stanowiska gracza', headphones: 'Do słuchania dźwięku z gry' },
   home: { mug: 'Do porannej kawy w domu', lamp: 'Do oświetlenia biurka',
@@ -32,6 +35,43 @@ const uses: Record<GiftInterest, Partial<Record<Category, string>>> = {
 
 function suits(tag: GiftInterest, item: CatalogItem) {
   return item.category === 'pets' ? petFor(item) === tag : !!uses[tag][item.category as Category];
+}
+
+// Defaults are for an empty profile only. Explicit interests and product
+// requests are never replaced with an age-based list.
+const general: Record<NonNullable<Inspiration['ageGroup']>, { interests: GiftInterest[]; focus: Category[] }> = {
+  child: { interests: ['gaming', 'music', 'reading'], focus: ['boardgame', 'book', 'headphones'] },
+  teen: { interests: ['music', 'gaming', 'tech'], focus: ['headphones', 'boardgame', 'speaker'] },
+  adult: { interests: ['home', 'travel'], focus: ['mug', 'bottle', 'blanket', 'powerbank'] },
+  senior: { interests: ['reading', 'home'], focus: ['book', 'lamp', 'blanket'] },
+};
+
+function profileFilter({ inspiration, shoeRequest = '' }: Options) {
+  const profile = inspiration?.mode === 'ideas' ? inspiration : undefined;
+  const shoes = shoeFilter(shoeRequest);
+  const age = /\b(?:dziec|junior|nastolat|mlodziez|dorosl|niemowl|dziewcz|chlop|dla biegacz|damsk|mesk)/.test(shoeRequest)
+    ? undefined : profile?.ageGroup;
+  const gender = /\b(?:damsk|mesk|kobiec|dla (?:biegacz|kobiet|mezczyzn|pan|dziewcz|chlop))/.test(shoeRequest)
+    ? undefined : profile?.gender;
+  return (item: CatalogItem) => {
+    if (item.category === 'shoes' && !shoes(item)) return false;
+    if (!profile) return true;
+    const text = [item.title, ...item.features].join(' ').toLowerCase();
+    const junior = /dzieci|najmłodsz|junior|młodzież/.test(text);
+    if (age === 'child') {
+      if (/dorosł|18\+|kryminał|romans/.test(text)) return false;
+      if (['headphones', 'shoes', 'bike'].includes(item.category) && !junior) return false;
+      if (item.category === 'boardgame' && !item.features.some(f => /^Od \d+ lat/.test(f))) return false;
+      if (!profile.interests.length && !general.child.focus.includes(item.category as Category)) return false;
+    }
+    if ((age === 'adult' || age === 'senior') && junior) return false;
+    if (age === 'teen' && junior && !/młodzież/.test(text)) return false;
+    if (item.category === 'shoes' || item.category === 'bike') {
+      if (gender === 'female' && /męsk|chłopc/.test(text)) return false;
+      if (gender === 'male' && /damsk|dziewcz/.test(text)) return false;
+    }
+    return true;
+  };
 }
 
 type Candidate = {
@@ -54,12 +94,15 @@ function family(item: CatalogItem) {
 function inventory(book: PriceBook, profiles: GiftInterest[][], options: Options, limit: number) {
   const relevant = [...new Set(profiles.flat())];
   const stores = new Set(options.stores);
+  const delivery = options.delivery ?? 'any';
+  const fits = profileFilter(options);
   const counts = new Map<string, number>();
   const candidates: Candidate[] = [];
   for (const product of market) {
-    if (!relevant.some(tag => suits(tag, product))) continue;
+    if (!relevant.some(tag => suits(tag, product)) || !fits(product)) continue;
     const valid = book.offers(product).filter(offer =>
-      (!stores.size || stores.has(offer.store)) && (offer.condition === 'new' || options.includeUsed));
+      (!stores.size || stores.has(offer.store)) && (offer.condition === 'new' || options.includeUsed) &&
+      (delivery === 'any' || (delivery === 'free' ? offer.shippingGrosz === 0 : offer.shippingGrosz !== undefined)));
     if (!valid.length) continue;
     for (const { store } of valid) counts.set(store, (counts.get(store) ?? 0) + 1);
 
@@ -176,14 +219,16 @@ export async function ideas(book: PriceBook, cards: Item[], options: Options, re
   const form = options.inspiration;
   if (!form) throw new ClientError(400, 'Wybierz zainteresowania i ustaw limit na osobę.');
   const { limitGrosz, interests, others = [] } = form;
-  const profiles = [interests, ...others];
+  const fallback = form.mode === 'ideas' && !interests.length ? general[form.ageGroup ?? 'adult'] : undefined;
+  const profiles = [fallback?.interests ?? interests, ...others];
+  const focus = fallback && !form.focus?.[0]?.length ? [fallback.focus] : form.focus;
   let { candidates, sources } = inventory(book, profiles, options, limitGrosz);
 
   let refreshed = 0;
   let unavailable = false;
   if (refresh && candidates.length) {
     // Public price requests must not depend on the user's card balances or merchants.
-    const shortlist = assign(profiles, candidates, [], form.focus).flatMap(p => p.picks.map(pick => pick.candidate.first))
+    const shortlist = assign(profiles, candidates, [], focus).flatMap(p => p.picks.map(pick => pick.candidate.first))
       .filter(o => o.condition === 'new').slice(0, 6);
     if (shortlist.length) {
       let readings: Awaited<ReturnType<Refresh>> | undefined;
@@ -193,7 +238,13 @@ export async function ideas(book: PriceBook, cards: Item[], options: Options, re
     }
   }
 
-  const people = assign(profiles, candidates, cards, form.focus);
+  // Only after refreshing public quotes may the wallet break ties.
+  const personalized = candidates.map(candidate => {
+    const offers = preferGift(candidate.item.offers, cards);
+    return offers === candidate.item.offers ? candidate
+      : { ...candidate, first: offers[0]!, item: { ...candidate.item, offers } };
+  });
+  const people = assign(profiles, personalized, cards, focus);
   const items = people.flatMap(({ personIndex, picks }) => picks.map(pick => ({
     ...pick.candidate.item,
     suggestion: { personIndex, reason: reason(pick), ...(pick.gift ? { gift: pick.gift } : {}) },
@@ -201,6 +252,10 @@ export async function ideas(book: PriceBook, cards: Item[], options: Options, re
   const missing = people.filter(p => !p.picks.length).map(p => p.personIndex + 1);
   const matchedCard = items.some(item => item.suggestion.gift);
   const signals: string[] = [];
+  if (form.mode === 'ideas' && form.ageGroup === 'child' && items.length) {
+    signals.push('Przed wyborem sprawdź oznaczenie wieku przy produkcie.');
+  }
+  if (items.some(item => item.category === 'shoes')) signals.push('Rozmiar i dostępność butów sprawdź w sklepie.');
   if (unavailable) signals.push('Nie udało się odświeżyć cen. Sprawdź datę odczytu przy ofercie.');
   if (items.some(item => item.offers.some(o => o.shippingGrosz === undefined))) {
     signals.push(mixedShippingNotice);

@@ -5,7 +5,7 @@ import type { Check, Deal, Product, Purchase, Receipt, Result, Transfer } from '
 import { budgetCheck, check, money } from './checks.ts';
 import { findings, type Assessment } from './claude.ts';
 import { ClientError, user } from './contracts.ts';
-import { giftPlanFor, giftPlanSchema, giftUseSchema, matchGift } from './gifts.ts';
+import { giftPayment, giftPlanFor, giftPlanSchema, giftUseSchema, matchGift, preferGift } from './gifts.ts';
 import { ratingSchema } from './market.ts';
 import type { Registry, Session } from './repository.ts';
 import { checkedProduct } from './safety.ts';
@@ -49,13 +49,23 @@ const delivery = (d: Deal) => deliveryUnknown(d)
   ? check('registry', 'Dostawa', 'Koszt i termin do sprawdzenia w sklepie', 'warn')
   : check('registry', 'Dostawa', money(d.shippingGrosz) + ' · symulacja ' + days(d.deliveryDays), 'pass');
 
-// Time limits apply only to the local scenario, never to a merchant's actual delivery time.
-function select(product: Product, maxDays: number | null) {
-  const selected = product.deals.find(d => maxDays === null || d.deliveryDays <= maxDays);
-  if (!selected) return;
+// Always rebuild the same choice at quote and confirmation. Time limits refer
+// to the local simulation, never to a merchant's actual delivery time.
+function purchaseChoice(registry: Registry, actor: Session, id: string, maxDays: number | null) {
+  const source = registry.products(actor.space).find(p => p.id === id) ?? checkedProduct(id, registry.prices);
+  if (!source) return;
+  const cards = registry.snapshot(actor).wallet.items.filter(i => i.kind === 'gift');
+  const first = source.deals.findIndex(d => maxDays === null || d.deliveryDays <= maxDays);
+  if (first < 0) return { product: source, cards, deal: undefined };
+  const deals = preferGift(source.deals, cards, first);
+  // Do not copy optional metadata from the old lead (rating, URL, photo).
+  const product = deals === source.deals ? source : {
+    id: source.id, title: source.title, ...(source.referenceId ? { referenceId: source.referenceId } : {}),
+    deals, ...deals[0]!,
+  };
   // The display assessment is recalculated, never stored as part of the user's consent.
-  const { safety: _display, ...deal } = selected;
-  return deal;
+  const { safety: _display, ...deal } = deals[first]!;
+  return { product, cards, deal };
 }
 
 const arrival = (a: Deal, b: Deal) => Number(deliveryUnknown(a)) - Number(deliveryUnknown(b))
@@ -105,11 +115,10 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
   agreed: Terms; product?: Product; summary: string; checks: Check[]; signals: string[];
 } | Decision {
   if (intent.kind === 'buy') {
-    const product = registry.products(actor.space).find(p => p.id === intent.productId)
-      ?? checkedProduct(intent.productId, registry.prices);
-    if (!product) return deny('OUTSIDE_MARKET', 'Wybierz produkt z katalogu sklepów.');
     const maxDeliveryDays = intent.maxDeliveryDays ?? null;
-    const deal = select(product, maxDeliveryDays);
+    const choice = purchaseChoice(registry, actor, intent.productId, maxDeliveryDays);
+    if (!choice) return deny('OUTSIDE_MARKET', 'Wybierz produkt z katalogu sklepów.');
+    const { product, cards, deal } = choice;
     if (!deal) {
       return {
         ...deny('UNAVAILABLE', 'W symulacji nie ma dostawy w tym terminie.',
@@ -119,7 +128,6 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
     }
     const blocked = overBudget(product, deal, intent.limitGrosz);
     if (blocked) return blocked;
-    const cards = registry.snapshot(actor).wallet.items.filter(i => i.kind === 'gift');
     const gift = matchGift(cards, deal.merchant, deal.totalGrosz);
     const cost = deliveryUnknown(deal) ? `Cena produktu ${money(deal.baseGrosz)}. ${shippingNotice}`
       : `Razem ${money(deal.totalGrosz)}. Dostawa ${deal.shippingGrosz ? 'za ' + money(deal.shippingGrosz) : 'bez opłat'}. Termin w symulacji to ${days(deal.deliveryDays)}.`;
@@ -131,7 +139,7 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
         check('registry', 'Porównane sklepy', `${product.deals.length} · wybrano ${deal.merchant}`, 'pass'),
         delivery(deal), budgetCheck(deal.totalGrosz, intent.limitGrosz),
         ...cards.map(card => check('registry', 'Karta ' + card.title,
-          card.id === gift?.itemId ? 'Pasuje · do dopłaty ' + money(gift.dueGrosz)
+          card.id === gift?.itemId ? giftPayment(gift)
             : card.merchant === deal.merchant ? 'Wybrano korzystniejszą kartę' : 'Inny sklep',
           card.id === gift?.itemId ? 'pass' : 'warn')),
       ],
@@ -182,10 +190,9 @@ function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boo
       throw new ClientError(400, method === 'gift' ? 'Wybierz sposób pokrycia pozostałej kwoty.'
         : 'Karta pokrywa cały zakup. Potwierdź użycie karty podarunkowej.');
     }
-    const product = registry.products(actor.space).find(p => p.id === agreed.productId)
-      ?? checkedProduct(agreed.productId, registry.prices);
-    if (!product) return deny('UNAVAILABLE', 'Produkt jest niedostępny. Porównaj oferty ponownie.');
-    const deal = select(product, agreed.maxDeliveryDays);
+    const choice = purchaseChoice(registry, actor, agreed.productId, agreed.maxDeliveryDays);
+    if (!choice) return deny('UNAVAILABLE', 'Produkt jest niedostępny. Porównaj oferty ponownie.');
+    const { product, deal } = choice;
     // Compare every term, including the individual price components, even if the total still fits.
     if (!deal || product.title !== agreed.title || !isDeepStrictEqual(comparable(deal), comparable(agreed.deal))) {
       const updated = product.deals.find(d => d.dealId === agreed.deal.dealId);
