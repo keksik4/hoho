@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CirclePercent, CornerDownLeft, Gift, Headphones, Link2, WalletCards } from 'lucide-react'
+import { CirclePercent, CornerDownLeft, Gift, Link2, WalletCards } from 'lucide-react'
 import type { ChristmasPlan } from './checkout.ts'
 import { GlassActionButton } from './glass/controls.tsx'
 import { pln } from './logic.ts'
@@ -23,7 +23,7 @@ function ProductThumbnail({ plan }: { plan: ChristmasPlan }) {
       {plan.imageUrl && !unavailable
         ? <img src={plan.imageUrl} alt={plan.title} referrerPolicy="no-referrer" decoding="async"
             onError={() => setUnavailable(true)} />
-        : <><Headphones aria-hidden="true" /><span>Brak zdjęcia</span></>}
+        : <span>Brak zdjęcia</span>}
     </div>
   )
 }

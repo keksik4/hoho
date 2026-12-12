@@ -35,9 +35,15 @@
   align-items: center;
   gap: 11px 16px;
 }
-.neg-listing .neg-speaker { display: block; width: 100%; height: auto; transform: rotate(-3deg) }
-.neg-speaker-body { transform-origin: 50% 50%; transition: transform .53s var(--spring) }
-.neg-listing:hover .neg-speaker-body { transform: translateY(-4px) rotate(3deg) }
+.neg-photo {
+  background: white; border-radius: 17px; padding: 6px; margin: 0;
+  display: grid; justify-items: center; gap: 2px; min-width: 0;
+}
+.neg-photo img { width: 100%; height: clamp(60px,10svh,98px); object-fit: contain; transition: transform .42s var(--spring) }
+.neg-photo:hover img { transform: scale(1.05) }
+.neg-photo figcaption { color: var(--body); text-align: center; font-size: 11px; line-height: 1.15 }
+.neg-photo a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 2px }
+.neg-description:first-child { grid-column: 1 / -1 }
 .neg-description { display: grid; gap: 4px; font-size: 14px; color: var(--body) }
 .neg-description b { font-weight: 680; color: var(--ink) }
 .neg-name { justify-content: space-between; flex-wrap: wrap; color: var(--ink) }
@@ -123,7 +129,7 @@
 @container negotiation (min-width: 730px) {
   .neg-layout { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 5cqi; padding-block: 22px; align-items: center }
   .neg-listing { grid-template-columns: minmax(0, 1fr); gap: 16px }
-  .neg-listing .neg-speaker { margin-inline: auto; width: min(95%, 285px) }
+  .neg-photo img { height: clamp(124px,23svh,264px) }
   .neg-name h2 { font-size: 30px }
   .neg-prices dt { font-size: 12px }
 }
@@ -166,8 +172,6 @@
   .app[data-inside=true] .bench:has(.negotiation) > .user-view { order: -1 }
 }
 .negotiation[data-paused=true] * { animation: none; transition: none }
-.negotiation[data-paused=true] .neg-speaker-body { transform: none }
 @media (prefers-reduced-motion: reduce) {
   .negotiation * { animation: none !important; transition: none !important }
-  .negotiation .neg-speaker-body { transform: none }
 }
