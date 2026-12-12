@@ -169,7 +169,8 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
     <div role="status" aria-atomic="true" className="radio-lines">
       <div key={clip.id} className="captions">
         <span className="sr-only">{clip.speaker === 'guide' ? 'sHoHop' : 'Leo'}</span>
-        <p lang={language()}>{t(clip.pl, clip.en)}</p>
+        <p lang="pl">{clip.pl}</p>
+        {language() === 'en' && <p lang="en">{clip.en}</p>}
       </div>
     </div>
     <div className="radio-foot">
