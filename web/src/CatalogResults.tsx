@@ -91,9 +91,10 @@ function Price({ offer }: { offer: CatalogOffer }) {
   return (
     <div className="catalog-price">
       <strong>{money(total(offer))}</strong>
+      {offer.coupon && <span className="catalog-saving">sHoHop · {offer.coupon.code} · −{money(offer.coupon.discountGrosz)}</span>}
       <span>{shipping === undefined ? t('Nie podano kosztu dostawy', 'Delivery cost unknown')
         : shipping === 0 ? t('Darmowa dostawa', 'Free delivery')
-          : money(offer.priceGrosz) + ' + ' + money(shipping) + t(' dostawy', ' delivery')}</span>
+          : money(offer.priceGrosz - (offer.coupon?.discountGrosz ?? 0)) + ' + ' + money(shipping) + t(' dostawy', ' delivery')}</span>
     </div>
   )
 }

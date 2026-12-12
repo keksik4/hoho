@@ -121,22 +121,38 @@ export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
     const allowed = merchants.filter(s => !stores?.length || stores.includes(s));
     if (!allowed.length || signal?.aborted) return;
     const hosts = new Map(allowed.map(s => [shops[s]!, s]));
-    const hits = await search(query, [...hosts.keys()].map(h => h.replace(/^www\./, '')));
+    const domains = [...hosts.keys()].map(h => h.replace(/^www\./, ''));
+    const hits = await search(query, domains);
     if (signal?.aborted) return;
     const selected = new Map<string, string>();
     const perShop = new Map<string, number>();
-    for (const hit of hits) {
-      const url = productUrl(hit.url);
-      if (!url || !hosts.has(url.hostname) || selected.has(url.href)) continue;
-      const count = perShop.get(url.hostname) ?? 0;
-      if (count >= 4) continue;
-      selected.set(url.href, hit.title);
-      perShop.set(url.hostname, count + 1);
-      if (selected.size === 15) break;
+    function collect(rows: typeof hits) {
+      for (const hit of rows) {
+        if (selected.size >= 24) break;
+        const url = productUrl(hit.url);
+        if (!url || !hosts.has(url.hostname) || selected.has(url.href)) continue;
+        const count = perShop.get(url.hostname) ?? 0;
+        if (count >= 4) continue;
+        selected.set(url.href, hit.title);
+        perShop.set(url.hostname, count + 1);
+      }
+    }
+    collect(hits);
+    // For narrow result sets, ask a disjoint set of shops for the same
+    // public product. Never expand a buyer's explicit shop allowlist.
+    const remaining = domains.filter(domain => !perShop.has(domain) && !perShop.has('www.' + domain));
+    if (perShop.size > 0 && perShop.size < 3 && remaining.length && !signal?.aborted) {
+      const extra = await search(query, remaining).catch(() => []);
+      if (signal?.aborted) return;
+      collect(extra.filter(hit => {
+        const url = productUrl(hit.url);
+        return !!url && remaining.includes(url.hostname.replace(/^www\./, ''));
+      }));
     }
     const now = Date.now();
     for (const [k, item] of cache) if (now >= item.expires) cache.delete(k);
-    const products = await Promise.all([...selected].map(async ([url, label]) => {
+    const read = async ([url, label]: [string, string]) => {
+      if (signal?.aborted) return;
       const current = cache.get(url)?.product;
       const result = current ?? await get(url, host => hosts.get(host), signal).catch(() => undefined);
       if (!result || signal?.aborted || result.offer.url !== url ||
@@ -150,7 +166,13 @@ export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
         cache.set(url, { product: result, expires: Date.now() + 5 * 60_000 });
       }
       return result;
-    }));
+    };
+    // Limit simultaneous page reads even when two searches return many SKUs.
+    const queue = [...selected];
+    const products: Array<WebOffer | undefined> = [];
+    for (let i = 0; i < queue.length && !signal?.aborted; i += 6) {
+      products.push(...await Promise.all(queue.slice(i, i + 6).map(read)));
+    }
     if (signal?.aborted) return;
     const found = products.filter((p): p is WebOffer => !!p)
       .sort((a, b) => byOfferPrice(a.offer, b.offer) || Number(!!b.offer.imageUrl) - Number(!!a.offer.imageUrl));

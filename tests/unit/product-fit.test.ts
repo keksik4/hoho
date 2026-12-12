@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { PriceBook, reference, type Category } from '../../api/market.ts';
+import { market, PriceBook, reference, type Category } from '../../api/market.ts';
 import { rankForProfile } from '../../api/productFit.ts';
 import type { Refresh } from '../../api/public-prices.ts';
 import { enrichMatch } from '../../api/recommendation.ts';
@@ -80,7 +80,11 @@ test('preferences distinguish four uses for the same product using published att
     assert.match(result.first!.suggestion!.reason, why);
     assert.doesNotMatch(result.explanation, /najtani|wodoodpor|opóźnie/i);
     assert.deepEqual(result.sources, standard.sources);
-    assert.equal(result.total, standard.total);
+    const junior = market.filter(p => p.category === 'headphones' && /junior|dzieci/i.test(p.title) &&
+      p.offers.some(o => o.condition === 'new' && simulatedTotal(o) <= 40_000));
+    assert.ok(junior.length > 0);
+    assert.equal(result.total, standard.total - junior.length);
+    assert.ok(result.items.every(item => !junior.some(p => p.id === item.id)));
     assert.ok(standard.first!.offers[0]!.priceGrosz < result.first!.offers[0]!.priceGrosz);
   }
   const again = await find('Słuchawki', undefined, { limit: 40_000 });

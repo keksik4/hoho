@@ -52,6 +52,10 @@ export function PaymentSummary({ method, deal, credit, story = false }: {
     <div className="payment-summary" data-testid="payment-summary" aria-live="polite">
       <dl>
         <div><dt>{t('Sklep', 'Store')}</dt><dd>{deal.merchant}</dd></div>
+        {deal.coupon && <>
+          <div><dt>{t('Cena w sklepie', 'Listed price')}</dt><dd>{pln(deal.coupon.originalGrosz)}</dd></div>
+          <div><dt>sHoHop · {deal.coupon.code}</dt><dd>−{pln(deal.coupon.discountGrosz)}</dd></div>
+        </>}
         <div><dt>{deliveryUnknown(deal) ? t('Cena bez dostawy', 'Price before delivery') : t('Cena z dostawą', 'Price with delivery')}</dt><dd>{pln(deal.totalGrosz)}</dd></div>
         {credit && <>
           <div><dt>{t('Karta', 'Gift card')} {credit.merchant} · {credit.itemId}</dt><dd>−{pln(credit.appliedGrosz)}</dd></div>
@@ -77,6 +81,7 @@ export function ReceiptCard({ receipt, details = false, story = false }: { recei
       </div>
       <p>{serverText(receipt.title)} · {receipt.url ? <a href={receipt.url} target="_blank" rel="noopener noreferrer">{receipt.merchant}</a> : receipt.merchant}</p>
       <dl>
+        {receipt.coupon && <div><dt>sHoHop · {receipt.coupon.code}</dt><dd>−{pln(receipt.coupon.discountGrosz)}</dd></div>}
         {credit && <>
           <div><dt>{t('Zapłacono kartą', 'Paid with card')} {credit.itemId}</dt><dd>{pln(credit.appliedGrosz)}</dd></div>
           <div><dt>{t('Na karcie pozostało', 'Card balance')}</dt><dd>{pln(credit.remainingGrosz)}</dd></div>

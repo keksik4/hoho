@@ -16,6 +16,23 @@ function card(url: string, title: string, priceGrosz = 10_000, brand = 'Philips'
   return { title, brand, offer: { store: 'Komputronik', url, priceGrosz, checkedAt: '2026-12-12', condition: 'new' } };
 }
 const toaster = 'toster Philips HD2581';
+
+test('drugie wyszukanie obejmuje wyłącznie dozwolone sklepy spoza pierwszej listy', async () => {
+  const calls: string[][] = [];
+  const mm = 'https://mediamarkt.pl/pl/product/_gofrownica-1234567.html';
+  const find = webProducts(async (query, domains) => {
+    assert.equal(query, 'gofrownica');
+    calls.push(domains);
+    return [{ url: calls.length > 1 ? mm : link(1), title: 'Gofrownica' }];
+  }, async url => {
+    const item = card(url, 'Gofrownica Philips', url === mm ? 10_099 : 11_099);
+    if (url === mm) item.offer.store = 'MediaMarkt';
+    return item;
+  });
+  const result = await find('gofrownica', new PriceBook(), { stores: ['Komputronik', 'MediaMarkt'] });
+  assert.deepEqual(calls, [['komputronik.pl', 'mediamarkt.pl'], ['mediamarkt.pl']]);
+  assert.deepEqual(result?.catalog?.items[0]?.offers.map(o => o.store), ['MediaMarkt', 'Komputronik']);
+});
 const item = 'Philips HD2581/00 biały';
 const label = item + ' (Toster)';
 

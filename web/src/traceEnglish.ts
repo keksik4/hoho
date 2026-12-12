@@ -1,6 +1,10 @@
 // Translate only the labels and complete value formats emitted by the server.
 // Names, quotations and identifiers are not input for a general text replacer.
 const messages = new Map<string, string>([
+  ['Kod sHoHop', 'sHoHop code'],
+  ['Telewizor, television, TV (nie uchwyt, pilot ani akcesoria)', 'Television'],
+  ['Rolki do jazdy, łyżworolki, inline skates', 'Inline skates'],
+  ['Biurko do pracy, do komputera lub gamingowe, desk', 'Desk'],
   ['Sesja', 'Session'],
   ['Uprawnienia sprawdzone', 'Permissions checked'],
   ['Przerwano', 'Stopped'],

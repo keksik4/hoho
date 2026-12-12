@@ -49,6 +49,7 @@ export function enrichMatch(ranking: Match, book: PriceBook, items: Item[], chri
     match.explanation = 'Przy tej samej cenie polecam ' + best.store + ' · ' + amount + '. Możesz użyć swojej karty.';
   }
   const checks = [...match.checks ?? [], check('registry', 'Wariant', product.title, 'pass'), ...reviews(offers),
+    ...(best.coupon ? [check('policy', 'Kod sHoHop', best.coupon.code + ' · −' + money(best.coupon.discountGrosz), 'pass')] : []),
     check('registry', best.store, best.shippingGrosz === undefined ? 'Dostawa do sprawdzenia' :
       best.shippingGrosz === 0 ? 'Darmowa dostawa' : 'Dostawa ' + money(best.shippingGrosz),
       best.shippingGrosz === undefined ? 'warn' : 'pass')];

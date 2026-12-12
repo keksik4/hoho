@@ -84,8 +84,11 @@ test('typ biurka ma potwierdzenie w opisie, również gdy model pominął wymaga
   assert.deepEqual(electric.map(i => i.id), ['ikea-trotten-s39621881']);
   assert.deepEqual(await find('Regulowane biurko MICKE', 60_000, ['regulowane']), []);
   assert.deepEqual(await find('Blat do biurka MICKE', 60_000), []);
-  assert.deepEqual(await find('Biurko narożne IKEA', 54_899), []);
-  assert.deepEqual((await find('Biurko narożne IKEA', 54_900)).map(i => i.id), ['ikea-kjellarne-20613678']);
+  assert.deepEqual(await find('Biurko narożne IKEA', 52_899), []);
+  const [corner] = await find('Biurko narożne IKEA', 52_900);
+  assert.equal(corner?.id, 'ikea-kjellarne-20613678');
+  assert.equal(corner?.offers[0]?.priceGrosz, 54_900);
+  assert.equal(corner?.offers[0]?.coupon?.discountGrosz, 2_000);
 });
 
 test('wymiary pozostają ograniczeniem nawet przy znaku mnożenia i oddzielnych limitach', async () => {

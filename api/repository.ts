@@ -361,6 +361,7 @@ export class Registry {
     const id = 'Z' + String(Number(count!.n) + 1).padStart(3, '0');
     const receipt: Receipt = {
       orderId: id, merchant: deal.merchant, title: product.title, totalGrosz: price,
+      ...(deal.coupon ? { coupon: deal.coupon } : {}),
       ...(deal.url && publicSources.get(deal.url) === deal.merchant &&
         product.deals.some(d => d.dealId === deal.dealId && d.url === deal.url) ? { url: deal.url } : {}),
       paidAt: new Date().toISOString(), method, simulated: true, ...(used ? { gift: used } : {}),

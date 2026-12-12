@@ -4,6 +4,7 @@ import { check, money } from './checks.ts';
 import { catalogStores, categories, market, selection, type PriceBook } from './market.ts';
 import { rankForProfile } from './productFit.ts';
 import { deskFilter } from './deskFit.ts';
+import { tvFilter } from './tvFit.ts';
 import type { Refresh } from './public-prices.ts';
 import type { SearchIntent } from './routing.ts';
 import { byOfferPrice, mixedShippingNotice, shippingNotice, simulatedTotal as total } from '../shared/shipping.ts';
@@ -259,8 +260,7 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
   const toaster = category === 'toaster' ? toasterFilter(request, input) : undefined;
   const skates = category === 'skates' ? skatesFilter(request, input) : undefined;
   const desk = category === 'desk' ? deskFilter(request, input, titles) : undefined;
-  const inches = category === 'tv' ? /\b(\d{2,3})\s*(?:["″”]|cal\p{L}*|inches?|inch\b)/iu.exec(input)?.[1] : undefined;
-  const panel = category === 'tv' ? /\b(neo qled|mini led|oled|qled|uled|led)\b/.exec(request)?.[1] : undefined;
+  const television = category === 'tv' ? tvFilter(request, input) : undefined;
   const color = shoes ? [] : colors.filter(word => (' ' + request).includes(' ' + word));
   const types = bikes.filter(pattern => pattern.test(request));
   const needs = petNeeds.filter(pattern => pattern.test(request));
@@ -271,15 +271,16 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
   const keys = terms.map(normalize).filter(term => term && has(request, term))
     .map(term => noun ? term.replace(noun, ' ').trim() : term)
     .filter(term => !wireless || !/^(?:bezprzewodow\w*|wireless)$/.test(term))
-    .flatMap(term => toaster ? term.split(' ') : [term])
+    .flatMap(term => toaster || television ? term.split(' ') : [term])
     .filter(term => !brand.includes(term))
     .filter(term => category !== 'pets' || !(petInterests(term).length ||
       (!term.includes(' ') && (toy.test(term) || petNeeds.some(type => type.test(term))))))
     .map(compact).filter(Boolean).slice(0, 10);
   const models = request.match(/\b(?=[a-z\d]*[a-z])(?=[a-z\d]*\d)[a-z\d]{3,}\b/g) ?? [];
   const exact = [...new Set([...keys, ...models.filter(x => !/^\d+(?:zl(?:ot\w*)?|pln|dni)$/.test(x))])]
-    .filter(term => !desk?.handled.has(term));
-  const series = [...request.matchAll(/\b([a-z]{2,}) \d+(?: \d\b)?\b(?! (?:zl(?:ot\w*)?|pln)\b)/g)]
+    .filter(term => !desk?.handled.has(term) && !television?.handled.has(term));
+  // In TV searches "OLED 55" is a panel and a diagonal, not a series from the monitor catalog.
+  const series = television ? [] : [...request.matchAll(/\b([a-z]{2,}) \d+(?: \d\b)?\b(?! (?:zl(?:ot\w*)?|pln)\b)/g)]
     .filter(match => numberedSeries.has(match[1]!)).map(match => match[0]);
   return (item: CatalogItem) => {
     const title = normalize(item.title);
@@ -289,12 +290,7 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
     if (toaster && !toaster(title, desc)) return false;
     if (skates && !skates(item, desc)) return false;
     if (desk && !desk.matches(title, desc)) return false;
-    if (category === 'tv') {
-      if (/\b(?:uchwyt\w*|pilot\w*|kabel|kabl\w*|stojak\w*|szafk\w*|anten\w*|dekoder\w*|wieszak\w*)\b/.test(request)) return false;
-      if (inches && !has(desc, inches)) return false;
-      if (panel && !has(desc, panel)) return false;
-      if (/\b4k\b/.test(request) && !has(desc, '4k')) return false;
-    }
+    if (television && !television.matches(title, desc)) return false;
     if (!required.every(pattern => pattern.test(desc))) return false;
     if (adultBike && !/\b(?:dorosl|mesk|damsk)/.test(desc)) return false;
     if (named && !brand.length && !has(normalize(item.brand), named)) return false;
@@ -396,7 +392,8 @@ export async function search(
   const inBudget = ranked.filter(p => limitGrosz === undefined || total(p.offers[0]!) <= limitGrosz);
   const sources = [...counted].map(([store, count]) => ({ store, count }));
   // Personal preferences are evaluated locally, after collecting public price readings.
-  const shown = (profile ? rankForProfile(inBudget, profile, request) : inBudget).slice(0, 30);
+  const matched = profile ? rankForProfile(inBudget, profile, request) : inBudget;
+  const shown = matched.slice(0, 30);
   const best = shown[0]?.offers[0];
   const nearest = ranked[0]?.offers[0];
   const reason = best ? 'CATALOG_MATCH' : 'NO_MATCH';
@@ -431,7 +428,7 @@ export async function search(
       : noMatch;
   return {
     decision: 'review', writes: 0, reason, explanation, signals,
-    catalog: { total: inBudget.length, items: shown, sources, ...(limitGrosz ? { limitGrosz } : {}),
+    catalog: { total: matched.length, items: shown, sources, ...(limitGrosz ? { limitGrosz } : {}),
       ...(maxDeliveryDays ? { maxDeliveryDays } : {}) },
     checks: [
       check('registry', 'Kategoria', targets.length === 1

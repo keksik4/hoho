@@ -101,3 +101,9 @@
   .app .consent .use-credit { padding: 9px; font-size: 14px }
   .app .consent .use-credit span { flex: 1; min-width: 110px }
 }
+.shop-coupon {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; border-radius: 12px;
+  background: #e5f5ec; color: #075a41; font-size: 14px; padding: 10px 12px; font-weight: 670;
+}
+.shop-coupon small { display: block; font-size: 12px; font-weight: 500; margin-top: 2px }
+.shop-coupon b { white-space: nowrap; font-variant-numeric: tabular-nums }

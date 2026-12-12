@@ -184,7 +184,8 @@ export function checkedProduct(id: string, prices: PriceBook): Product | undefin
     const shipping = shippingTerms(source);
     if (deal.shippingGrosz !== shipping.shippingGrosz || deal.fulfilment !== shipping.fulfilment ||
         deal.imageUrl !== source.imageUrl || !isDeepStrictEqual(deal.rating, source.rating)) return;
-    const offer = { ...source, priceGrosz: deal.baseGrosz, checkedAt: deal.checkedAt };
+    const offer = { ...source, priceGrosz: deal.coupon?.originalGrosz ?? deal.baseGrosz, checkedAt: deal.checkedAt,
+      ...(deal.coupon ? { coupon: deal.coupon } : {}) };
     const safety = offerSafety(offer, peers, shops, now);
     if (safety.status === 'blocked') return;
     deals.push({ ...deal, safety });
