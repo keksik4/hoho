@@ -1,0 +1,43 @@
+/* This layer never participates in input or the page's layout. */
+.show-cursor, .show-cursor * {
+  pointer-events: none;
+  user-select: none;
+}
+.show-cursor {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  contain: strict;
+  z-index: 2147483646;
+  color: #b31638;
+  --cursor-glow: rgb(191 19 56 / .25);
+}
+.show-cursor > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  will-change: transform;
+}
+.show-cursor > svg {
+  width: 34px;
+  height: 42px;
+  transform-origin: 4px 3px;
+  fill: currentColor;
+  stroke: white;
+  stroke-width: 2.8px;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1.5px rgb(46 15 24 / .55)) drop-shadow(1px 5px 5px rgb(67 13 32 / .26));
+}
+.show-cursor-focus, .show-cursor-ring {
+  opacity: 0;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor, 0 0 18px 8px var(--cursor-glow);
+  background: rgb(255 230 195 / .12);
+}
+.show-cursor-ring {
+  width: 52px;
+  height: 52px;
+  margin: -26px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px currentColor, 0 0 0 4px #fff, 0 0 12px 4px var(--cursor-glow);
+}

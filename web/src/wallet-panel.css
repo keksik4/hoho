@@ -39,9 +39,9 @@ dialog.wp-panel[open] { display: flex; flex-direction: column; padding: 0; anima
 }
 .wp-panel .wp-primary, .wp-panel .wp-secondary { padding: 11px 9px; font-weight: 640 }
 .wp-primary { color: white; background: var(--blue); box-shadow: 0 3px 8px #2b4cd122, inset 0 2px 3px #ffffff23 }
-.wp-primary:hover:enabled { background: #193ac7; transform: translateY(-1px) }
+.wp-primary:hover:enabled { background: #193ac7 }
 .wp-secondary { color: #233fb9; background: #eef2ff; border: 1px solid #d5defc }
-.wp-secondary:hover:enabled { background: #e2eafe; transform: translateY(-1px) }
+.wp-secondary:hover:enabled { background: #e2eafe }
 .wp-pocket .wp-primary { min-height: 38px; padding: 9px 13px; font-size: 14px }
 .wp-pocket .wp-primary:hover svg { transform: rotate(90deg) }
 .wp-pocket h3 small { font-weight: 560; font-size: 16px; color: var(--body) }

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
 import type { ResaleListing } from '../../shared/resale.ts'
-import { localEvents, validEvents } from '../src/eventSearch.ts'
+import { discoverEvents, localEvents, validEvents } from '../src/eventSearch.ts'
 import { validResale, terms } from '../src/resaleClient.ts'
 import { catalogPhoto } from '../src/productImages.ts'
 
@@ -14,6 +14,29 @@ const common = { simulated: true, user: 'max' }
 const checks = [{ label: 'Podpis', status: 'pass', value: 'Ed25519', source: 'registry' }]
 const proposalId = '95e4496d-77ed-4094-8526-999dec2cf63a'
 const expiresAt = '2027-02-01T10:00:00.000Z'
+
+test('publiczne wyszukiwanie ma pierwszeństwo, zapis dotyczy tylko wydarzeń, nigdy odsprzedaży', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T12:00:00Z') })
+  const query = { event: 'Open’er', city: 'Gdynia' }
+  const controller = new AbortController()
+  const empty = async () => ({ sources: [], message: 'Brak wyników' })
+  const fail = async () => { throw new Error('Połączenie przerwane') }
+  const run = (lookup: typeof empty | typeof fail, secondary = false) => discoverEvents(query, secondary, controller.signal, lookup)
+  const live = await discoverEvents(query, false, controller.signal, async data => {
+    assert.deepEqual(data, query)
+    return { sources: [{ title: 'Aktualne źródło', url: 'https://opener.pl/' }], message: '' }
+  })
+  assert.equal(live.saved, false)
+  assert.equal(live.sources[0]?.title, 'Aktualne źródło')
+  assert.equal((await run(empty)).saved, true)
+  assert.equal((await run(fail)).saved, true)
+  assert.equal((await run(empty, true)).sources.length, 0)
+  await assert.rejects(run(fail, true))
+  assert.equal((await run(async () => ({ sources: [], message: 'Podaj tylko nazwę wydarzenia i miasto.' }))).sources.length, 0)
+  controller.abort()
+  await assert.rejects(run(empty))
+  await assert.rejects(run(fail))
+})
 
 test('wyszukiwanie działa bez polskich znaków, po mieście, gatunku, numerze i miejscu', () => {
   const events = [listing, second]

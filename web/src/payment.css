@@ -7,7 +7,7 @@
   min-height: 59px; background: #fcfdff; border: 1px solid #c9d2e8; padding: 7px 4px; border-radius: 13px;
   transition: background .25s, transform .38s var(--spring), border-color .25s, box-shadow .25s;
 }
-.payment-options button:hover { transform: translateY(-2px); background: #f4f7ff; border-color: #708bec; box-shadow: 0 3px 8px #2c4cd911 }
+.payment-options button:hover { background: #f4f7ff; border-color: #708bec; box-shadow: 0 3px 8px #2c4cd911 }
 .payment-options button:active { transform: scale(.964) }
 .payment-options button:hover img { transform: scale(1.11) }
 .payment .method, .payment-summary .method { display: flex; align-items: center; justify-content: center; gap: 9px; color: var(--ink); font-size: 16px; font-weight: 620 }
@@ -72,7 +72,6 @@
 .app .consent .confirm-actions .authorize:hover, .app .purchase-complete > button:hover {
   background: color-mix(in srgb, var(--blue), #30151d 17%);
   box-shadow: 0 7px 19px -10px var(--blue);
-  transform: translateY(-2px);
 }
 .app .purchase-complete { display: grid; align-content: center; gap: clamp(14px,3svh,32px) }
 .app .purchase-complete > h2 { font-size: clamp(28px,3.8cqi,46px); line-height: 1.06; color: var(--pine,#106243) }

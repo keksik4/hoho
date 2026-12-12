@@ -32,11 +32,11 @@
 }
 .drop-body, .drop { display: grid; place-items: center; transition: transform .42s var(--spring) }
 .drop-body { min-width: 0; padding-block: 8px }
-.drop { flex: 0 0 21px; align-self: center; aspect-ratio: 1 }
+.drop { flex: 0 0 21px; align-self: center; aspect-ratio: 1; pointer-events: none }
 .drop > span { display: flex; animation: appear .38s var(--spring) }
 .drop svg { width: 20px; height: 20px; stroke-width: 2.1 }
 .action-label { line-height: 1.12; font-weight: 630; letter-spacing: -.012em }
-.action:enabled:hover { filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 4px 13px #344fda3a }
+.action:enabled:hover { filter: brightness(1.06); box-shadow: 0 4px 13px #344fda3a }
 .action:enabled:hover .drop { transform: translateX(4px) }
 .action:not([data-state="idle"]) { opacity: 1 }
 .action[data-state="success"] { --primary: #08714c }

@@ -1,4 +1,5 @@
 .brand .season-mark {
+  pointer-events: none;
   flex: none;
   width: 1.65em;
   height: 1.65em;
