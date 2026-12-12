@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { Check, CheckCheck, CircleCheck, LoaderCircle, LockKeyhole, MessageCircle, RefreshCw, Send, ShieldAlert, X } from 'lucide-react'
-import type { Negotiation as Thread, NegotiationAction } from '../../shared/negotiation.ts'
+import type { Negotiation as Thread, NegotiationAction, NegotiationDraft } from '../../shared/negotiation.ts'
 import type { Product } from '../../shared/shop.ts'
 import { api } from './api.ts'
 import { formatMoney, pln } from './logic.ts'
-import { negotiationProgress } from './negotiationState.ts'
+import { guidedStep, negotiationProgress } from './negotiationState.ts'
 import type { NegotiationProgress } from './negotiationState.ts'
 import './negotiation.css'
 
 type Props = {
   product?: Product
   paused?: boolean
+  guided?: {
+    send: typeof api.negotiate
+    onAgreement: (thread: Thread) => void
+    onError: (message: string) => void
+  }
   onProgress: (progress: NegotiationProgress) => void
   onClose: () => void
 }
@@ -76,39 +81,88 @@ function Messages({ thread: n, waiting }: { thread: Thread; waiting: boolean }) 
   )
 }
 
-export function Negotiation({ product, paused = false, onProgress, onClose }: Props) {
+function Draft({ draft, round, rounds, pending, guided, frozen, offer }: {
+  draft: NegotiationDraft; round: number; rounds: number; pending?: NegotiationAction['kind']
+  guided: boolean; frozen: boolean; offer: () => void
+}) {
+  const draftId = useId()
+  const [length, setLength] = useState(() =>
+    guided && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : draft.text.length)
+  const typing = length < draft.text.length
+  useEffect(() => {
+    if (!typing || frozen) return
+    const delay = !length ? 220 : /[.,!?]/.test(draft.text.charAt(length - 1)) ? 165 : 39
+    const timer = window.setTimeout(() => setLength(length + 1), delay)
+    return () => clearTimeout(timer)
+  }, [length, typing, frozen, draft.text])
+
+  return (
+    <div className="neg-draft" data-sending={pending === 'send'}>
+      <div className="neg-label">Do wysłania<span>{round} z {rounds}</span></div>
+      <p id={draftId} aria-live="polite" aria-busy={typing}>{draft.text.slice(0, length)}</p>
+      <button type="button" className="neg-action" aria-describedby={draftId}
+        data-show={guided ? 'offer-' + draft.amountGrosz / 100 : undefined}
+        disabled={!!pending || typing || frozen} onClick={offer}>
+        {pending === 'send'
+          ? <>Wysyłam… <LoaderCircle className="neg-spinner" aria-hidden /></>
+          : <>Zaproponuj {pln(draft.amountGrosz)} <Send aria-hidden /></>}
+      </button>
+    </div>
+  )
+}
+
+export function Negotiation(props: Props) {
+  return <Conversation key={props.guided ? 'show' : 'manual'} {...props} />
+}
+
+function Conversation({ product, paused = false, guided, onProgress, onClose }: Props) {
+  const scripted = !!guided
+  const frozen = scripted && paused
+  // Keep the transport bound to this conversation even when the parent re-renders.
+  const [send] = useState(() => guided ? guided.send : api.negotiate)
   const [thread, setThread] = useState<Thread>()
+  const [arrival, setArrival] = useState<Thread | null>()
   const [pending, setPending] = useState<NegotiationAction['kind']>()
   const [failed, setFailed] = useState(false)
+  const [advanced, setAdvanced] = useState(false)
   const request = useRef<AbortController | null>(null)
   const report = useEffectEvent(onProgress)
-  const draftId = useId()
+  const failure = thread ? 'Nie udało się potwierdzić stanu rozmowy.' : 'Nie udało się przygotować propozycji.'
+  const reportFailure = useEffectEvent(() => guided?.onError(failure))
 
-  const run = useCallback(async (action: NegotiationAction) => {
+  const run = useCallback(async (action: NegotiationAction, previous?: Thread) => {
     if (request.current) return
     const controller = new AbortController()
     request.current = controller
     setPending(action.kind)
     try {
-      const state = await api.negotiate(action, controller.signal)
+      const state = await send(action, controller.signal)
       if (controller.signal.aborted) return
-      if (state.productId !== start.productId || state.limitGrosz !== start.limitGrosz ||
+      if (scripted ? !guidedStep(action, previous, state) :
+        state.productId !== start.productId || state.limitGrosz !== start.limitGrosz ||
         (action.kind === 'prepare' ? state.stage !== 'draft' : state.id !== action.id) ||
         (action.kind === 'close' && state.stage !== 'closed') ||
         (action.kind === 'send' && (state.stage !== 'waiting' || state.revision !== action.revision + 1 ||
           state.messages.at(-1)?.amountGrosz !== action.amountGrosz))) throw new Error('Niezgodny stan rozmowy')
-      setFailed(false)
-      setThread(state)
+      setArrival(state)
       return state
     } catch {
-      if (!controller.signal.aborted) setFailed(true)
+      if (!controller.signal.aborted) setArrival(null)
     } finally {
-      if (request.current === controller) {
-        request.current = null
-        setPending(undefined)
-      }
+      if (request.current === controller) request.current = null
     }
-  }, [])
+  }, [scripted, send])
+
+  // An in-flight response can arrive while paused. Keep the existing message
+  // and controls on screen until the viewer resumes the show.
+  useEffect(() => {
+    if (frozen || arrival === undefined) return
+    setPending(undefined)
+    setArrival(undefined)
+    setFailed(arrival === null)
+    if (arrival) setThread(arrival)
+    else reportFailure()
+  }, [arrival, frozen])
 
   useEffect(() => {
     // Let a discarded render unmount before preparing a stateful conversation.
@@ -122,33 +176,33 @@ export function Negotiation({ product, paused = false, onProgress, onClose }: Pr
 
   useEffect(() => {
     if (!thread) return
-    const progress = negotiationProgress(thread)
+    const progress = negotiationProgress(thread, scripted)
     report(failed ? { ...progress, summary: 'Sprawdź stan rozmowy', busy: false } : progress)
-  }, [thread, failed])
+  }, [thread, failed, scripted])
 
   useEffect(() => {
-    if (pending || failed || thread?.stage !== 'waiting' || !thread.replyAt) return
+    if (frozen || pending || failed || thread?.stage !== 'waiting' || !thread.replyAt) return
     const delay = Math.max(300, Date.parse(thread.replyAt) - Date.now())
-    const timer = window.setTimeout(() => void run({ kind: 'status', id: thread.id }), delay)
+    const timer = window.setTimeout(() => void run({ kind: 'status', id: thread.id }, thread), delay)
     return () => clearTimeout(timer)
-  }, [thread, pending, failed, run])
+  }, [thread, pending, failed, run, frozen])
 
   function offer() {
-    if (!thread?.draft || pending || failed) return
+    if (!thread?.draft || pending || failed || frozen) return
     void run({ kind: 'send', id: thread.id, revision: thread.revision,
-      amountGrosz: thread.draft.amountGrosz, confirmed: true })
+      amountGrosz: thread.draft.amountGrosz, confirmed: true }, thread)
   }
 
   async function close() {
     if (!thread || thread.stage === 'closed' || failed) return onClose()
-    const closed = await run({ kind: 'close', id: thread.id, revision: thread.revision })
+    const closed = await run({ kind: 'close', id: thread.id, revision: thread.revision }, thread)
     if (closed) onClose()
   }
 
   const agreed = thread?.agreedGrosz
   const draft = thread?.draft
   return (
-    <section className="negotiation" aria-label="Negocjacje" data-stage={thread?.stage} data-paused={paused}>
+    <section className="negotiation" aria-label="Negocjacje" data-stage={thread?.stage} data-paused={paused} data-guided={scripted}>
       <header className="neg-head">
         <strong><MessageCircle aria-hidden />Negocjacje</strong>
         <span>Symulacja · bez płatności</span>
@@ -162,36 +216,32 @@ export function Negotiation({ product, paused = false, onProgress, onClose }: Pr
           {thread && <Messages thread={thread} waiting={!failed && thread.stage === 'waiting'} />}
           {failed ? (
             <div className="neg-retry">
-              <p role="alert">{thread ? 'Nie udało się potwierdzić stanu rozmowy.' : 'Nie udało się przygotować propozycji.'}</p>
-              <button type="button" className="neg-action" disabled={!!pending}
+              <p role="alert">{failure}</p>
+              {!guided && <button type="button" className="neg-action" disabled={!!pending}
                 onClick={() => void run(thread ? { kind: 'status', id: thread.id } : start)}>
                 <RefreshCw aria-hidden />{thread ? 'Sprawdź rozmowę' : 'Spróbuj ponownie'}
-              </button>
+              </button>}
             </div>
           ) : !thread ? <p role="status" className="neg-loading">
             <LoaderCircle className="neg-spinner" aria-hidden />Przygotowuję propozycję…
           </p>
             : draft ? (
-              <div className="neg-draft" key={thread.revision} data-sending={pending === 'send'}>
-                <div className="neg-label">Do wysłania
-                  <span>{thread.messages.length / 2 + 1} z {thread.maxRounds}</span>
-                </div>
-                <p id={draftId} aria-live="polite">{draft.text}</p>
-                <button type="button" className="neg-action" aria-describedby={draftId} disabled={!!pending} onClick={offer}>
-                  {pending === 'send'
-                    ? <>Wysyłam… <LoaderCircle className="neg-spinner" aria-hidden /></>
-                    : <>Zaproponuj {pln(draft.amountGrosz)} <Send aria-hidden /></>}
-                </button>
-              </div>
+              <Draft key={thread.revision} draft={draft} round={thread.messages.length / 2 + 1}
+                rounds={thread.maxRounds} pending={pending} guided={scripted} frozen={frozen} offer={offer} />
             ) : thread.stage === 'closed' && (
               <div className="neg-finish">
                 <div role="status">
                   <strong>{agreed !== undefined
                     ? <><CircleCheck aria-hidden />Uzgodniono {pln(agreed)}</>
                     : 'Zakończono bez porozumienia'}</strong>
-                  <p>Bez zakupu.</p>
+                  <p>{guided ? 'Zakup wymaga potwierdzenia.' : 'Bez zakupu.'}</p>
                 </div>
-                <button className="neg-action" type="button" onClick={onClose}><Check aria-hidden />Gotowe</button>
+                {guided && agreed === 28_000 && agreed <= thread.limitGrosz
+                  ? <button className="neg-action" type="button" data-show="agreement" disabled={frozen || advanced}
+                    onClick={() => { setAdvanced(true); guided.onAgreement(thread) }}>
+                    <Check aria-hidden />Przejdź do zakupu
+                  </button>
+                  : <button className="neg-action" type="button" onClick={onClose}><Check aria-hidden />Gotowe</button>}
               </div>
             )}
         </div>

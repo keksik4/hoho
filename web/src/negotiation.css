@@ -109,6 +109,27 @@
 }
 .neg-label span { font-size: 13px; font-weight: 520; color: var(--body); white-space: nowrap }
 .neg-draft p { font-size: 16px; line-height: 1.35 }
+.negotiation[data-guided=true] .neg-draft p { min-height: 2lh }
+.neg-draft p[aria-busy=true]::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-right: -2px;
+  vertical-align: -.13em;
+  background: var(--neg-green);
+  animation: neg-caret .85s step-end infinite;
+}
+.neg-draft:has(p[aria-busy=true]) .neg-action {
+  background: var(--neg-tint);
+  color: var(--neg-green);
+}
+.negotiation[data-guided=true] .neg-action {
+  transition: background .28s var(--ease), color .28s var(--ease);
+}
+.negotiation[data-guided=true] .neg-draft p[aria-busy=false] + .neg-action:not(:disabled) svg {
+  animation: neg-approved .43s var(--spring) backwards;
+}
 .neg-draft .neg-action { grid-column: 2; grid-row: 1 / 3 }
 .neg-finish, .neg-retry { justify-content: space-between; flex-wrap: wrap; gap: 12px }
 .neg-action {
@@ -132,6 +153,7 @@
 .neg-loading { padding-block: 50px; color: var(--body); justify-content: center }
 .neg-spinner { animation: neg-spin .82s linear infinite }
 @keyframes neg-spin { to { transform: rotate(1turn) } }
+@keyframes neg-caret { 60% { opacity: 0 } }
 @keyframes neg-receive { from { opacity: 0; transform: translateX(-14px) scale(.97) } }
 @keyframes neg-send { from { opacity: 0; transform: translate(-12px,20px) scale(.92) } }
 @keyframes neg-ready { from { box-shadow: 0 0 0 0 #0b97603d } to { box-shadow: 0 0 0 7px #0b976000 } }
@@ -185,7 +207,14 @@
 @media (max-width: 600px) {
   .app[data-inside=true] .bench:has(.negotiation) > .user-view { order: -1 }
 }
-.negotiation[data-paused=true] *, .negotiation[data-paused=true] *::before { animation: none !important; transition: none !important }
+.negotiation[data-paused=true][data-guided=false] *, .negotiation[data-paused=true][data-guided=false] *::before {
+  animation: none !important; transition: none !important;
+}
+.negotiation[data-paused=true][data-guided=true] *,
+.negotiation[data-paused=true][data-guided=true] *::before,
+.negotiation[data-paused=true][data-guided=true] *::after {
+  animation-play-state: paused !important; transition: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  .negotiation *, .negotiation *::before { animation: none !important; transition: none !important }
+  .negotiation *, .negotiation *::before, .negotiation *::after { animation: none !important; transition: none !important }
 }

@@ -1,5 +1,5 @@
 import type { Check } from '../../shared/contract.ts'
-import type { Negotiation, NegotiationDraft, NegotiationMessage } from '../../shared/negotiation.ts'
+import type { Negotiation, NegotiationAction, NegotiationDraft, NegotiationMessage } from '../../shared/negotiation.ts'
 import { pln } from './logic.ts'
 
 export type NegotiationProgress = {
@@ -88,9 +88,35 @@ export function isNegotiation(v: unknown): v is Negotiation {
     && draft.amountGrosz > messages[0]!.amountGrosz && draft.amountGrosz <= previous.amountGrosz
 }
 
+// The cursor may only advance one turn of this particular demonstration.
+// In particular, a status read must never skip the second approval.
+export function guidedStep(action: NegotiationAction, previous: Negotiation | undefined, next: Negotiation): boolean {
+  if (!isNegotiation(next) || next.productId !== 'jbl-flip-7' || next.limitGrosz !== 29_000) return false
+  if (action.kind === 'prepare') {
+    return !previous && next.stage === 'draft' && next.draft?.amountGrosz === 25_000
+  }
+  if (!previous || previous.id !== action.id || next.id !== action.id || previous.seller !== next.seller ||
+    previous.messages.some((m, i) => {
+      const current = next.messages[i]
+      return !current || m.at !== current.at || m.text !== current.text || m.amountGrosz !== current.amountGrosz
+    })) return false
+  if (action.kind === 'status') {
+    if (previous.stage !== 'waiting') return false
+    if (next.stage === 'waiting') return next.revision === previous.revision && next.replyAt === previous.replyAt
+    if (next.revision !== previous.revision + 1) return false
+    if (next.stage === 'counter') return next.draft?.amountGrosz === 28_000
+    return next.stage === 'closed' && next.messages.length === 4 &&
+      next.agreedGrosz === 28_000 && next.agreedGrosz <= next.limitGrosz
+  }
+  if (action.revision !== previous.revision || next.revision !== action.revision + 1) return false
+  if (action.kind === 'close') return next.stage === 'closed' && next.agreedGrosz === undefined
+  return next.stage === 'waiting' && previous.draft?.amountGrosz === action.amountGrosz &&
+    next.messages.at(-1)?.text === previous.draft.text && next.messages.at(-1)?.amountGrosz === action.amountGrosz
+}
+
 // Keep the full sequence. The first, over-budget counteroffer still matters
 // after the final price has been agreed.
-export function negotiationProgress(n: Negotiation): NegotiationProgress {
+export function negotiationProgress(n: Negotiation, guided = false): NegotiationProgress {
   const { messages, draft, agreedGrosz, limitGrosz } = n
   const busy = n.stage === 'waiting'
   const approved = messages.filter(m => m.from === 'buyer').map(m => pln(m.amountGrosz))
@@ -101,7 +127,7 @@ export function negotiationProgress(n: Negotiation): NegotiationProgress {
       value: draft ? 'Czeka oferta za ' + pln(draft.amountGrosz) : approved.join(' i ') || 'Bez wysyłki' },
     { source: 'policy', label: 'Limit ' + pln(limitGrosz), status: blocked ? 'block' : 'pass',
       value: blocked ? 'Odrzucono ' + pln(blocked.amountGrosz) : 'Propozycje w limicie' },
-    { source: 'policy', label: 'Płatność', value: 'Zakup wyłączony', status: 'pass' },
+    { source: 'policy', label: 'Płatność', value: guided ? 'Bez płatności w rozmowie' : 'Zakup wyłączony', status: 'pass' },
   ]
   const steps: NegotiationProgress['steps'] = [
     { label: 'Nowy w katalogu', value: pln(n.referenceGrosz), status: 'pass' },

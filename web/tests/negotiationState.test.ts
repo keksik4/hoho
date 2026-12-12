@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Negotiation, NegotiationMessage } from '../../shared/negotiation.ts'
-import { isNegotiation, negotiationProgress } from '../src/negotiationState.ts'
+import { guidedStep, isNegotiation, negotiationProgress } from '../src/negotiationState.ts'
 
 const time = (ms: number) => new Date(Date.UTC(2026, 11, 12, 12) + ms).toISOString()
 const first = { text: 'Czy wystarczy 250\u00a0zł?', amountGrosz: 25_000 }
@@ -36,6 +36,34 @@ const closed: Negotiation = {
   ...common, revision: 5, stage: 'closed', suggestion: 'stop', messages: history,
   agreedGrosz: 28_000, counterGrosz: 30_000,
 }
+
+test('pokaz przyjmuje wyłącznie kolejne kroki z osobną zgodą na każdą wiadomość', () => {
+  const { id, productId, limitGrosz } = common
+  const prepare = { kind: 'prepare', productId, limitGrosz } as const
+  const status = { kind: 'status', id } as const
+  const offer = { kind: 'send', id, confirmed: true, revision: 1, amountGrosz: 25_000 } as const
+  const followup = { ...offer, revision: 3, amountGrosz: 28_000 }
+  assert.ok(guidedStep(prepare, undefined, start))
+  assert.ok(guidedStep(offer, start, waiting))
+  assert.ok(guidedStep(status, waiting, waiting))
+  assert.ok(guidedStep(status, waiting, counter))
+  assert.ok(guidedStep(followup, counter, sending))
+  assert.ok(guidedStep(status, sending, closed))
+  assert.equal(guidedStep(status, waiting, closed), false)
+  assert.equal(guidedStep(status, counter, closed), false)
+  assert.equal(guidedStep(status, sending, waiting), false)
+  assert.equal(guidedStep(offer, start, sending), false)
+  assert.equal(guidedStep(followup, start, sending), false)
+  assert.equal(guidedStep(prepare, undefined, { ...start, draft: second }), false)
+  assert.equal(guidedStep(status, waiting, { ...counter, draft: { text: 'Czy wystarczy 260 zł?', amountGrosz: 26_000 } }), false)
+  assert.equal(guidedStep(offer, start, { ...waiting, messages: [{ ...history[0]!, text: 'Zmieniono na 250 zł' }] }), false)
+  assert.equal(guidedStep(status, sending, { ...closed, limitGrosz: 27_000 }), false)
+  assert.equal(guidedStep(status, sending, { ...closed, seller: 'Ola' }), false)
+  assert.equal(guidedStep(status, sending, { ...closed, id: '00000000-0000-4000-8000-000000000001' }), false)
+  assert.equal(guidedStep(status, sending, { ...closed, messages: [{ ...history[0]!, at: time(1) }, ...history.slice(1)] }), false)
+  assert.equal(guidedStep(status, sending, { ...closed, agreedGrosz: undefined }), false)
+  assert.ok(negotiationProgress(closed, true).checks.some(c => c.value === 'Bez płatności w rozmowie'))
+})
 
 test('panel czeka tylko na odpowiedź. Przekroczony limit pozostaje widoczny po drugiej zgodzie', () => {
   for (const n of [start, waiting, counter, sending, closed]) {
