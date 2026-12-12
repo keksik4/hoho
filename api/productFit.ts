@@ -1,5 +1,6 @@
 import type { CatalogItem, GiftInterest, Inspiration } from '../shared/shop.ts';
-import { simulatedTotal } from '../shared/shipping.ts';
+import { wantsLowestPrice } from './productRanking.ts';
+import { ratingSource, simulatedTotal } from '../shared/shipping.ts';
 
 type Fit = { strength: 1 | 2 | 3; reason: string };
 
@@ -112,10 +113,12 @@ function evidence(item: CatalogItem, text: string, interest: GiftInterest): Fit 
   return undefined;
 }
 
-// A profile is a preference, not a filter. An explicitly requested model
+const juniorModel = /dzieci|najmłodsz|junior|młodzież|\bkids?\b/i;
+
+// An explicitly requested model
 // remains selectable even if we cannot recommend it for this recipient.
 function compatible(item: CatalogItem, text: string, { ageGroup, gender }: Inspiration) {
-  const junior = /dzieci|najmłodsz|junior|młodzież/i.test(text);
+  const junior = juniorModel.test(text);
   if (ageGroup === 'child' && !junior) return false;
   if (ageGroup && ageGroup !== 'child' && junior && !(ageGroup === 'teen' && /młodzież/i.test(text))) return false;
   if (item.category === 'shoes' || item.category === 'bike' || item.category === 'skates') {
@@ -138,24 +141,32 @@ function fit(item: CatalogItem, text: string, profile: Inspiration): Fit | undef
   return best;
 }
 
-// Only change the order of whole products. Ties keep the existing price
-// order, and neither shop selection nor the signed-off total is changed.
+// Only reorder whole models. Equal matches retain their incoming price
+// or budget order. Neither shop selection nor the signed-off total changes.
 export function rankForProfile(items: CatalogItem[], profile: Inspiration, request: string): CatalogItem[] {
   const ranked = items.map(item => {
     const text = [item.title, ...item.features].join(' · ');
     const suitable = compatible(item, text, profile);
-    const match = suitable ? fit(item, text, profile) : undefined;
-    return { item, match, priority: match?.strength ?? (suitable ? 0 : -1) };
+    const rating = ratingSource(item.offers, profile.limitGrosz)?.rating;
+    const weak = !!rating && rating.score < 4;
+    const match = suitable && !weak ? fit(item, text, profile) : undefined;
+    return { item, match, junior: juniorModel.test(text), priority: weak ? -2 : match?.strength ?? (suitable ? 0 : -1) };
   });
+  // Keep the requested SKU when it is the only result, but never mix in
+  // adult alternatives when a children's model is available for this child.
+  if (profile.ageGroup === 'child') {
+    const junior = ranked.filter(row => row.junior);
+    if (junior.length) ranked.splice(0, ranked.length, ...junior);
+  }
   // Hide children's variants for adults when suitable alternatives exist.
   // An explicit model or a request for children's sizes stays selectable.
   if (profile.ageGroup === 'adult' || profile.ageGroup === 'senior') {
-    const suitable = ranked.filter(row => !/dzieci|najmłodsz|junior|młodzież/i.test([row.item.title, ...row.item.features].join(' ')));
+    const suitable = ranked.filter(row => !row.junior);
     if (suitable.length && !/\b(?:dzieci\w*|junior|kids?|child\w*)\b/.test(request)) {
       ranked.splice(0, ranked.length, ...suitable);
     }
   }
-  if (!/\bnajtan|\bnajnizsz\w* cen|\bnajlepsz\w* cen|\b(?:cheapest|lowest price|best price)\b/.test(request)) {
+  if (!wantsLowestPrice(request)) {
     ranked.sort((a, b) => b.priority - a.priority);
   }
   return ranked.map(({ item, match }) => match

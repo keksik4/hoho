@@ -358,7 +358,9 @@ export async function search(
     ? Math.min(profile.limitGrosz, intent.limitGrosz ?? profile.limitGrosz)
     : intent.limitGrosz;
   const { request, stores } = requestedStores(input);
-  const bestLimit = (wantsBest(request) || (!!profile && intent.limitGrosz !== undefined && wantsBest(input))) ? limitGrosz : undefined;
+  // A budget entered through the product form is as binding as a written cap.
+  // Never send the profile, or use its private budget to select refresh URLs.
+  const bestLimit = wantsBest(request, !!profile) ? limitGrosz : undefined;
   const targets = category === 'pets' ? petInterests(input) : [];
   if (category === 'pets' && !targets.length && options.inspiration && !options.inspiration.others?.length) {
     targets.push(...options.inspiration.interests.filter(tag => tag === 'pets' || tag === 'cats'));
@@ -380,7 +382,7 @@ export async function search(
   let unavailable = false;
   if (refresh && ranked.length) {
     // Limit network cost and never export raw text, wallet attributes or model output.
-    const priority = bestLimit ? bestInBudget(ranked, bestLimit) : [];
+    const priority = bestLimit && !profile ? bestInBudget(ranked, bestLimit) : [];
     const candidates = (priority.length ? priority : ranked).flatMap(p => p.offers).filter(o => o.condition === 'new').slice(0, 6);
     if (candidates.length) {
       let readings: Awaited<ReturnType<Refresh>> | undefined;
@@ -398,8 +400,10 @@ export async function search(
   const inBudget = ranked.filter(p => limitGrosz === undefined || total(p.offers[0]!) <= limitGrosz);
   const sources = [...counted].map(([store, count]) => ({ store, count }));
   // Personal preferences are evaluated locally, after collecting public price readings.
-  const suitable = profile ? rankForProfile(inBudget, profile, request) : inBudget;
-  const matched = bestLimit ? bestInBudget(suitable, bestLimit) : suitable;
+  // Age and explicit use take priority over price. The stable profile sort
+  // keeps customer reviews and budget tiers as tie-breakers for equal fits.
+  const suitable = bestLimit ? bestInBudget(inBudget, bestLimit) : inBudget;
+  const matched = profile ? rankForProfile(suitable, profile, request) : suitable;
   const shown = matched.slice(0, 30);
   const best = shown[0]?.offers[0];
   const nearest = ranked[0]?.offers[0];

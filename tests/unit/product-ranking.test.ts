@@ -77,3 +77,37 @@ test('zwykły limit premiuje sprawdzone modele w górnym przedziale', () => {
     candidate('dobry', 19_000, { score: 4.8, count: 58 }), candidate('tani', 9100)];
   assert.deepEqual(bestInBudget(rows, 20_000).map(r => r.id), ['dobry', 'tani', 'słaby']);
 });
+
+test('budżet z formularza i z tekstu porządkuje telefony tak samo, z wyjątkiem prośby o najtańszy', async () => {
+  const find = (input: string) => search(new PriceBook(), {
+    kind: 'search', category: 'phone', terms: [], limitGrosz: 200_000,
+  }, input, { kind: 'assist', inspiration: { mode: 'product', interests: [], limitGrosz: 200_000 } });
+  const field = (await find('Telefon')).catalog!.items;
+  const written = (await find('Telefon do 2000 zł')).catalog!.items;
+  const cheapest = (await find('Najtańszy telefon')).catalog!.items;
+  assert.deepEqual(field.map(p => p.id), written.map(p => p.id));
+  const price = (p: CatalogItem) => simulatedTotal(p.offers[0]!);
+  assert.ok(price(field[0]!) >= 160_000 && price(field[0]!) <= 200_000);
+  assert.ok(price(field[0]!) > price(cheapest[0]!));
+  assert.deepEqual(cheapest.map(price), cheapest.map(price).sort((a, b) => a - b));
+});
+
+test('budżet dziecka nie przesuwa dorosłego sprzętu ponad pasujące modele dziecięce', async () => {
+  const profile = { mode: 'product', interests: ['sport'], ageGroup: 'child', limitGrosz: 200_000 } as const;
+  const options = { kind: 'assist', inspiration: { ...profile, interests: ['sport'] as ['sport'] } } as const;
+  for (const [category, input] of [['bike', 'Rower do 2000 zł'], ['headphones', 'Słuchawki do 400 zł'],
+    ['shoes', 'Buty'], ['skates', 'Najtańsze rolki']] as const) {
+    const cap = category === 'headphones' ? 40_000 : 200_000;
+    const result = await search(new PriceBook(), { kind: 'search', category, terms: [], limitGrosz: cap }, input, options);
+    assert.ok(result.catalog?.items.length, input);
+    for (const item of result.catalog.items) {
+      assert.match([item.title, ...item.features].join(' '), /junior|dzieci|kids|najmłodsz/i);
+      assert.ok(simulatedTotal(item.offers[0]!) <= cap);
+    }
+  }
+  const exact = await search(new PriceBook(), {
+    kind: 'search', category: 'headphones', terms: ['WH-CH720N'], limitGrosz: 40_000,
+  }, 'Sony WH-CH720N do 400 zł', options);
+  assert.match(exact.catalog!.items[0]!.title, /WH-CH720N/);
+  assert.ok(exact.catalog!.items.every(item => !item.suggestion));
+});

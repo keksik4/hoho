@@ -2,10 +2,18 @@ import type { CatalogItem } from '../shared/shop.ts';
 import { ratingSource, simulatedTotal } from '../shared/shipping.ts';
 
 // A limit remains a ceiling. A request for the best *price* still means cheapest.
-export function wantsBest(request: string): boolean {
-  const text = request.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l');
-  if (/\b(?:najtan\w*|tan[iaey]|taniego|tanich|najtaniej|najnizsz\w* cen\w*|najlepsz\w* cen\w*|w najlepszej cenie|cheap|cheapest|best price|lowest price|as cheap as possible)\b/.test(text)) return false;
-  return /\b(?:najlepsz\w*|najlepiej|najwyzej|topowy|polecany|best|top rated|highest rated|do|maks\w*|max|budzet\w*|under|up to|below|za|pln|zl)\b|\d(?:zl|pln)\b/.test(text);
+function folded(request: string) {
+  return request.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l');
+}
+
+export function wantsLowestPrice(request: string) {
+  return /\b(?:najtan\w*|tan(?:i|ia|ie|iego|ich|iej|io)|tansz\w*|najtaniej|najnizsz\w* cen\w*|najlepsz\w* cen\w*|w najlepszej cenie|cheap|cheapest|best price|lowest price|as cheap as possible)\b/.test(folded(request));
+}
+
+export function wantsBest(request: string, fieldBudget = false): boolean {
+  if (wantsLowestPrice(request)) return false;
+  const text = folded(request);
+  return fieldBudget || /\b(?:najlepsz\w*|najlepiej|najwyzej|topowy|polecany|best|top rated|highest rated|do|maks\w*|max|budzet\w*|under|up to|below|za|pln|zl)\b|\d(?:zl|pln)\b/.test(text);
 }
 
 export const rankingLabel = 'Dobór do budżetu';
