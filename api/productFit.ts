@@ -38,28 +38,33 @@ function headphones(text: string, interest: GiftInterest): Fit | undefined {
   return undefined;
 }
 
-function backpack(features: string[], interest: GiftInterest): Fit | undefined {
+function backpack(features: string[], interests: GiftInterest[]): Fit | undefined {
   const laptop = features.find(f => /laptop|notebook/i.test(f));
   const capacity = features.find(f => /\b\d+(?:,\d+)?\s*(?:l|litr\w*)$/i.test(f));
-  if (interest === 'travel') {
-    const straps = features.find(f => /paski kompresyjne|mocowanie do walizki|pas do walizki/i.test(f));
-    if (straps) return { strength: 3, reason: 'W podróży · ' + straps };
-    if (laptop) return { strength: 2, reason: 'Na wyjazd ze sprzętem · ' + laptop };
-    if (capacity) return { strength: 1, reason: 'Miejsce na bagaż · ' + capacity };
+  const straps = features.find(f => /paski kompresyjne|mocowanie do walizki|pas(?:ek)? do walizki/i.test(f));
+  const compartment = features.find(f => /na (?:buty|obuwie|bidon|butelkę)/i.test(f));
+  const travel = interests.includes('travel');
+  const sport = interests.includes('sport');
+  if (travel && sport && straps && compartment) {
+    return { strength: 3, reason: 'Na wyjazd i trening · ' + straps.toLowerCase() + ' · ' + compartment.toLowerCase() };
   }
-  if (interest === 'sport') {
-    const compartment = features.find(f => /na (?:buty|obuwie|bidon|butelkę)/i.test(f));
-    if (compartment) return { strength: 3, reason: 'Na trening · ' + compartment };
-    if (capacity) return { strength: 1, reason: 'Miejsce na strój sportowy · ' + capacity };
+  if (travel && straps) return { strength: 3, reason: 'W podróży · ' + straps.toLowerCase() };
+  if (sport && compartment) return { strength: 3, reason: 'Na trening · ' + compartment.toLowerCase() };
+  if ((travel || sport) && capacity && features.some(f => /na krótkie wędrówki/i.test(f))) {
+    const weight = features.find(f => /^Masa \d+ g$/.test(f));
+    return { strength: 2, reason: 'Na krótkie wędrówki · ' + capacity + (weight ? ', ' + weight.slice(5) : '') };
   }
-  if (interest === 'tech' && laptop) return { strength: 2, reason: 'Do przenoszenia sprzętu · ' + laptop };
+  if (laptop && (travel || interests.includes('tech'))) {
+    return { strength: 2, reason: (travel ? 'Na wyjazd ze sprzętem · ' : 'Do przenoszenia sprzętu · ') + laptop.toLowerCase() };
+  }
+  if (capacity && travel) return { strength: 1, reason: 'Miejsce na bagaż · ' + capacity.toLowerCase() };
+  if (capacity && sport) return { strength: 1, reason: 'Miejsce na strój sportowy · ' + capacity.toLowerCase() };
   return undefined;
 }
 
 function evidence(item: CatalogItem, text: string, interest: GiftInterest): Fit | undefined {
   const { category, features } = item;
   if (category === 'headphones') return headphones(text, interest);
-  if (category === 'backpack') return backpack(features, interest);
   if (category === 'speaker') {
     const protection = features.find(f => /^IP6[78]$/.test(f));
     const runtime = features.find(f => /^Do \d+ h pracy$/.test(f));
@@ -108,6 +113,7 @@ function compatible(item: CatalogItem, text: string, { ageGroup, gender }: Inspi
 function fit(item: CatalogItem, text: string, profile: Inspiration): Fit | undefined {
   const first = item.offers[0];
   if (!first || first.shippingGrosz === undefined || simulatedTotal(first) > profile.limitGrosz) return;
+  if (item.category === 'backpack') return backpack(item.features, profile.interests);
   let best: Fit | undefined;
   for (const interest of profile.interests) {
     const match = evidence(item, text, interest);

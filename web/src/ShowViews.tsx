@@ -197,7 +197,7 @@ export function ShowComplete({ proof, ticket, item, exit, guest, frozen, winter 
         <strong><BadgeCheck />{proof.order.title}</strong>
         <div><Icon />{ticket ? ticket.day + ' · ' + ticket.ticketId : 'Visa · Media Expert'}</div>
         <div className="show-order">{ticket ? 'Rezerwacja' : 'Zamówienie'} <b title={proof.order.orderId}>
-          <span aria-hidden>#{proof.order.orderId.slice(0, 8).toUpperCase()}</span><span className="sr-only">{proof.order.orderId}</span>
+          <span aria-hidden>#{(proof.order.orderId ?? proof.order.watchId).slice(0, 8).toUpperCase()}</span><span className="sr-only">{proof.order.orderId ?? proof.order.watchId}</span>
         </b></div>
         <div>Razem <b>{pln(proof.order.totalGrosz)}</b></div>
         <small>{ticket ? 'Symulacja · bez prawa wstępu' : 'Płatność testowa'}</small>

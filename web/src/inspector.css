@@ -126,6 +126,30 @@
 .monitor .stream li[aria-current] { border-radius: 12px; animation: monitor-in .38s var(--ease), monitor-flash 1.2s ease-out }
 @keyframes monitor-flash { from { background: var(--pale) } }
 .monitor .monitor-body > .progress-log { display: flex; flex-direction: column; gap: 8px; min-height: 118px; flex: 0 1 auto }
+.monitor-model {
+  display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; row-gap: 3px;
+  font-size: 13px; font-weight: 670; color: var(--ink);
+}
+.monitor-model span { display: inline-flex; gap: 4px; align-items: center }
+.monitor-model span + span { font-size: 12px; color: var(--body); font-weight: 540 }
+.monitor-test {
+  border-top: 1px solid var(--line); padding-block-start: 7px;
+  font-size: 13px; color: var(--body); line-height: 1.33;
+}
+.monitor-test summary {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 6px; min-height: 40px; list-style: none; cursor: pointer;
+}
+.monitor-test summary::-webkit-details-marker { display: none }
+.monitor-test summary img { flex: none }
+.monitor-test summary span { min-width: 0; flex: 1 }
+.monitor-test summary:focus-visible { outline-offset: -2px }
+.monitor-test small { display: block; font-size: 12px; font-weight: 540 }
+.monitor-test strong { display: block; color: var(--ink); font-weight: 670 }
+.monitor-test summary:is(:hover, :focus-visible) strong { color: var(--accent) }
+.monitor-test summary svg { flex: none; width: 16px; height: 16px }
+.monitor-test[open] summary svg { transform: rotate(180deg) }
+.monitor-test p { margin-top: 5px }
 .monitor .trace-controls { min-height: 32px; font-size: 13px; font-weight: 580; color: var(--body); font-variant-numeric: tabular-nums }
 .monitor .trace-controls button { border-radius: 10px; background: var(--muted); min-height: 32px; padding-inline: 9px; font-size: 13px; font-weight: 675; color: var(--accent); gap: 5px }
 .monitor .trace-controls button:hover { color: white; background: var(--accent) }
@@ -161,6 +185,8 @@
 
 @container monitor (max-width: 267px) {
   .monitor-body { --dot: 21px; font-size: 14px; --gap-y: 10px }
+  .monitor-model { column-gap: 6px; font-size: 12px }
+  .monitor-model img { width: 15px; height: 15px }
   .guard-summary { padding: 10px 9px; gap: 6px }
   .guard-summary svg { width: 16px; height: 16px }
   .monitor .trace-controls { flex-wrap: wrap; gap: 4px; font-size: 12px }

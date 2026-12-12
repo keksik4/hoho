@@ -7,12 +7,16 @@ import type { Registry, Session } from './repository.ts';
 import { listings, signedByIssuer } from './tickets.ts';
 import { registryChecks } from './verification.ts';
 import { reference } from './market.ts';
+import { matchGift } from './gifts.ts';
+import { createWatchService, watchTerms } from './showWatch.ts';
+import type { GiftUse } from '../shared/shop.ts';
 
 const terms = z.discriminatedUnion('kind', [
+  watchTerms,
   z.strictObject({
     kind: z.literal('replacement'), id: z.uuid(), revision: z.int().positive(),
-    amountGrosz: z.literal(42_900), method: z.literal('visa'),
-  }),
+    amountGrosz: z.literal(42_900), method: z.enum(['visa', 'gift+visa']), giftItemId: z.literal('G200').optional(),
+  }).refine(v => (v.method === 'gift+visa') === (v.giftItemId === 'G200')),
   z.strictObject({
     kind: z.literal('negotiated'), id: z.uuid(), revision: z.int().positive(),
     amountGrosz: z.literal(28_000), method: z.literal('visa'),
@@ -24,7 +28,7 @@ const terms = z.discriminatedUnion('kind', [
 const action = z.discriminatedUnion('kind', [
   ...terms.options,
   z.strictObject({ kind: z.literal('confirm'), proposalId: z.uuid(), confirmed: z.literal(true) }),
-]) satisfies z.ZodType<ShowAction>;
+]);
 const lifetime = 5 * 60_000;
 const stale = () => new ClientError(409, 'Propozycja jest już niedostępna. Sprawdź warunki ponownie.');
 
@@ -32,6 +36,7 @@ const stale = () => new ClientError(409, 'Propozycja jest już niedostępna. Spr
 // a wallet item, a payment credential or a ticket that grants real entry.
 export function showFinish(registry: Registry, negotiate: ReturnType<typeof negotiations>, clock = Date.now) {
   const { db } = registry;
+  const watch = createWatchService(registry, clock);
   db.exec(`
     CREATE TABLE IF NOT EXISTS show_pending (
       space TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
@@ -45,12 +50,15 @@ export function showFinish(registry: Registry, negotiate: ReturnType<typeof nego
       totalGrosz INTEGER NOT NULL, method TEXT, created INTEGER NOT NULL,
       UNIQUE(space,kind),
       CHECK((kind='negotiated' AND totalGrosz=28000 AND method IS 'visa')
-         OR (kind='replacement' AND totalGrosz=42900 AND method IS 'visa')
+         OR (kind='replacement' AND totalGrosz=42900 AND method IN ('visa','gift+visa') AND method IS NOT NULL)
          OR (kind='reserve' AND totalGrosz=0 AND method IS NULL))
     ) STRICT;
   `);
 
-  function verify(actor: Session, request: z.infer<typeof terms>) {
+  function verify(actor: Session, request: z.infer<typeof terms>): {
+    title: string; totalGrosz: number; method: string | null; proof: string; gift?: GiftUse;
+  } {
+    if (request.kind === 'watch') return watch.verify(actor, request);
     if (db.prepare('SELECT 1 FROM show_orders WHERE space=? AND kind=?').get(actor.space, request.kind)) {
       throw new ClientError(409, 'Ta operacja została już zapisana w pokazie.');
     }
@@ -66,8 +74,11 @@ export function showFinish(registry: Registry, negotiate: ReturnType<typeof nego
           store.priceGrosz !== risk.priceGrosz || store.shippingGrosz !== 0) {
         throw new ClientError(409, 'Nie potwierdzono oferty zastępczej. Sprawdź sprzedawcę i cenę ponownie.');
       }
-      return { proof: JSON.stringify([thread.id, thread.revision, store.url, store.priceGrosz]),
-        title: thread.title + ' · ' + store.store, totalGrosz: store.priceGrosz, method: request.method };
+      const gift = request.giftItemId && matchGift(registry.snapshot(actor).wallet.items
+        .filter(item => item.id === request.giftItemId), store.store, store.priceGrosz);
+      if (request.method === 'gift+visa' && (!gift || gift.valueGrosz !== 20_000 || gift.dueGrosz !== 22_900)) throw stale();
+      return { proof: JSON.stringify([thread.id, thread.revision, store.url, store.priceGrosz, gift]),
+        title: thread.title + ' · ' + store.store, totalGrosz: store.priceGrosz, method: request.method, ...(gift ? { gift } : {}) };
     }
     if (request.kind === 'negotiated') {
       const thread = negotiate(actor, { kind: 'status', id: request.id });
@@ -104,18 +115,24 @@ export function showFinish(registry: Registry, negotiate: ReturnType<typeof nego
     return { proof: String(approved.id), title: offer.event + ' · ' + offer.sector, totalGrosz: offer.priceGrosz, method: null };
   }
 
-  return (actor: Session, body: unknown): ShowResult => {
+  function summary(input: Exclude<ShowAction, { kind: 'confirm' }> | z.infer<typeof terms>, gift: GiftUse | undefined, now: number) {
+    if (input.kind === 'watch') return {
+      intervalHours: input.intervalHours, limitGrosz: input.limitGrosz, nextCheckAt: new Date(now + 86_400_000).toISOString(),
+    };
+    return gift ? { giftItemId: 'G200' as const, giftGrosz: gift.appliedGrosz, dueGrosz: gift.dueGrosz } : {};
+  }
+  const finish = (actor: Session, body: unknown): ShowResult => {
     const input = asInput(action, body);
     return registry.transaction(() => {
       const revision = registry.assertCurrent(actor);
       const now = clock();
       if (input.kind !== 'confirm') {
-        const { proof, title, totalGrosz } = verify(actor, input);
+        const { proof, title, totalGrosz, gift } = verify(actor, input);
         const proposalId = randomUUID();
         db.prepare('DELETE FROM show_pending WHERE space=?').run(actor.space);
         db.prepare('INSERT INTO show_pending VALUES(?,?,?,?,?,?,?,?)')
           .run(actor.space, proposalId, actor.digest, revision, now, JSON.stringify(input), proof, title);
-        return { stage: 'consent', proposalId, title, totalGrosz, simulated: true };
+        return { stage: 'consent', proposalId, title, totalGrosz, simulated: true, ...summary(input, gift, now) };
       }
       // Consuming and committing share a transaction. A failed insert restores
       // the original consent request instead of issuing a second order.
@@ -125,12 +142,18 @@ export function showFinish(registry: Registry, negotiate: ReturnType<typeof nego
       if (!saved) throw stale();
       const request = terms.safeParse(JSON.parse(String(saved.terms)));
       if (!request.success) throw stale();
-      const { proof, title, totalGrosz, method } = verify(actor, request.data);
+      const { proof, title, totalGrosz, method, gift } = verify(actor, request.data);
       if (saved.proof !== proof || saved.title !== title) throw stale();
+      if (request.data.kind === 'watch') {
+        const { watchId, nextCheckAt, limitGrosz, intervalHours } = watch.save(actor, request.data, randomUUID());
+        return { stage: 'completed', watchId, title, totalGrosz, simulated: true, nextCheckAt, limitGrosz, intervalHours };
+      }
+      if (gift) registry.spendGift(actor, { merchant: 'Media Expert', totalGrosz }, gift);
       const orderId = randomUUID();
       db.prepare('INSERT INTO show_orders VALUES(?,?,?,?,?,?,?)')
         .run(actor.space, orderId, request.data.kind, title, totalGrosz, method, now);
-      return { stage: 'completed', orderId, title, totalGrosz, simulated: true };
+      return { stage: 'completed', orderId, title, totalGrosz, simulated: true, ...summary(request.data, gift, now) };
     });
   };
+  return Object.assign(finish, { stop: watch.stop, status: watch.status });
 }

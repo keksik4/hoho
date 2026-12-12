@@ -1,19 +1,32 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Link2, MousePointer2, Star } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Link2, MousePointer2, Star } from 'lucide-react'
 import type { CatalogItem, CatalogOffer } from '../../shared/shop.ts'
-import { pln } from './logic.ts'
+import { pln, type Stop } from './logic.ts'
 import { t } from './i18n.ts'
-import { inspectorText } from './inspectorText.ts'
+import { inspectorText, testDescription } from './inspectorText.ts'
 import { catalogPhoto } from './productImages.ts'
 import { StoreMark } from './StoreMark.tsx'
 import './store-preview.css'
 
-type Props = { item: CatalogItem; paused: boolean; showLatest?: boolean; onOfferChange?: (index: number) => void }
+type Props = { item: CatalogItem; paused: boolean; showLatest?: boolean; onOfferChange?: (index: number) => void; showTest?: boolean }
 const pages = ['listing', 'details', 'reviews'] as const
 type Page = typeof pages[number]
 
 const date = (locale: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'Europe/Warsaw' })
 const dates = { pl: date('pl-PL'), en: date('en-GB') }
+
+// Keep the test description outside the merchant frame and the live checks.
+export function TestScope({ scope }: { scope: Stop }) {
+  const { id, title, detail } = testDescription(scope)
+  return <details className="monitor-test" key={id}>
+    <summary>
+      <img src="/marks/e2e.svg" width="22" height="22" alt="" />
+      <span><small>{t('Osobny test e2e', 'Separate e2e test')} · {id}</small><strong>{title}</strong></span>
+      <ChevronDown aria-hidden />
+    </summary>
+    <p>{detail}</p>
+  </details>
+}
 
 function Details({ offer, item }: { offer: CatalogOffer; item: CatalogItem }) {
   const { priceGrosz, shippingGrosz } = offer
@@ -158,5 +171,8 @@ function Preview({ item, paused, onOfferChange, showLatest = false }: Props) {
 }
 
 export function StorePreview(props: Props) {
-  return <Preview key={props.item.id + props.item.offers.map(o => o.url).join()} {...props} />
+  return <>
+    <Preview key={props.item.id + props.item.offers.map(o => o.url).join()} {...props} />
+    {props.showTest && props.item.offers.length > 0 && <TestScope scope="buy" />}
+  </>
 }

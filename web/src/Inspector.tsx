@@ -7,10 +7,10 @@ import { pln } from './logic.ts'
 import { displayStep, previewItem, protection, responseSteps, securityChecks, settleSteps, traceSteps, visibleTrace, type Step } from './inspectorSteps.ts'
 import { marketMessage, type NegotiationProgress } from './negotiationState.ts'
 import { t, serverText } from './i18n.ts'
-import { inspectorText } from './inspectorText.ts'
+import { inspectorText, testScope } from './inspectorText.ts'
 import type { Operation } from './useOperation.ts'
 import type { Trace } from './useTrace.ts'
-import { StorePreview } from './StorePreview.tsx'
+import { StorePreview, TestScope } from './StorePreview.tsx'
 import { still } from './glass/controls.tsx'
 import './inspector.css'
 import './inspector-mobile.css'
@@ -57,6 +57,13 @@ function Thinking() {
   return <span className="monitor-thinking" aria-hidden><i /><i /><i /></span>
 }
 
+function ModelLayer() {
+  return <div className="monitor-model">
+    <span><img src="/marks/claude.svg" width="17" height="17" alt="" />Claude</span>
+    <span><img src="/marks/anthropic.svg" width="17" height="17" alt="" />Anthropic</span>
+  </div>
+}
+
 function Evidence({ checks }: { checks: Step[] }) {
   if (!checks.length) return null
   return <ul className="guard-list">
@@ -100,6 +107,7 @@ function Timeline({ items, paused, complete, live, failed }: {
   const advancing = shown < items.length
   const latest = items[shown - 1]
   const sourceNames = sources()
+  const analysis = items.slice(0, shown).some(item => item.source === 'model' && item.label === 'Analiza prośby')
   useEffect(() => {
     if (!advancing) return
     const interval = replay ? 670 : Math.min(360, Math.max(100, 2350 / items.length))
@@ -115,6 +123,7 @@ function Timeline({ items, paused, complete, live, failed }: {
     mounted.current = true
   }, [shown, instant, latest?.label, latest?.value])
   return <div className="progress-log" data-instant={instant}>
+    {analysis && <ModelLayer />}
     <div className="trace-controls row">
       {live ? <span className="monitor-live">{t('W toku', 'In progress')}<Thinking /></span>
         : <span>{t('Krok', 'Step')} {shown} {t('z', 'of')} {items.length}{advancing && <Thinking />}</span>}
@@ -202,6 +211,7 @@ function Sources({ step, operation, offer, gift, paused, trace, storeIndex, show
   const note = privateProfile ? t('Imię i opis pozostają na tym urządzeniu.', 'Names and descriptions stay on this device.')
     : model ? t('AI nie ma dostępu do portfela.', 'AI has no access to your wallet.') : ''
   const listing = !!item && (!!item.controlAd || !!item.offers[index]?.safety)
+  const scope = testScope(step, result) ?? (item?.offers.length ? 'buy' : undefined)
   return <>
     {item && storeIndex === undefined && <StorePreview item={item} showLatest={showLatest} paused={paused || reading} onOfferChange={setIndex} />}
     <Heading left />
@@ -223,6 +233,7 @@ function Sources({ step, operation, offer, gift, paused, trace, storeIndex, show
     {step === 'transfer' && gift && !result && !family.active && !error && <section className="monitor-ticket">
       <h3><Gift aria-hidden />{serverText(gift.title)}</h3><p>{pln(gift.valueGrosz)}</p>
     </section>}
+    {scope && <TestScope scope={scope} />}
   </>
 }
 
@@ -324,7 +335,7 @@ function MobileInspector(props: Props) {
     {item && !!stores && <aside id={id + 'store'} className="monitor mobile-store" aria-label={t('Podgląd źródła', 'Source preview')}
       aria-hidden={selected !== 'store'} inert={selected !== 'store'}>
       <div className="monitor-body">
-        <StorePreview item={item} showLatest={props.showLatest} paused={props.paused || selected !== 'store'} onOfferChange={setStoreIndex} />
+        <StorePreview item={item} showTest showLatest={props.showLatest} paused={props.paused || selected !== 'store'} onOfferChange={setStoreIndex} />
       </div>
     </aside>}
     <Panel {...props} id={id + 'sources'} side="sources" active={selected === 'sources'} storeIndex={storeIndex} />

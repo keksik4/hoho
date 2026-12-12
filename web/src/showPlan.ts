@@ -188,7 +188,7 @@ export function isShowResult(value: unknown, action: ShowAction, previous?: Appr
   if (!validAction(action, previous) || !validSummary(value)) return false
   if (action.kind === 'confirm') return value.stage === 'completed' && value.orderId !== action.proposalId
     && previous?.title === value.title && previous.totalGrosz === value.totalGrosz
-  return value.stage === 'consent' && value.totalGrosz === (action.kind === 'reserve' ? action.priceGrosz : action.amountGrosz)
+  return value.stage === 'consent' && value.totalGrosz === (action.kind === 'reserve' ? action.priceGrosz : action.kind === 'watch' ? 0 : action.amountGrosz)
 }
 
 export async function finishShow(action: ShowAction, signal: AbortSignal, previous?: Approval) {
