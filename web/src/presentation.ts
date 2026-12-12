@@ -91,6 +91,7 @@ export function shortcut(event: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'meta
   if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat || event.isComposing) return
   if (event.code === 'Digit1' || event.code === 'Numpad1') return 'buy'
   if (event.code === 'Digit2' || event.code === 'Numpad2') return 'transfer'
+  if (event.code === 'Digit4' || event.code === 'Numpad4') return 'menu'
   if (event.code === 'Digit3' || event.code === 'Numpad3') return 'verify'
   return undefined
 }

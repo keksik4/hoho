@@ -1,6 +1,6 @@
 import type { Negotiation } from '../../shared/negotiation.ts'
 import type { ShowAction, ShowResult } from '../../shared/show.ts'
-import type { CatalogItem, Deal, Offer, Product, Proposal, Receipt, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
+import type { CatalogItem, CatalogSearch, Deal, Offer, Product, Proposal, Receipt, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
 import { deliveryUnknown } from '../../shared/shipping.ts'
 import { request } from './api.ts'
 import { ownsCredit, validCredit } from './checkout.ts'
@@ -10,25 +10,51 @@ import { exampleRequest, guidedHeadphoneId, guidedHeadphoneQuote } from './prese
 
 export const speakerRequest: RequestBody = {
   message: 'Znajdź dla niej głośnik JBL Flip 7 do słuchania muzyki i porównaj ceny.',
-  intent: { kind: 'assist' },
+  intent: { kind: 'assist', inspiration: { mode: 'product', interests: ['music'], limitGrosz: 43_000 } },
 }
 
 export function searchRequest(story: Stop, state: Snapshot) {
   if (story === 'buy') return {
-    message: 'Biega i lubi muzykę. Znajdź dla niego czarne słuchawki JBL Tune 730BT w Media Expert do 200 zł z dostawą.',
-    intent: { kind: 'assist', stores: ['Media Expert'] },
+    message: 'Zaproponuj prezent dla biegacza, który lubi muzykę. Do 200 zł z dostawą.',
+    intent: { kind: 'assist', inspiration: { mode: 'ideas', interests: ['sport', 'music'], limitGrosz: 20_000 } },
   } satisfies RequestBody
   return story === 'transfer' ? speakerRequest : exampleRequest(story, state)
+}
+
+const headphoneModel = 'jbl-tune-730bt'
+
+// The source mask .1 denotes the Media Expert listing of this model in the
+// fixed index. Never infer a mask from a ranked list's display order. Keep
+// the original item and its other sources intact for the comparison screen.
+function giftSelection(catalog: CatalogSearch) {
+  const [item, duplicate] = catalog.items.filter(i => i.id === headphoneModel || i.id.startsWith(headphoneModel + '.'))
+  if (!item || duplicate || (item.id !== headphoneModel && item.id !== guidedHeadphoneId)
+    || item.offers.some(o => o.safety?.status === 'blocked' || o.condition !== 'new')) return
+  const [offer, conflict] = item.offers.filter(o => o.store === 'Media Expert')
+  if (!offer || conflict || offer !== item.offers[0]) return
+  if (item.id === headphoneModel) {
+    const credit = item.suggestion?.gift
+    if (catalog.limitGrosz !== 20_000 || item.suggestion?.personIndex !== 0 || !item.suggestion.reason.trim()
+      || offer.priceGrosz !== 18_900 || offer.shippingGrosz !== 0 || !offer.safety
+      || credit?.itemId !== 'G200' || credit.valueGrosz !== 20_000 || !validCredit(credit, offer.priceGrosz, offer.store)) return
+  } else if (item.offers.length !== 1) return
+  const selected = { ...item, id: guidedHeadphoneId, offers: [offer] }
+  const buy = guidedHeadphoneQuote({ ...catalog, items: [selected] })
+  if (buy) return { item, offer, buy }
+}
+
+export function quoteForGift(catalog: CatalogSearch): RequestBody | undefined {
+  return giftSelection(catalog)?.buy
 }
 
 export function showItem(story: Stop, answer: Result | undefined) {
   if (story === 'verify' || answer?.evidence.action !== 'assist' || answer.evidence.reason !== 'CATALOG_MATCH'
     || answer.decision !== 'review' || answer.evidence.decision !== answer.decision || answer.evidence.writes !== 0
     || answer.proposal || answer.receipt || answer.offer || answer.giftPlan || !answer.catalog) return
-  const [item, duplicate] = answer.catalog.items.filter(x => x.id === (story === 'buy' ? guidedHeadphoneId : 'jbl-flip-7'))
+  if (story === 'buy') return giftSelection(answer.catalog)?.item
+  const [item, duplicate] = answer.catalog.items.filter(x => x.id === 'jbl-flip-7')
   if (!item || duplicate || item.brand !== 'JBL' || !item.offers.length
     || item.offers.some(o => o.safety?.status === 'blocked' || o.condition !== 'new')) return
-  if (story === 'buy') return guidedHeadphoneQuote(answer.catalog) ? item : undefined
   return item.title === 'JBL Flip 7' && item.category === 'speaker' ? item : undefined
 }
 
@@ -36,13 +62,16 @@ export function showItem(story: Stop, answer: Result | undefined) {
 // store, including the split between the item and its delivery.
 function headphoneTerms(quote: Proposal, item: CatalogItem, product?: Product) {
   const { intent, deal, gift } = quote
-  const [offer] = item.offers
   if (intent.kind !== 'buy' || intent.productId !== guidedHeadphoneId || intent.maxDeliveryDays !== undefined
-    || !deal || !offer || offer.shippingGrosz === undefined || offer.safety?.status === 'blocked'
-    || !product || product.id !== item.id || product.referenceId !== item.id || product.title !== item.title
+    || !deal || !product || product.id !== guidedHeadphoneId || product.referenceId !== guidedHeadphoneId || product.title !== item.title
     || product.deals.length !== 1 || !product.deals[0]) return false
-  const request = guidedHeadphoneQuote({ total: 1, items: [item], limitGrosz: intent.limitGrosz })
-  if (request?.intent.kind !== 'buy' || request.intent.limitGrosz !== intent.limitGrosz) return false
+  const selected = giftSelection({ total: 1, items: [item], limitGrosz: intent.limitGrosz })
+  if (selected?.buy.intent.kind !== 'buy' || selected.buy.intent.limitGrosz !== intent.limitGrosz) return false
+  const { offer } = selected
+  const credit = item.suggestion?.gift
+  if (offer.shippingGrosz === undefined || deal.dealId !== guidedHeadphoneId + ':' + offer.store
+    || quote.version !== offer.priceGrosz || deal.deliveryDays !== 2
+    || (credit && (gift?.itemId !== credit.itemId || gift.version !== credit.version || gift.valueGrosz !== credit.valueGrosz))) return false
   const total = offer.priceGrosz + offer.shippingGrosz
   const matches = (entry: Deal) => entry.dealId === deal.dealId && entry.version === quote.version
     && entry.merchant === offer.store && entry.url === offer.url && entry.checkedAt === offer.checkedAt

@@ -69,18 +69,19 @@ const jbl = {
   features: ['Czarne', 'Bluetooth 6.0'], offers: [mediaExpert],
 } satisfies CatalogItem
 
-test('only Alt with 1, 2 or 3 selects a single example, including the numeric keypad', () => {
+test('Alt+1 to 3 select a story and Alt+4 returns to the menu, including the numeric keypad', () => {
   for (const prefix of ['Digit', 'Numpad']) {
     assert.equal(shortcut({ ...altOne, code: prefix + '1' }), 'buy')
     assert.equal(shortcut({ ...altOne, code: prefix + '2' }), 'transfer')
     assert.equal(shortcut({ ...altOne, code: prefix + '3' }), 'verify')
+    assert.equal(shortcut({ ...altOne, code: prefix + '4' }), 'menu')
   }
 })
 
 test('editing, repeated keys, unrelated digits and confirmation keys trigger no example', () => {
   for (const change of [
     { altKey: false }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { repeat: true },
-    { isComposing: true }, { code: 'Digit0' }, { code: 'Numpad4' }, { code: 'Enter' }, { code: 'Space' },
+    { isComposing: true }, { code: 'Digit0' }, { code: 'Numpad5' }, { code: 'Enter' }, { code: 'Space' },
   ]) assert.equal(shortcut({ ...altOne, ...change }), undefined)
 })
 

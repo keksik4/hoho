@@ -14,10 +14,9 @@ import { ShowMarket } from './ShowMarket.tsx'
 import { guidedStep } from './negotiationState.ts'
 import { Negotiation } from './Negotiation.tsx'
 import type { NegotiationProgress } from './negotiationState.ts'
-import { guidedHeadphoneQuote } from './presentation.ts'
 import { Snow } from './Season.tsx'
 import { ShowHeader } from './ShowHeader.tsx'
-import { replacementPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, ticketDecision, ticketRequest } from './showPlan.ts'
+import { quoteForGift, replacementPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, ticketDecision, ticketRequest } from './showPlan.ts'
 import { playShow } from './showScript.ts'
 import { ShowCheckout, ShowComplete, ShowListing, ShowPhoto, ShowReplacement, ShowSearch, ShowTickets } from './ShowViews.tsx'
 import { Busy, Issue } from './ui.tsx'
@@ -169,7 +168,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
       } catch (reason) { if (!signal.aborted) fail(describeError(reason)) }
       finally { if (!signal.aborted) setPending(false) }
     } else {
-      const buy = result?.catalog && guidedHeadphoneQuote(result.catalog)
+      const buy = result?.catalog && quoteForGift(result.catalog)
       if (buy) operation.ask(buy)
       else fail('Cena z dostawą nie mieści się w limicie.')
     }
@@ -253,7 +252,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
           !headphoneConsent(result!, item, state)) return fail('Warunki płatności uległy zmianie.')
         holdQuote(proposal)
         operation.resolve(decision, method, id)
-      } }} guided={false} />
+      } }} guided={false} story />
     </section>
     const visible = listing ?? item
     if (visible) return <ShowListing item={visible} choose={choose} pending={!!phase || pending} forNegotiation={story === 'transfer'} />

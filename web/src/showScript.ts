@@ -32,7 +32,7 @@ export async function playShow({ story, root, signal, paused, caption, message, 
   async function click(selector: string, text: string, read = 1350) {
     const target = await until(selector)
     caption(text)
-    await pointer.wait(read)
+    await pointer.wait(read * .77)
     await pointer.tap(target)
     current()
     if (paused() || document.hidden || !root.contains(target) || !target.matches(selector) ||
@@ -41,7 +41,7 @@ export async function playShow({ story, root, signal, paused, caption, message, 
   }
   try {
     const [person, name] = story === 'buy' ? ['dad', 'taty'] : story === 'transfer' ? ['ola', 'Oli'] : ['mom', 'mamy']
-    await click('.show-query .family-plus', 'Wybieram osobę', 580)
+    await click('.show-query .family-plus', 'Wybieram osobę', 390)
     await click('.family-dialog .family-actor[data-person="' + person + '"]', 'Szukam prezentu dla ' + name, 940)
     await click('.family-dialog .family-primary', 'Sprawdzam zainteresowania', 1740)
     const field = await until('.show-query[data-person="' + person + '"] textarea')

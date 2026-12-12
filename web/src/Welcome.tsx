@@ -1,3 +1,4 @@
+import { SafetyLine } from './SafetyLine.tsx'
 import { serverText, t } from './i18n.ts'
 import { Backpack, BookOpen, Check, CircleAlert, Gift, Headphones, LampDesk, LoaderCircle, MessageCircleMore, ShoppingBag, Speaker, Ticket, X } from 'lucide-react'
 import type { TraceStep } from '../../shared/trace.ts'
@@ -35,17 +36,18 @@ function SearchProgress({ entries = [], paused }: { entries?: TraceStep[]; pause
         const Icon = markers[step.status]
         return <span key={step.runId + step.seq} data-status={step.status}><Icon /></span>
       })}</span>
-      <span className="search-caption" key={last.runId + last.seq}>{caption(last)}</span>
+      <span className="search-caption" key={last.runId + last.seq}>{last.source === 'model' && <img src="/marks/claude.svg" width="18" height="18" alt="Claude" />} {caption(last)}</span>
     </>}
     {last?.phase !== 'finish' && <span className="search-thinking" aria-hidden><i /><i /><i /></span>}
   </div>
 }
 
 type Props = {
+  inspect: () => void
   guest?: GiftPerson; winter: boolean; draft: string; mode: Mode; operation: Operation
   user: Account; paused: boolean; product?: string; trace?: Trace
 }
-export function Welcome({ guest, winter, draft, mode, operation, user, paused, product, trace }: Props) {
+export function Welcome({ inspect, guest, winter, draft, mode, operation, user, paused, product, trace }: Props) {
   const heads = {
     idle: t('Czego szukasz?', 'What are you looking for?'),
     buy: t('Znajdź najlepszą cenę', 'Find the best price'),
@@ -81,7 +83,7 @@ export function Welcome({ guest, winter, draft, mode, operation, user, paused, p
           </svg>
         </em></h1> : <h1 key={heading}>{heading}</h1>}
         {mode === 'assist' && !guest && !submitted && !phase && !syncing && !error && !result &&
-          <p className="start-hint">{t('Wpisz prezent albo wybierz osobę. Podpowiem, co może jej się spodobać.', 'Enter a gift or choose someone to see ideas they might like.')}</p>}
+          <SafetyLine inspect={inspect} />}
         {searching ? <SearchProgress entries={trace?.entries} paused={paused} />
           : (phase || error || syncing) && <p key={line} role="status">{line}</p>}
       </div>
