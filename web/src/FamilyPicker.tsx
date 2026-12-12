@@ -5,6 +5,8 @@ import { giftInterests, type GiftInterest } from '../../shared/shop.ts'
 import { FamilyPortrait, type PortraitId } from './FamilyPortrait.tsx'
 import { FamilyFigure } from './FamilyFigure.tsx'
 import { FamilyPine } from './FamilyPine.tsx'
+import { giftProfile } from './giftProfile.ts'
+import { focusLabels } from '../../shared/giftTopics.ts'
 import './family-picker.css'
 import './family-scene.css'
 
@@ -13,6 +15,7 @@ export type GiftPerson = {
   name: string
   person: PortraitId
   interests: GiftInterest[]
+  description?: string
 }
 type Props = {
   selected: GiftPerson[]
@@ -40,7 +43,7 @@ const family: GiftPerson[] = [
   { id: 'grandpa', name: 'Dziadek', person: 'grandpa', interests: ['gaming', 'home'] },
 ]
 const empty: GiftPerson = { id: '', name: '', person: 'add', interests: [] }
-const describe = (person: GiftPerson) => person.interests.map(t => tags[t][0]).join(' · ')
+const describe = (person: GiftPerson) => person.description || person.interests.map(t => tags[t][0]).join(' · ')
 const maxSelected = 8
 // Per-tab, per-profile only. No local names are sent to merchants or the model.
 const groups = new Map<string, GiftPerson[]>()
@@ -89,6 +92,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   const [ids, setIds] = useState(() => selected.map(p => p.id))
   const [active, focus] = useState<string>()
   const [edit, setEdit] = useState<GiftPerson>()
+  const profile = edit && giftProfile(edit)
   const [warning, warn] = useState('')
   const [deleted, setDeleted] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -131,12 +135,14 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   function save() {
     if (!edit) return
     const name = edit.name.trim().replace(/\s+/gu, ' ')
-    if (!name || !edit.interests.length) return warn('Wpisz imię lub pseudonim i wybierz zainteresowanie.')
+    const description = edit.description?.trim().replace(/\s+/gu, ' ') ?? ''
+    if (!name) return warn('Wpisz imię lub pseudonim.')
+    if (!description && !edit.interests.length) return warn('Opisz, co lubi ta osoba, albo wybierz zainteresowanie.')
     if (people.some(p => p.id !== edit.id && p.name.toLocaleLowerCase('pl') === name.toLocaleLowerCase('pl'))) {
       return warn('Taką osobę już masz. Wpisz inny pseudonim.')
     }
     if (!ids.includes(edit.id) && ids.length === maxSelected) return warn('Odznacz jedną osobę, żeby wybrać kolejną.')
-    const p = { ...edit, id: edit.id || crypto.randomUUID(), name }
+    const p = { ...edit, id: edit.id || crypto.randomUUID(), name, description }
     store(edit.id ? people.map(x => x.id === p.id ? p : x) : [...people, p])
     editor()
     if (!ids.includes(p.id)) toggle(p.id)
@@ -183,7 +189,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
           <h2 id={title} tabIndex={-1}>{edit
             ? edit.id ? 'Edytuj profil' : 'Dodaj osobę'
             : <>Dla kogo szukasz <em>prezentu?</em></>}</h2>
-          <p>{edit ? 'Imię zostaje w tej karcie przeglądarki.' : 'Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.'}</p>
+          <p>{edit ? 'Imię i opis pozostają w tej karcie przeglądarki.' : 'Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.'}</p>
         </div>
         <span className="family-total" aria-live="polite"><Heart aria-hidden fill={ids.length ? 'currentColor' : 'none'} />{ids.length} / {maxSelected}</span>
       </header>
@@ -195,7 +201,21 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
               onChange={e => { warn(''); setEdit({ ...edit, name: e.target.value }) }} />
           </label>
         </div>
-        <fieldset><legend>Co lubi? <small>Wybierz do 4</small></legend>
+        <div className="family-description">
+          <label htmlFor="family-likes">Co lubi?</label>
+          <textarea id="family-likes" rows={3} value={edit.description ?? ''} maxLength={360}
+            autoComplete="off" spellCheck={false} aria-describedby="family-match"
+            placeholder="Np. Czyta kryminały, uwielbia kawę i weekendy w górach."
+            onChange={e => { warn(''); setEdit({ ...edit, description: e.target.value }) }} />
+          <div className="family-feedback">
+            <span id="family-match">{!edit.description?.trim() ? 'Wpisz opis albo wybierz tematy poniżej.'
+              : profile?.general ? 'Nie rozpoznaję tematu. Zaproponuję różne prezenty.'
+              : profile?.focus.length ? 'Sprawdzę m.in. ' + profile.focus.map(f => focusLabels[f]).join(', ') + '.'
+              : 'Wybrane tematy · ' + profile?.interests.map(t => tags[t][0].toLocaleLowerCase('pl')).join(', ')}</span>
+            <span aria-hidden>{edit.description?.length ?? 0}/360</span>
+          </div>
+        </div>
+        <fieldset><legend>Tematy <small>Wybierz do 4</small></legend>
           {giftInterests.map(t => {
             const [label, Icon] = tags[t]
             const on = edit.interests.includes(t)

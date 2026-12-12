@@ -65,7 +65,11 @@ export type CatalogItem = {
 };
 export const giftInterests = ['music', 'reading', 'travel', 'sport', 'gaming', 'home', 'tech', 'pets', 'cats'] as const;
 export type GiftInterest = typeof giftInterests[number];
-export type Inspiration = { interests: GiftInterest[]; limitGrosz: number; others?: GiftInterest[][] | undefined };
+export type Inspiration = {
+  interests: GiftInterest[]; limitGrosz: number; others?: GiftInterest[][] | undefined;
+  /** Per-person catalogue category IDs. Personal descriptions stay in the browser. */
+  focus?: string[][] | undefined;
+};
 export type CatalogSearch = {
   total: number;
   limitGrosz?: number;

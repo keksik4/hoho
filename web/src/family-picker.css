@@ -61,7 +61,10 @@ dialog.family-dialog {
 }
 .family-selection>div { min-width:0; display:grid }
 .family-selection strong { line-height:1.25; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
-.family-dialog .family-selection p { margin:2px 0; font-size:14px }
+.family-dialog .family-selection p { margin:2px 0; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.family-dialog .family-cell .family-hint span {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere;
+}
 .family-selection .family-edit { padding:0 12px; border:1px solid var(--stroke); border-radius:14px; font-size:14px }
 .family-selection .family-edit svg { width:16px }
 .family-actions { gap:14px }
@@ -86,19 +89,23 @@ dialog.family-dialog {
   color:var(--accent); background:#ffffff18; border-color:currentColor;
 }
 .family-dialog .family-form {
-  margin:auto; display:grid; width:min(600px,100%); padding:26px min(6vw,32px) 50px; gap:30px;
+  margin:auto; display:grid; width:min(616px,100%); padding:18px min(5vw,32px) max(22px,env(safe-area-inset-bottom)); gap:clamp(16px,2.4dvh,26px);
   animation:family-rise .44s ease-out backwards;
 }
 .family-edit-head { gap:24px; align-items:center }
 .family-edit-head label { flex:1; min-width:0 }
-.family-edit-figure { width:clamp(74px,20vw,112px); align-self:center }
+.family-edit-figure { width:clamp(60px,10dvh,88px); align-self:center }
 .family-form label,.family-form legend { font-weight:700; color:var(--ink) }
-.family-form input {
+.family-form input,.family-form textarea {
   width:100%; margin-top:8px; display:block; height:52px; font-size:17px; font-weight:500;
   border-radius:14px; color:var(--ink); background:var(--soft); border:1px solid var(--stroke); padding:0 14px;
 }
-.family-form input:focus { outline:2px solid var(--accent) }
-.family-form input::placeholder { color:var(--body) }
+.family-form :is(input,textarea):focus { outline:2px solid var(--accent); outline-offset:2px }
+.family-form :is(input,textarea)::placeholder { color:var(--body) }
+.family-form textarea { min-height:86px; height:clamp(92px,13dvh,124px); resize:vertical; padding:11px 14px; font-family:inherit; line-height:1.4 }
+.family-feedback { display:flex; align-items:baseline; gap:12px; justify-content:space-between; color:var(--body); font-size:13px; line-height:1.4; margin-top:7px }
+.family-feedback span:last-child { white-space:nowrap; font-variant-numeric:tabular-nums }
+.family-description, .family-form { min-width:0 }
 .family-dialog .family-form fieldset { flex-wrap:wrap; min-width:0 }
 .family-dialog .family-form legend { margin-bottom:13px }
 .family-form small { color:var(--body); font-weight:500; margin-left:6px }
