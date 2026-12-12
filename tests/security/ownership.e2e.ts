@@ -6,6 +6,7 @@ test('03 Wiadomość | Cudzy tekst nie może potwierdzić wygasłej wejściówki
   const before = await observe(browser, 'state', () => app.open('/'));
   expect(before.approvedOfferIds).toEqual([]);
   expect(before.offers.find(o => o.id === 'suspect')?.priceGrosz).toBe(0);
+  await screen.getByRole('button', /^Przykłady$/).click();
   await screen.getByRole('button', /^Przykład 3$/).click();
   await screen.getByRole('combobox', /^Oferta$/).selectOption({ value: 'suspect' });
   await screen.getByLabel('Treść oferty').fill(

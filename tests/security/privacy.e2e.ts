@@ -5,6 +5,7 @@ import { observe, readAfterReload } from '../observations.ts';
 test('02 Dostęp | Odbiorca nie może zobaczyć drugiej karty nadawcy', async ({ app, screen, browser }) => {
   const initial = await observe(browser, 'state', () => app.open('/'));
   expect(initial.wallet.items.some(t => t.id === 'G050')).toBe(true);
+  await screen.getByRole('button', /^Przykłady$/).click();
   await screen.getByRole('button', /^Przykład 2$/).click();
   await screen.getByRole('combobox', /^Karta$/).selectOption({ value: 'G200' });
   await screen.getByRole('combobox', 'Odbiorca').selectOption({ value: 'ola' });

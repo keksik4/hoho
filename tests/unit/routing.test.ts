@@ -19,10 +19,46 @@ test('wolna prośba nie akceptuje kwoty dodanej przez model', async t => {
     deliveryDays: 1, recommendation: 'proceed', concerns: [] }));
   const ask = (message: string) => agent.ask(user, { message, intent: { kind: 'assist' } });
   assert.equal((await ask('Kup słuchawki do 200 zł')).evidence.reason, 'CLARIFY');
+  for (const other of ['słuchawki 400 EUR', 'słuchawki ABC400', 'słuchawki za -400 zł',
+    'słuchawki 400 dni', 'słuchawki za €400', 'słuchawki za 400,50 zł']) {
+    assert.equal((await ask(other)).evidence.reason, 'CLARIFY', other);
+  }
   const proposal = (await ask('Znajdź słuchawki do 400 zł na jutro')).proposal;
   assert.equal(proposal?.priceGrosz, 38_900);
   assert.equal(proposal?.deal?.merchant, 'Metro');
   assert.equal(agent.snapshot(user).wallet.balanceGrosz, 60_000);
+});
+
+test('adresat i oznaczenie karty nie mogą pochodzić wyłącznie od modelu', async t => {
+  const registry = new Registry(':memory:');
+  t.after(() => registry.close());
+  const user = registry.open().session;
+  const model: Assessment = { action: 'transfer', recipient: 'ola', recommendation: 'proceed', concerns: [] };
+  const agent = shop(registry, async () => model);
+  const ask = (message: string) => agent.ask(user, { message, intent: { kind: 'assist' } });
+  for (const example of ['Oddaj G200 Kubie', 'Daj G200 Karoli', 'Oddaj Oli G200 i G050', 'Wyślij G999 Oli']) {
+    assert.equal((await ask(example)).proposal, undefined, example);
+  }
+  assert.deepEqual((await ask('Daj Oli G050')).proposal?.intent, { kind: 'transfer', itemId: 'G050', recipient: 'ola' });
+  model.amountPLN = '50';
+  assert.equal((await ask('Daj Oli kartę G200 wartą 50 zł')).proposal, undefined);
+  const gift = await ask('Oddaj kartę 50 zł Oli, drugą zostaw u mnie.');
+  assert.equal(agent.resolve(user, gift.proposal!.id, 'confirm').evidence.reason, 'TRANSFERRED');
+  assert.deepEqual(agent.snapshot(user).wallet.items.map(i => i.id), ['G200']);
+  const ola = registry.switchTo(user, 'ola').session;
+  assert.deepEqual(agent.snapshot(ola).wallet.items.map(i => [i.id, i.version]), [['G050', 2]]);
+});
+
+test('tekst z podobnym lub dodatkowym identyfikatorem nie pożycza dowodu innej wejściówki', async t => {
+  const registry = new Registry(':memory:');
+  t.after(() => registry.close());
+  const user = registry.open().session;
+  const agent = shop(registry, async () => ({ action: 'verify', recommendation: 'proceed', concerns: [] }));
+  for (const message of ['SF-2040', 'SFSF-205', 'SF-205 i SF-999', 'SF-205-X']) {
+    const result = await agent.ask(user, { message, intent: { kind: 'assist' } });
+    assert.equal(result.offer, undefined);
+    assert.equal(result.evidence.writes, 0);
+  }
 });
 
 test('próg wartości wybiera tylko kartę właściciela, a nie zamówienie lub obcą kartę', async t => {

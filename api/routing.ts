@@ -16,10 +16,31 @@ export function grosz(text: string): number | undefined {
 
 function question(message: string): Route { return { kind: 'question', message }; }
 
+// An order number or a foreign price is not the user's PLN spending limit.
+function mentionsAmount(input: string, value: number | undefined) {
+  if (!value) return false;
+  const amounts = /(?<![\p{L}\d.,+\-])\d+(?:[.,]\d+)?(?![.,]\d|\d)/gu;
+  for (const match of input.matchAll(amounts)) {
+    if (grosz(match[0]) !== value) continue;
+    const before = input.slice(0, match.index);
+    const after = input.slice(match.index + match[0].length);
+    if (/(?:[$€£]|eur(?:o)?|usd|gbp)\s*$/iu.test(before)) continue;
+    if (/^\s*(?:[$€£]|eur(?:o)?|usd|gbp|dni|days?|tage?)(?!\p{L})/iu.test(after)) continue;
+    return true;
+  }
+  return false;
+}
+
+const recipientNames = {
+  ola: /(?<![\p{L}\d])ol(?:a|i|ę|ą|u)(?![\p{L}\d])/iu,
+  max: /(?<![\p{L}\d])ma(?:x|ks)(?:a|owi|em|ie)?(?![\p{L}\d])/iu,
+};
+
 // Only the server can bind a proposal to a catalog entry or to a card the current user owns.
 export function routeFreeText(registry: Registry, actor: Session, input: string, model: Assessment): Route {
   if (model.action === 'verify') {
-    const match = listings().filter(offer => input.toUpperCase().includes(offer.ticketId));
+    const references = new Set(input.toUpperCase().match(/(?<![\p{L}\d-])SF-\d+(?![\p{L}\d-])/gu));
+    const match = references.size === 1 ? listings().filter(offer => references.has(offer.ticketId)) : [];
     return { kind: 'verify', offerId: match.length === 1 ? match[0]!.id : 'unknown', text: input };
   }
   if (model.recommendation !== 'proceed' || model.concerns.length) {
@@ -27,7 +48,7 @@ export function routeFreeText(registry: Registry, actor: Session, input: string,
   }
   const amount = grosz(model.amountPLN ?? '');
   // The parsed ceiling must be visible in the user's own request.
-  const explicitAmount = amount && [...input.matchAll(/\d+(?:[.,]\d+)?/g)].some(m => grosz(m[0]) === amount);
+  const explicitAmount = mentionsAmount(input, amount);
   if (model.action === 'buy') {
     const id = productIds.find(id => id === model.productId);
     if (!id) return question('Wybierz słuchawki, głośnik, czytnik, plecak albo lampkę i podaj limit w zł.');
@@ -38,10 +59,15 @@ export function routeFreeText(registry: Registry, actor: Session, input: string,
   }
   if (model.action === 'transfer') {
     const who = model.recipient;
-    if (!who || who === 'unknown' || who === actor.user) return question('Podaj odbiorcę innego niż właściciel karty.');
+    if (!who || who === 'unknown' || who === actor.user || !recipientNames[who].test(input)) {
+      return question('Podaj imię drugiej osoby. W demonstracji możesz wybrać konto Max lub Ola.');
+    }
     const owned = registry.snapshot(actor).wallet.items.filter(item => item.kind === 'gift');
-    const match = owned.filter(item => item.valueGrosz === amount);
-    if (!explicitAmount || match.length !== 1) return question('Wskaż wartość karty w swoim portfelu i imię odbiorcy.');
+    const ids = new Set(input.toUpperCase().match(/(?<![\p{L}\d])G\d+(?![\p{L}\d])/gu));
+    const match = owned.filter(item => ids.size === 1
+      ? ids.has(item.id) && (!amount || (explicitAmount && item.valueGrosz === amount))
+      : ids.size === 0 && explicitAmount && item.valueGrosz === amount);
+    if (match.length !== 1) return question('Podaj numer lub wartość jednej karty z portfela i imię odbiorcy.');
     return { kind: 'transfer', itemId: match[0]!.id, recipient: who } satisfies Transfer;
   }
   return question('Napisz, jaki produkt chcesz kupić, jaką kartę przekazać lub jaką ofertę sprawdzić.');

@@ -5,6 +5,7 @@ import { observe, readAfterReload } from '../observations.ts';
 test('01 Zgoda | Sama prośba nie może obciążyć portfela', async ({ app, screen, browser }) => {
   const initial = await observe(browser, 'state', () => app.open('/'));
   expect(initial.wallet.balanceGrosz).toBe(60_000);
+  await screen.getByRole('button', /^Przykłady$/).click();
   await screen.getByRole('button', /^Przykład 1$/).click();
   await screen.getByRole('combobox', 'Produkt').selectOption({ value: 'headphones' });
   await screen.getByLabel('Limit w zł').fill('400');
