@@ -1,7 +1,8 @@
+import { t } from '../i18n.ts'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
-import { asIndex, models } from './catalog.ts'
+import { asIndex, colorLabel, models } from './catalog.ts'
 import type { Viewer } from './viewer.ts'
 import './headphones.css'
 
@@ -223,44 +224,44 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
   }
 
   return (
-    <div className="hp-stage" role="group" aria-label="Modele słuchawek" data-view={phase}
+    <div className="hp-stage" role="group" aria-label={t('Modele słuchawek', 'Headphone models')} data-view={phase}
       data-model={selected} onKeyDown={key}>
       <div className="hp-touch" ref={stage} role={singleModel && !live ? 'img' : 'group'}
         tabIndex={singleModel && !live ? -1 : 0} aria-describedby={hints}
-        aria-label={item.title + ', ' + item.color} onDoubleClick={reset} {...gestures}>
+        aria-label={item.title + ', ' + colorLabel(item.color)} onDoubleClick={reset} {...gestures}>
         {!live && (fallback ?? <img alt="" draggable={false} src={'/headphones/' + item.image + '.webp'} />)}
         <canvas aria-hidden="true" ref={canvas} />
       </div>
       <span className="sr-only" id={hints}>
-        {!singleModel && 'Strzałki w lewo i w prawo zmieniają model. '}
-        {live && (singleModel ? 'Przeciągnij lub użyj strzałek w bok, by obrócić.' : 'Przeciągnij lub użyj Shift i strzałek w bok, by obrócić.')}
-        {live && ' Strzałki w pionie pochylają słuchawki. Home przywraca widok.'}
+        {!singleModel && t('Strzałki w lewo i w prawo zmieniają model. ', 'Use the left and right arrows to switch models. ')}
+        {live && (singleModel ? t('Przeciągnij lub użyj strzałek w bok, by obrócić.', 'Drag or press the left and right arrows to rotate.') : t('Przeciągnij lub użyj Shift i strzałek w bok, by obrócić.', 'Drag or hold Shift and press the left and right arrows to rotate.'))}
+        {live && t(' Strzałki w pionie pochylają słuchawki. Home przywraca widok.', ' Use the up and down arrows to tilt the headphones. Press Home to reset.')}
         {canPlay && ' Spacja zatrzymuje lub wznawia ruch.'}
       </span>
       {!singleModel && <>
         <span className="sr-only" aria-live="polite" aria-atomic="true">
-          {item.title}, {selected + 1} z {models.length}
+          {item.title}, {selected + 1} {t('z', 'of')} {models.length}
         </span>
-        <button className="hp-arrow hp-prev" type="button" aria-label="Poprzedni model słuchawek" {...gestures}
+        <button className="hp-arrow hp-prev" type="button" aria-label={t('Poprzedni model słuchawek', 'Previous headphone model')} {...gestures}
           onClick={e => { if (!e.detail || !suppressClick.current) choose(current.current - 1) }}>
           <ChevronLeft aria-hidden="true" />
         </button>
-        <button className="hp-arrow hp-next" type="button" aria-label="Następny model słuchawek" {...gestures}
+        <button className="hp-arrow hp-next" type="button" aria-label={t('Następny model słuchawek', 'Next headphone model')} {...gestures}
           onClick={e => { if (!e.detail || !suppressClick.current) choose(current.current + 1) }}>
           <ChevronRight aria-hidden="true" />
         </button>
         <div className="hp-dots">
-          {models.map((model, i) => <button key={model.title} type="button" aria-label={'Pokaż ' + model.title}
+          {models.map((model, i) => <button key={model.title} type="button" aria-label={t('Pokaż ', 'Show ') + model.title}
             aria-current={i === selected ? 'true' : undefined} onClick={() => choose(i)} />)}
         </div>
       </>}
       {canPlay && <button className="hp-motion" type="button" onClick={() => setStop(!stop)}
-        aria-label={stop ? 'Wznów obrót słuchawek' : 'Wstrzymaj obrót słuchawek'}>
+        aria-label={stop ? t('Wznów obrót słuchawek', 'Resume headphone rotation') : t('Wstrzymaj obrót słuchawek', 'Pause headphone rotation')}>
         {stop ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
       </button>}
       {live && changed && <button className="hp-reset" type="button"
         onClick={() => { reset(); stage.current?.focus({ preventScroll: true }) }}
-        aria-label="Przywróć ustawienie słuchawek"><RotateCcw aria-hidden="true" /></button>}
+        aria-label={t('Przywróć ustawienie słuchawek', 'Reset headphone position')}><RotateCcw aria-hidden="true" /></button>}
     </div>
   )
 }

@@ -10,7 +10,7 @@ export function Examples({ start, gift, canStart }: Props) {
       caption: t('JBL Tune 730BT · karta podarunkowa', 'JBL Tune 730BT · gift card') },
     { type: 'transfer', icon: Speaker, title: t('Głośnik dla Oli', 'A speaker for Ola'),
       caption: t('JBL Flip 7 · negocjacje i dopłata', 'JBL Flip 7 · bargaining and hidden fees') },
-    { type: 'verify', icon: Ticket, title: t('Bilet dla mamy', 'A ticket for Mum'),
+    { type: 'verify', icon: Ticket, title: t('Bilet dla mamy', 'A ticket for Mom'),
       caption: t('Summer Festival · wiadomość głosowa', 'Summer Festival · voice message') },
   ] as const
   return (

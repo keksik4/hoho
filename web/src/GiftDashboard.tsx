@@ -1,3 +1,5 @@
+import { familyName } from './familyLabels.ts'
+import { serverText, t } from './i18n.ts'
 import { useId, useLayoutEffect, useRef } from 'react'
 import { PencilLine, SearchX } from 'lucide-react'
 import type { GiftPerson } from './FamilyPicker.tsx'
@@ -30,18 +32,20 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
     dashboard.current?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]')?.focus({ preventScroll: true })
   }, [])
 
-  return <section className="gift-dashboard" aria-label="Pomysły na prezent" ref={dashboard}
+  return <section className="gift-dashboard" aria-label={t('Pomysły na prezent', 'Gift ideas')} ref={dashboard}
     data-testid={active?.result ? 'decision' : undefined} data-decision={active?.result?.decision}
     data-reason={active?.result?.evidence.reason}>
     <div className="gift-navigation">
       <GiftTabs people={people} states={states} current={person} onChoose={select} id={id} />
-      <button type="button" className="plain gift-edit" onClick={edit} aria-label="Zmień wybór">
-        <PencilLine aria-hidden /><span>Zmień wybór</span>
+      <button type="button" className="plain gift-edit" onClick={edit} aria-label={t('Zmień wybór', 'Edit selection')}>
+        <PencilLine aria-hidden /><span>{t('Zmień wybór', 'Edit selection')}</span>
       </button>
     </div>
     <div className={finished < slots.length ? 'gift-status' : 'sr-only'} role="status" aria-atomic="true">
-      {finished < slots.length ? <>Jeszcze szukam · {finished} z {slots.length} gotowe</>
-        : <>Zakończono {finished} z {slots.length} wyszukiwań.{failed > 0 && ' Nieudane próby ' + failed + '.'}</>}
+      {finished < slots.length
+        ? t(`Jeszcze szukam · ${finished} z ${slots.length} gotowe`, `Still looking · ${finished} of ${slots.length} ready`)
+        : t(`Zakończono ${finished} z ${slots.length} wyszukiwań.`, `Completed ${finished} of ${slots.length} searches.`)}
+      {failed > 0 && t(` Nieudane próby ${failed}.`, ` Failed searches · ${failed}.`)}
     </div>
     {slots.map(({ request, result, error, status }, index) => {
       const current = index === person
@@ -54,17 +58,17 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
         className="gift-panel" data-state={status}>
         {status === 'loading' ? <div className="gift-wait">
           <div className="gift-loading" aria-hidden><i /><i /><i /></div>
-          <span className="sr-only">Szukam propozycji dla wybranej osoby.</span>
-        </div> : error ? <Issue message={error} retry={retry} />
+          <span className="sr-only">{t('Szukam propozycji dla wybranej osoby.', 'Looking for gifts for this person.')}</span>
+        </div> : error ? <Issue message={serverText(error)} retry={retry} />
           : status === 'ready' && catalog && catalog.items.length ? (
             <CatalogResults catalog={{ ...catalog, limitGrosz: limit }} prepare={prepare}
-              onFocusItem={current ? operation.focusListing : undefined} people={guest ? [guest.name] : undefined}
+              onFocusItem={current ? operation.focusListing : undefined} people={guest ? [familyName(guest)] : undefined}
               disabled={!current || operation.refresh} explanation={result?.explanation} />
           ) : status === 'ready' && result?.references?.length ? <References items={result.references} edit={edit} />
           : <div className="gift-none">
             <SearchX aria-hidden />
-            <p>{result?.explanation || 'Nie ma pasujących prezentów w tym limicie.'}</p>
-            <button type="button" className="small" onClick={edit}>Zmień limit</button>
+            <p>{result?.explanation ? serverText(result.explanation) : t('Nie ma pasujących prezentów w tym limicie.', 'No gifts match this budget.')}</p>
+            <button type="button" className="small" onClick={edit}>{t('Zmień limit', 'Change budget')}</button>
           </div>}
       </div>
     })}

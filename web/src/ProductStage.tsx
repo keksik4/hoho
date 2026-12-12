@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Expand } from 'lucide-react'
@@ -33,7 +34,7 @@ function Gallery({ paused, inside, locked = false, onExplore, photo }: Props) {
   const explore = locked ? undefined : onExplore
 
   return (
-    <section className="product-stage" aria-label="Galeria słuchawek" data-locked={locked}
+    <section className="product-stage" aria-label={t('Galeria słuchawek', 'Headphone gallery')} data-locked={locked}
       onPointerDownCapture={e => { if (e.isPrimary && e.button === 0) explore?.() }}
       onClickCapture={e => { if (!e.detail) explore?.() }}
       onKeyDownCapture={e => {
@@ -49,29 +50,29 @@ function Gallery({ paused, inside, locked = false, onExplore, photo }: Props) {
           singleModel={locked} onChange={setSelected} />
         {showing && photo}
       </div>
-      {!showing && <button className="icon stage-expand" type="button" aria-label="Powiększ model" aria-haspopup="dialog"
-        title={locked ? 'Powiększ i porównaj modele' : 'Powiększ model'}
+      {!showing && <button className="icon stage-expand" type="button" aria-label={t('Powiększ model', 'Enlarge model')} aria-haspopup="dialog"
+        title={locked ? t('Powiększ i porównaj modele', 'Enlarge and compare models') : t('Powiększ model', 'Enlarge model')}
         onClick={() => setExpanded(true)}><Expand aria-hidden="true" /></button>}
       <div className="stage-title">
         {!locked && <span className="stage-index" aria-hidden="true">
           <strong>{number(selected + 1)}</strong> / {number(models.length)}
         </span>}
         <h2 key={locked ? sony.title : current.title}>{locked ? sony.title : current.title}</h2>
-        {hasPhoto && <div className="stage-mode" role="group" aria-label="Widok produktu">
+        {hasPhoto && <div className="stage-mode" role="group" aria-label={t('Widok produktu', 'Product view')}>
           <button type="button" aria-pressed={!showing} onClick={() => setShowPhoto(false)}>3D</button>
-          <button type="button" aria-pressed={showing} onClick={() => setShowPhoto(true)}>Zdjęcie</button>
+          <button type="button" aria-pressed={showing} onClick={() => setShowPhoto(true)}>{t('Zdjęcie', 'Photo')}</button>
         </div>}
       </div>
-      <p className="sr-only">Model poglądowy. Przeglądanie nie zmienia oferty.</p>
+      <p className="sr-only">{t('Model poglądowy. Przeglądanie nie zmienia oferty.', 'This is a preview. Browsing models leaves your offer unchanged.')}</p>
       {expanded && <Modal title={current.title} close={() => {
         setExpanded(false)
         if (locked) setSelected(0)
       }}>
-        {locked && <p className="stage-disclaimer">Galeria porównawcza · Oferta dotyczy {sony.title}</p>}
+        {locked && <p className="stage-disclaimer">{t('Galeria porównawcza · Oferta dotyczy ', 'Comparison gallery · Offer for ')}{sony.title}</p>}
         <div className="model-gallery">
           <Headphones paused={paused} initialModel={selected} onChange={setSelected} />
         </div>
-        <p><span>Przeciągnij, by obrócić. </span>Strzałkami zmienisz model.</p>
+        <p><span>{t('Przeciągnij, by obrócić. ', 'Drag to rotate. ')}</span>{t('Strzałkami zmienisz model.', 'Use the arrow keys to switch models.')}</p>
       </Modal>}
     </section>
   )

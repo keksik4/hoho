@@ -1,3 +1,4 @@
+import { serverText, t } from './i18n.ts'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import {
@@ -25,10 +26,6 @@ type Props = {
   explanation?: string
 }
 
-const date = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeZone: 'Europe/Warsaw' })
-const dateAndTime = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
-const numbers = new Intl.NumberFormat('pl-PL')
-const conditions = { new: 'Nowy', used: 'Używany', refurbished: 'Odnowiony' }
 function https(value?: string) {
   if (!value) return
   try {
@@ -40,24 +37,27 @@ function https(value?: string) {
 }
 
 function Checked({ at, compact }: { at: string; compact?: boolean }) {
+  const date = new Intl.DateTimeFormat(t('pl-PL', 'en-GB'), { dateStyle: 'short', timeZone: 'Europe/Warsaw' })
+  const dateAndTime = new Intl.DateTimeFormat(t('pl-PL', 'en-GB'), { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
   const d = new Date(at)
-  if (Number.isNaN(d.getTime())) return <span className="catalog-date">Brak daty sprawdzenia</span>
+  if (Number.isNaN(d.getTime())) return <span className="catalog-date">{t('Brak daty sprawdzenia', 'No date available')}</span>
   const format = /^\d{4}-\d{2}-\d{2}$/.test(at) ? date : dateAndTime
-  return <span className="catalog-date" title={'Sprawdzono ' + format.format(d)}>
-    <span className={compact ? 'sr-only' : undefined}>Sprawdzono </span>
+  return <span className="catalog-date" title={t('Sprawdzono ', 'Checked ') + format.format(d)}>
+    <span className={compact ? 'sr-only' : undefined}>{t('Sprawdzono ', 'Checked ')}</span>
     <time dateTime={at}>{(compact ? date : format).format(d)}</time>
   </span>
 }
 
 function Rating({ offer, showSource }: { offer: CatalogOffer; showSource?: boolean }) {
+  const numbers = new Intl.NumberFormat(t('pl-PL', 'en-GB'))
   const { rating, store } = offer
-  if (!rating) return <span className="catalog-rating" title="Sklep nie podał oceny w zestawieniu">Brak ocen</span>
+  if (!rating) return <span className="catalog-rating" title={t('Sklep nie podał oceny w zestawieniu', 'No rating provided by the store')}>{t('Brak ocen', 'No ratings')}</span>
   return (
-    <span className="catalog-rating" title={'Źródło ocen · ' + store}>
+    <span className="catalog-rating" title={t('Źródło ocen · ', 'Rating source · ') + store}>
       <Star aria-hidden />
-      <span className="sr-only">Ocena </span>
+      <span className="sr-only">{t('Ocena ', 'Rating ')}</span>
       <b>{numbers.format(rating.score)}/5</b>
-      <span>({numbers.format(rating.count)}<span className="sr-only"> ocen</span>)</span>
+      <span>({numbers.format(rating.count)}<span className="sr-only">{t(' ocen', ' ratings')}</span>)</span>
       <span className={showSource ? 'catalog-rating-source' : 'sr-only'}> · {store}</span>
     </span>
   )
@@ -74,14 +74,15 @@ function Source({ offer }: { offer: CatalogOffer }) {
     <a className="catalog-store" href={url.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
       title={offer.store + ' · ' + url.hostname}>
       {store}
-      <span className="sr-only">, oferta za {money(offer.priceGrosz)} w nowej karcie</span>
+      <span className="sr-only">{t(', oferta za ', ', offer for ')}{money(offer.priceGrosz)}{t(' w nowej karcie', ' in a new tab')}</span>
     </a>
   )
 }
 
 function Condition({ value }: { value?: CatalogOffer['condition'] }) {
+  const conditions = { new: t('Nowy', 'New'), used: t('Używany', 'Used'), refurbished: t('Odnowiony', 'Refurbished') }
   return value && <span className="catalog-state" data-condition={value}>
-    <span className="sr-only">Stan produktu </span>{conditions[value]}
+    <span className="sr-only">{t('Stan produktu ', 'Condition ')}</span>{conditions[value]}
   </span>
 }
 
@@ -90,9 +91,9 @@ function Price({ offer }: { offer: CatalogOffer }) {
   return (
     <div className="catalog-price">
       <strong>{money(total(offer))}</strong>
-      <span>{shipping === undefined ? 'Nie podano kosztu dostawy'
-        : shipping === 0 ? 'Darmowa dostawa'
-          : money(offer.priceGrosz) + ' + ' + money(shipping) + ' dostawy'}</span>
+      <span>{shipping === undefined ? t('Nie podano kosztu dostawy', 'Delivery cost unknown')
+        : shipping === 0 ? t('Darmowa dostawa', 'Free delivery')
+          : money(offer.priceGrosz) + ' + ' + money(shipping) + t(' dostawy', ' delivery')}</span>
     </div>
   )
 }
@@ -102,10 +103,10 @@ function Credit({ gift, details }: { gift: GiftUse; details?: boolean }) {
     <p className="catalog-credit">
       <Ticket aria-hidden />
       <span>
-        {details && <>Karta {gift.merchant} pokryje <b>{money(gift.appliedGrosz)}</b>. </>}
-        {gift.dueGrosz ? <>Z kartą dopłacisz <b>{money(gift.dueGrosz)}</b></>
-          : details ? 'Nie musisz dopłacać' : 'Karta pokryje całą kwotę'}
-        {details && <>. Na karcie zostanie {money(gift.remainingGrosz)}.</>}
+        {details && <>{t(`Karta ${gift.merchant} pokryje `, `Your ${gift.merchant} card covers `)}<b>{money(gift.appliedGrosz)}</b>. </>}
+        {gift.dueGrosz ? <>{t('Z kartą dopłacisz ', 'With your card, pay ')}<b>{money(gift.dueGrosz)}</b></>
+          : details ? t('Nie musisz dopłacać', 'Nothing left to pay') : t('Karta pokryje całą kwotę', 'Gift card covers the full cost')}
+        {details && <>{t('. Na karcie zostanie ', '. Card balance after purchase · ')}{money(gift.remainingGrosz)}.</>}
       </span>
     </p>
   )
@@ -120,14 +121,14 @@ function Photo({ item, url, failed, open, enlarged }: {
 }) {
   const [loaded, setLoaded] = useState<string>()
   const loading = !!url && loaded !== url
-  const action = enlarged ? 'Pomniejsz' : 'Powiększ'
-  if (!url) return <div className="catalog-photo unavailable">Brak zdjęcia w źródle</div>
-  const label = loading ? 'Ładowanie zdjęcia ' + item.title : action + ' zdjęcie ' + item.title
+  const action = enlarged ? t('Pomniejsz', 'Zoom out') : t('Powiększ', 'Zoom in')
+  if (!url) return <div className="catalog-photo unavailable">{t('Brak zdjęcia w źródle', 'No image available')}</div>
+  const label = loading ? t('Ładowanie zdjęcia ', 'Loading photo of ') + serverText(item.title) : action + t(' zdjęcie ', ' photo of ') + serverText(item.title)
   return (
     <button type="button" className="catalog-photo" aria-label={label} aria-haspopup={enlarged === undefined ? 'dialog' : undefined}
       title={label} disabled={loading} onClick={open} aria-busy={loading || undefined}>
       {url && (
-        <img key={url} src={url} alt={item.title} loading={enlarged === undefined ? 'lazy' : 'eager'} decoding="async" referrerPolicy="no-referrer"
+        <img key={url} src={url} alt={serverText(item.title)} loading={enlarged === undefined ? 'lazy' : 'eager'} decoding="async" referrerPolicy="no-referrer"
           onLoad={({ currentTarget }) => {
             void currentTarget.decode().then(() => setLoaded(url), () => { if (currentTarget.isConnected) failed() })
           }}
@@ -157,7 +158,7 @@ function Card({ item, prepare, disabled, limit, maxDeliveryDays, people }: CardP
   const gift = suggestion?.gift
   const covered = gift && offers.find(o => o.safety?.status !== 'blocked' && validCredit(gift, total(o), o.store))
   const recipient = suggestion && <span className="catalog-recipient">
-    <Gift aria-hidden /><bdi>{person || 'Pomysł na prezent'}</bdi>
+    <Gift aria-hidden /><bdi>{person || t('Pomysł na prezent', 'Gift idea')}</bdi>
   </span>
   const catalog = catalogPhoto(item.id, item.title)
   const url = [...offers.map(source => https(source.imageUrl)?.href), catalog?.imageUrl]
@@ -174,19 +175,19 @@ function Card({ item, prepare, disabled, limit, maxDeliveryDays, people }: CardP
 
   return (
     <>
-      <article className="catalog-product" aria-label={item.title} data-idea={suggestion ? '' : undefined}>
+      <article className="catalog-product" aria-label={serverText(item.title)} data-idea={suggestion ? '' : undefined}>
         <Photo item={item} url={url} failed={fail} open={() => setDetail('photo')} />
         {!suggestion && <Condition value={offer?.condition} />}
         <div className="catalog-copy">
           <div className="catalog-heading">
             {suggestion && <div className="catalog-for">{recipient}<Condition value={offer?.condition} /></div>}
             <h3>
-              <button type="button" aria-label={'Szczegóły produktu ' + item.title} aria-haspopup="dialog" title={'Szczegóły produktu ' + item.title} onClick={open}>
-                <span id={heading}>{item.title}</span><ChevronRight aria-hidden />
+              <button type="button" aria-label={t('Szczegóły produktu ', 'Product details for ') + serverText(item.title)} aria-haspopup="dialog" title={t('Szczegóły produktu ', 'Product details for ') + serverText(item.title)} onClick={open}>
+                <span id={heading}>{serverText(item.title)}</span><ChevronRight aria-hidden />
               </button>
             </h3>
           </div>
-          {suggestion && <p className="catalog-reason" title={suggestion.reason}>{suggestion.reason}</p>}
+          {suggestion && <p className="catalog-reason" title={serverText(suggestion.reason)}>{serverText(suggestion.reason)}</p>}
           {offer ? <>
             <Price offer={offer} />
             <OfferSafety safety={offer.safety} controlAd={item.controlAd} />
@@ -194,33 +195,33 @@ function Card({ item, prepare, disabled, limit, maxDeliveryDays, people }: CardP
             <div className="catalog-source">
               <Source offer={offer} />
               {offers.length > 1 && <button className="catalog-more" type="button" aria-haspopup="dialog" onClick={open}>
-                +{offers.length - 1}<span className="sr-only"> · Pozostałe oferty produktu {item.title}</span>
+                +{offers.length - 1}<span className="sr-only">{t(' · Pozostałe oferty produktu ', ' · Other offers for ')}{serverText(item.title)}</span>
               </button>}
             </div>
             <div className="catalog-meta">
               <Rating offer={rated ?? offer} showSource={rated !== offer} />
               {(!rated || rated === offer) && <Checked at={offer.checkedAt} compact />}
             </div>
-          </> : <><p className="catalog-unavailable">Brak dostępnych ofert</p><OfferSafety safety={offers[0]?.safety} controlAd={item.controlAd} /></>}
+          </> : <><p className="catalog-unavailable">{t('Brak dostępnych ofert', 'No offers available')}</p><OfferSafety safety={offers[0]?.safety} controlAd={item.controlAd} /></>}
           <button type="button" className="catalog-choose" disabled={disabled || !offer} onClick={choose} aria-describedby={heading}>
-            Wybierz <ArrowRight aria-hidden />
+            {t('Wybierz', 'Choose')} <ArrowRight aria-hidden />
           </button>
         </div>
       </article>
-      {detail && <Modal title={item.title} close={() => setDetail(undefined)}>
+      {detail && <Modal title={serverText(item.title)} close={() => setDetail(undefined)}>
         <div className="catalog-detail" data-large={expanded}>
-          {suggestion && <div className="catalog-idea">{recipient}<p>{suggestion.reason}</p></div>}
+          {suggestion && <div className="catalog-idea">{recipient}<p>{serverText(suggestion.reason)}</p></div>}
           <div className="catalog-overview">
             <Photo item={item} url={url} failed={fail} enlarged={expanded} open={() => setDetail(expanded ? 'details' : 'photo')} />
             <div className="catalog-description">
               {item.brand && <strong>{item.brand}</strong>}
               {item.features.length > 0 && <ul>
-                {item.features.map((feature, i) => <li key={i}>{feature}</li>)}
+                {item.features.map((feature, i) => <li key={i}>{serverText(feature)}</li>)}
               </ul>}
             </div>
           </div>
           {offer && quote !== undefined && <>
-            <h3>Ceny w sklepach</h3>
+            <h3>{t('Ceny w sklepach', 'Store prices')}</h3>
             <ul className="catalog-offers">
               {offers.map((source, i) => <li key={i}>
                 <div>
@@ -234,8 +235,8 @@ function Card({ item, prepare, disabled, limit, maxDeliveryDays, people }: CardP
               </li>)}
             </ul>
             <div className="catalog-prepare">
-              <p>{limit === undefined && offer.shippingGrosz ? 'Razem z dostawą' : 'Limit zakupu'} {money(quote)}</p>
-              <GlassActionButton disabled={disabled} onClick={choose}>Wybierz</GlassActionButton>
+              <p>{limit === undefined && offer.shippingGrosz ? t('Razem z dostawą', 'Total with delivery') : t('Limit zakupu', 'Spending limit')} {money(quote)}</p>
+              <GlassActionButton disabled={disabled} onClick={choose}>{t('Wybierz', 'Choose')}</GlassActionButton>
             </div>
           </>}
         </div>
@@ -249,12 +250,12 @@ function Sources({ catalog }: { catalog: CatalogSearch }) {
   if (!catalog.sources?.length) return null
   return <>
     <button type="button" className="catalog-sources" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      Źródła ({catalog.sources.length})
+      {t('Źródła', 'Sources')} ({catalog.sources.length})
     </button>
-    {open && <Modal title="Źródła wyszukiwania" close={() => setOpen(false)}>
+    {open && <Modal title={t('Źródła wyszukiwania', 'Search sources')} close={() => setOpen(false)}>
       <dl className="catalog-counts">
-        {catalog.limitGrosz !== undefined && <div><dt>Limit ceny</dt><dd>{money(catalog.limitGrosz)}</dd></div>}
-        <div><dt>Znalezione produkty</dt><dd>{catalog.total}</dd></div>
+        {catalog.limitGrosz !== undefined && <div><dt>{t('Limit ceny', 'Price limit')}</dt><dd>{money(catalog.limitGrosz)}</dd></div>}
+        <div><dt>{t('Znalezione produkty', 'Products found')}</dt><dd>{catalog.total}</dd></div>
         {catalog.sources.map(({ store, count }, i) => (
           <div key={i}><dt><StoreMark name={store} />{store}</dt><dd>{count}</dd></div>
         ))}
@@ -294,7 +295,7 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
   useLayoutEffect(() => onFocusItem?.(start), [start, onFocusItem])
   const end = Math.min(count, start + shown)
   const maximum = count - shown
-  const label = (shown > 1 ? start + 1 + '–' + end : String(end)) + ' z ' + count
+  const label = (shown > 1 ? start + 1 + '–' + end : String(end)) + t(' z ', ' of ') + count
 
   function move(to: number) {
     const node = list.current!
@@ -314,10 +315,10 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
   }
 
   return (
-    <section className="catalog-results" aria-label="Produkty" aria-roledescription={maximum > 0 ? 'karuzela' : undefined} onKeyDown={key}>
+    <section className="catalog-results" aria-label={t('Produkty', 'Products')} aria-roledescription={maximum > 0 ? t('karuzela', 'carousel') : undefined} onKeyDown={key}>
       <ol className="catalog-strip" id={id} ref={list} data-count={count} data-ideas={items.some(item => item.suggestion) || undefined}
         tabIndex={maximum > 0 ? 0 : -1}
-        aria-label="Wyniki wyszukiwania">
+        aria-label={t('Wyniki wyszukiwania', 'Search results')}>
         {items.map((item, index) => (
           <li key={item.id + ':' + index} inert={index < start || index >= end}
             onPointerEnter={() => onFocusItem?.(index)} onFocusCapture={() => onFocusItem?.(index)}
@@ -329,19 +330,19 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
       </ol>
       {(maximum > 0 || catalog.total > count || catalog.limitGrosz !== undefined || !!catalog.sources?.length) && <div className="catalog-nav">
         <span role="status" aria-atomic="true">
-          {maximum > 0 ? label : count + (count === 1 ? ' wynik' : ' wyniki')}
-          {catalog.total > count && <span className="catalog-full-count"> · Łącznie {catalog.total}</span>}
+          {maximum > 0 ? label : count + (count === 1 ? t(' wynik', ' result') : t(' wyniki', ' results'))}
+          {catalog.total > count && <span className="catalog-full-count">{t(' · Łącznie ', ' · Total ')}{catalog.total}</span>}
         </span>
-        {catalog.limitGrosz !== undefined && <span className="catalog-limit">Limit {money(catalog.limitGrosz)}</span>}
+        {catalog.limitGrosz !== undefined && <span className="catalog-limit">{t('Limit ', 'Budget ')}{money(catalog.limitGrosz)}</span>}
         <Sources catalog={catalog} />
         {maximum > 0 && <>
           <div className="catalog-meter" aria-hidden>
             <span style={{ width: shown / count * 100 + '%', transform: 'translateX(' + start / shown * 100 + '%)' }} />
           </div>
-          <button type="button" className="catalog-page" aria-label="Poprzedni produkt" aria-controls={id} aria-disabled={start === 0} onClick={() => move(start - 1)}>
+          <button type="button" className="catalog-page" aria-label={t('Poprzedni produkt', 'Previous product')} aria-controls={id} aria-disabled={start === 0} onClick={() => move(start - 1)}>
             <ChevronLeft aria-hidden />
           </button>
-          <button type="button" className="catalog-page" aria-label="Następny produkt" aria-controls={id} aria-disabled={end === count} onClick={() => move(start + 1)}>
+          <button type="button" className="catalog-page" aria-label={t('Następny produkt', 'Next product')} aria-controls={id} aria-disabled={end === count} onClick={() => move(start + 1)}>
             <ChevronRight aria-hidden />
           </button>
         </>}
@@ -356,8 +357,8 @@ export function CatalogResults(props: Props) {
     <div role="status">
       <SearchX aria-hidden />
       <div>
-        {props.explanation?.trim() && <p>{props.explanation}</p>}
-        <p>Spróbuj podać mniej szczegółów lub rozszerzyć wybór sklepów.</p>
+        {props.explanation?.trim() && <p>{serverText(props.explanation)}</p>}
+        <p>{t('Spróbuj podać mniej szczegółów lub rozszerzyć wybór sklepów.', 'Try fewer details or include more stores.')}</p>
       </div>
     </div>
     <Sources catalog={props.catalog} />

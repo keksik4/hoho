@@ -1,25 +1,30 @@
+import { familyName } from './familyLabels.ts'
+import { t } from './i18n.ts'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Check, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, Minus } from 'lucide-react'
 import type { GiftPerson } from './FamilyPicker.tsx'
 import { FamilyPortrait } from './FamilyPortrait.tsx'
 import './gift-tabs.css'
 
-const status = {
-  loading: ['Szukam prezentów', LoaderCircle],
-  ready: ['Propozycje gotowe', Check],
-  empty: ['Brak propozycji', Minus],
-  error: ['Nie udało się wyszukać prezentów', CircleAlert],
-} as const
+function tabStatuses() {
+  return {
+    loading: [t('Szukam prezentów', 'Looking for gifts'), LoaderCircle],
+    ready: [t('Propozycje gotowe', 'Gift ideas ready'), Check],
+    empty: [t('Brak propozycji', 'No gift ideas found'), Minus],
+    error: [t('Nie udało się wyszukać prezentów', 'Gift search failed'), CircleAlert],
+  } as const
+}
 
 type Props = {
   people: GiftPerson[]
-  states: (keyof typeof status)[]
+  states: (keyof ReturnType<typeof tabStatuses>)[]
   current: number
   onChoose: (index: number) => void
   id: string
 }
 
 export function GiftTabs({ people, states, current, onChoose, id }: Props) {
+  const status = tabStatuses()
   const strip = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -79,11 +84,13 @@ export function GiftTabs({ people, states, current, onChoose, id }: Props) {
 
   if (!people.length) return null
   return <div className="gift-tabs" ref={strip}>
-    {overflow && <button className="gift-tabs-pan" type="button" aria-label="Przewiń osoby w lewo"
+    {overflow && <button className="gift-tabs-pan" type="button" aria-label={t('Przewiń osoby w lewo', 'Scroll people left')}
       tabIndex={-1} disabled={!before} onClick={() => pan(-1)}><ChevronLeft aria-hidden /></button>}
     <div className="gift-tabs-viewport" ref={viewport} onScroll={edges} data-before={before} data-after={after}>
-      <div role="tablist" aria-label="Prezenty dla bliskich" className="gift-tabs-list" ref={list}>
-        {people.map(({ id: key, name, person }, index) => {
+      <div role="tablist" aria-label={t('Prezenty dla bliskich', 'Gifts for loved ones')} className="gift-tabs-list" ref={list}>
+        {people.map((guest, index) => {
+          const { id: key, person } = guest
+          const name = familyName(guest)
           const state = states[index] ?? 'loading'
           const [label, Icon] = status[state]
           const selected = index === active
@@ -104,7 +111,7 @@ export function GiftTabs({ people, states, current, onChoose, id }: Props) {
         })}
       </div>
     </div>
-    {overflow && <button className="gift-tabs-pan" type="button" aria-label="Przewiń osoby w prawo"
+    {overflow && <button className="gift-tabs-pan" type="button" aria-label={t('Przewiń osoby w prawo', 'Scroll people right')}
       tabIndex={-1} disabled={!after} onClick={() => pan(1)}><ChevronRight aria-hidden /></button>}
   </div>
 }

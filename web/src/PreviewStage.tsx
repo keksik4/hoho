@@ -1,8 +1,9 @@
+import { t } from './i18n.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { X } from 'lucide-react'
 import { Headphones } from './headphones/Headphones.tsx'
-import { asIndex, models } from './headphones/catalog.ts'
+import { asIndex, colorLabel, models } from './headphones/catalog.ts'
 import './preview-stage.css'
 
 type Props = {
@@ -56,7 +57,7 @@ export function PreviewStage({ close, choose, paused = false }: Props) {
   }
 
   return (
-    <section className="preview-stage" aria-label="Wybór słuchawek" data-model={selected} ref={stage}
+    <section className="preview-stage" aria-label={t('Wybór słuchawek', 'Choose headphones')} data-model={selected} ref={stage}
       data-paused={paused} onKeyDown={event => {
         if (event.key === 'Escape') {
           event.stopPropagation()
@@ -65,8 +66,8 @@ export function PreviewStage({ close, choose, paused = false }: Props) {
       }}>
       <div className="preview-copy">
         <h1 key={model.title}>{model.title}</h1>
-        <p><span key={model.color}>{model.color}</span>Model poglądowy</p>
-        <div className="preview-picks" role="radiogroup" aria-label="Model do prośby"
+        <p><span key={model.color}>{colorLabel(model.color)}</span>{t('Model poglądowy', 'Model preview')}</p>
+        <div className="preview-picks" role="radiogroup" aria-label={t('Model do prośby', 'Model for your request')}
           ref={options} onKeyDown={navigate}>
           {models.map((item, index) => (
             <button type="button" key={item.image} title={item.title} role="radio" aria-label={item.title}
@@ -77,7 +78,7 @@ export function PreviewStage({ close, choose, paused = false }: Props) {
           ))}
         </div>
       </div>
-      <button type="button" className="preview-close" aria-label="Zamknij podgląd słuchawek" onClick={dismiss}>
+      <button type="button" className="preview-close" aria-label={t('Zamknij podgląd słuchawek', 'Close headphone preview')} onClick={dismiss}>
         <X aria-hidden="true" />
       </button>
       <div className="preview-object">

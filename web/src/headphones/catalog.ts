@@ -1,3 +1,5 @@
+import { t } from '../i18n.ts'
+
 export const models = [
   { title: 'Sony WH-CH720N', color: 'granatowe', image: 'wh-ch720n', yaw: -.91, pitch: -.207, roll: -.076 },
   { title: 'Sony WH-1000XM5', color: 'platynowosrebrne', image: 'wh-1000xm5', yaw: -.876, pitch: -.18, roll: -.066 },
@@ -11,4 +13,8 @@ export function wrap(value: number) {
 
 export function asIndex(value: number) {
   return Number.isFinite(value) ? wrap(Math.trunc(value)) : 0
+}
+
+export function colorLabel(color: typeof models[number]['color']) {
+  return t(color, { granatowe: 'navy blue', platynowosrebrne: 'platinum silver', czarne: 'black' }[color])
 }

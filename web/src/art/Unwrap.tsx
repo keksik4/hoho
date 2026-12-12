@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Gift } from 'lucide-react'
 import { Snowfall } from './WinterCity.tsx'
@@ -166,7 +167,7 @@ function GiftCard({ id, merchant, valueLabel }: Pick<Props, 'merchant' | 'valueL
         <path d="M-1-56V134M-16 0H54" strokeWidth="11" />
       </g>
       <g stroke="none" fill="#422a1b">
-        <text x="-136" y="-54" fontSize="19" fontWeight="650">Karta podarunkowa</text>
+        <text x="-136" y="-54" fontSize="19" fontWeight="650">{t('Karta podarunkowa', 'Gift card')}</text>
         <text x="-137" y="12" fontSize={Math.min(62, 360 / valueLabel.length)}
           fontWeight="710" letterSpacing="-2" fontFamily="var(--display)">{valueLabel}</text>
         <text x="-135" y="66" fontSize={Math.min(33, 390 / merchant.length)} fontWeight="690">{merchant}</text>
@@ -218,7 +219,7 @@ export function Unwrap({ merchant, valueLabel, message, paused = false, onDone, 
       </svg>
       <div className="uw-details">
         <div role="status" aria-atomic="true" className="sr-only">
-          {open && `Karta podarunkowa ${merchant}, ${valueLabel}.`}
+          {open && t(`Karta podarunkowa ${merchant}, ${valueLabel}.`, `${merchant} gift card, ${valueLabel}.`)}
         </div>
         {message && <p className="uw-message">{message}</p>}
         <button type="button" className="uw-action" aria-disabled={step === 'opening' || undefined}
@@ -226,8 +227,8 @@ export function Unwrap({ merchant, valueLabel, message, paused = false, onDone, 
             if (step === 'closed') setStep('opening')
             else if (open) onDone()
           }}>
-          {open ? <>Zobacz moje karty <ArrowRight aria-hidden="true" /></>
-            : <><Gift aria-hidden="true" />{step === 'opening' ? 'Otwieram prezent…' : 'Otwórz prezent'}</>}
+          {open ? <>{t('Zobacz moje karty', 'View my cards')} <ArrowRight aria-hidden="true" /></>
+            : <><Gift aria-hidden="true" />{step === 'opening' ? t('Otwieram prezent…', 'Opening your gift…') : t('Otwórz prezent', 'Open gift')}</>}
         </button>
       </div>
     </div>

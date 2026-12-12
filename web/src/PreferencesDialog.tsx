@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Backpack, BookOpen, Check, Gift, Headphones, LampDesk, ShoppingBag, Speaker, Ticket, WandSparkles } from 'lucide-react'
 import type { Account, Stop } from './logic.ts'
@@ -8,19 +9,6 @@ import { FamilyPortrait } from './FamilyPortrait.tsx'
 import { AgentJourney } from './art/AgentJourney.tsx'
 import { ChoiceArt, choiceArtDetails } from './art/ChoiceArt.tsx'
 import './preferences.css'
-
-const activities = [
-  { id: 'buy', label: 'Zakupy', Icon: ShoppingBag },
-  { id: 'transfer', label: 'Karty', Icon: Gift },
-  { id: 'verify', label: 'Bilety', Icon: Ticket },
-] as const
-const interests = [
-  { id: 'headphones', label: 'Słuchawki', Icon: Headphones },
-  { id: 'speaker', label: 'Głośniki', Icon: Speaker },
-  { id: 'reader', label: 'Czytniki', Icon: BookOpen },
-  { id: 'backpack', label: 'Plecaki', Icon: Backpack },
-  { id: 'lamp', label: 'Lampki', Icon: LampDesk },
-] as const
 
 type Props = {
   first: boolean
@@ -85,6 +73,18 @@ function toggle<T extends string>(choices: T[], id: T) {
 }
 
 export function PreferencesDialog({ first, user, value, save, close, paused, winter = true }: Props) {
+  const activities = [
+    { id: 'buy', label: t('Zakupy', 'Shopping'), Icon: ShoppingBag },
+    { id: 'transfer', label: t('Karty', 'Cards'), Icon: Gift },
+    { id: 'verify', label: t('Bilety', 'Tickets'), Icon: Ticket },
+  ] as const
+  const interests = [
+    { id: 'headphones', label: t('Słuchawki', 'Headphones'), Icon: Headphones },
+    { id: 'speaker', label: t('Głośniki', 'Speakers'), Icon: Speaker },
+    { id: 'reader', label: t('Czytniki', 'E-readers'), Icon: BookOpen },
+    { id: 'backpack', label: t('Plecaki', 'Backpacks'), Icon: Backpack },
+    { id: 'lamp', label: t('Lampki', 'Lamps'), Icon: LampDesk },
+  ] as const
   const box = useRef<HTMLDialogElement>(null)
   const [choices, setChoices] = useState(value)
   const [place, setPlace] = useState<Stop | 'idle'>(value.actions[0] ?? 'idle')
@@ -108,27 +108,27 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
           <div className="brand"><Brand /></div>
           <div className="pref-welcome">
             <h2 id="pref-title" className={winter ? 'winter-title' : undefined}>
-              {winter ? <>{first ? 'Od czego' : 'Twoje'} <em>{first ? 'zaczynamy?' : 'ustawienia'}
+              {winter ? <>{first ? t('Od czego', 'Where do we') : t('Twoje', 'Your')} <em>{first ? t('zaczynamy?', 'start?') : t('ustawienia', 'settings')}
                 <svg aria-hidden="true" viewBox="0 0 280 20" fill="none" preserveAspectRatio="none">
                   <path d="M4 16Q122-2 276 9M92 13Q152 8 198 13" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
                 </svg>
-              </em></> : first ? 'Od czego zaczynamy?' : 'Twoje ustawienia'}
+              </em></> : first ? t('Od czego zaczynamy?', 'Where do we start?') : t('Twoje ustawienia', 'Your settings')}
             </h2>
-            {!winter && <p>Wybierz skróty i podpowiedzi dla swojego asystenta. Możesz je później zmienić w ustawieniach.</p>}
+            {!winter && <p>{t('Wybierz skróty i podpowiedzi dla swojego asystenta. Możesz je później zmienić w ustawieniach.', 'Choose shortcuts and suggestions for your assistant. You can change them later in settings.')}</p>}
           </div>
           {winter ? <FamilyScene place={place} product={product} /> : <div className="pref-street">
             <AgentJourney destination={place} sender={user} product={product} paused={paused} winter={false} />
           </div>}
-          <p>{winter ? 'Karty i płatności są testowe. Nie podawaj swoich danych.' :
-            'Płatności i karty są testowe. Nie podawaj danych osobowych ani numerów kart.'}</p>
+          <p>{winter ? t('Karty i płatności są testowe. Nie podawaj swoich danych.', 'This demo uses simulated cards and payments. Keep your details private.') :
+            t('Płatności i karty są testowe. Nie podawaj danych osobowych ani numerów kart.', 'Cards and payments are simulated. Do not enter personal details or card numbers.')}</p>
         </div>
         <div className="pref-form">
           <div className="pref-heading row">
-            <span>{first ? winter ? 'Skróty' : 'Personalizacja' : 'Profil · ' + (user === 'max' ? 'Max' : 'Ola')}</span>
-            <button type="button" className="plain" onClick={close}>{first ? 'Pomiń' : 'Anuluj'}</button>
+            <span>{first ? winter ? t('Skróty', 'Shortcuts') : t('Personalizacja', 'Personalize') : t('Profil · ', 'Profile · ') + (user === 'max' ? 'Max' : 'Ola')}</span>
+            <button type="button" className="plain" onClick={close}>{first ? t('Pomiń', 'Skip') : t('Anuluj', 'Cancel')}</button>
           </div>
           <fieldset>
-            <legend className={winter ? 'sr-only' : undefined}>Co chcesz robić najczęściej?</legend>
+            <legend className={winter ? 'sr-only' : undefined}>{t('Co chcesz robić najczęściej?', 'What will you use most often?')}</legend>
             <div className="pref-choices">
               {activities.map(({ id, label, Icon }) => (
                 <button key={id} type="button" aria-pressed={choices.actions.includes(id)} onClick={() => {
@@ -143,7 +143,7 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
             </div>
           </fieldset>
           <fieldset>
-            <legend>{winter ? 'Kategorie' : 'Jakie produkty Cię interesują?'}</legend>
+            <legend>{winter ? t('Kategorie', 'Categories') : t('Jakie produkty Cię interesują?', 'What products interest you?')}</legend>
             <div className="pref-choices categories">
               {interests.map(({ id, label, Icon }) => (
                 <button key={id} type="button" aria-pressed={choices.interests.includes(id)} onClick={() => {
@@ -162,15 +162,15 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
             <input type="checkbox" checked={choices.includeUsed} onChange={event => {
               setChoices({ ...choices, includeUsed: event.currentTarget.checked })
             }} />
-            <span><span className={winter ? 'sr-only' : undefined}>Uwzględnij produkty </span>używane i odnowione</span>
+            <span><span className={winter ? 'sr-only' : undefined}>{t('Uwzględnij produkty ', 'Include items that are ')}</span>{t('używane i odnowione', 'used or refurbished')}</span>
           </label>
           <div className="pref-actions">
             <button className="pref-save" type="button" onClick={() => save(choices)}>
-              {first ? 'Przejdź do asystenta' : 'Zapisz ustawienia'}<ArrowRight />
+              {first ? t('Przejdź do asystenta', 'Go to assistant') : t('Zapisz ustawienia', 'Save settings')}<ArrowRight />
             </button>
             {first ? <button className="plain" type="button" onClick={() => apply(sampleSettings)}>
-              <WandSparkles />Wypełnij przykładowymi danymi
-            </button> : <button className="plain" type="button" onClick={() => apply(defaults)}>Przywróć ustawienia początkowe</button>}
+              <WandSparkles />{t('Wypełnij przykładowymi danymi', 'Use sample settings')}
+            </button> : <button className="plain" type="button" onClick={() => apply(defaults)}>{t('Przywróć ustawienia początkowe', 'Restore defaults')}</button>}
           </div>
         </div>
       </div>
