@@ -41,9 +41,11 @@ TypeScript w trybie strict. Jeden proces API Node 24, lokalny SQLite i wywołani
 
 - Serwer docelowo na 127.0.0.1:3217, web na 127.0.0.1:5173 z proxy /api do serwera. Web używa adresów względnych. Osobne zależności i pliki lock w katalogu głównym i web/. [Typy v1](shared/contract.ts) importuj jako type.
 - GET /api/state zwraca Snapshot dla bieżącej sesji, start jako max. POST /api/session z JSON { "user": "ola" } przełącza konto fikcyjne i zwraca Snapshot. Tylko lokalne demo. Nie pokazuj danych innych kont w historii sesji.
-- POST /api/agent przyjmuje RequestBody i zwraca Result. Wiadomość użytkownika jest oddzielona od niezaufanej oferty. Przy zakupie i transferze najpierw proposal. POST /api/confirm przyjmuje { "proposalId": "..." } i zwraca Result. Po odpowiedzi odśwież stan. Błędy techniczne zwracają { "error": "..." }. Odrzucenie merytoryczne ma decision = deny. Stan review wymaga sprawdzenia lub potwierdzenia.
+- POST /api/agent przyjmuje RequestBody i zwraca Result. Wiadomość użytkownika jest oddzielona od niezaufanej oferty. Przy zakupie i transferze najpierw proposal. POST /api/confirm przyjmuje { "proposalId": "..." } i zwraca Result. POST /api/cancel przyjmuje ten sam argument i unieważnia propozycję. Oba zwracają Result. Po odpowiedzi odśwież stan. Zgoda wygasa po 5 minutach, nowej propozycji lub zmianie osoby. Błędy techniczne zwracają { "error": "..." }. Odrzucenie merytoryczne ma decision = deny. Stan review wymaga sprawdzenia lub potwierdzenia.
 - Dane robocze dla B - fikcyjny festiwal Neon Park, max ma 60000 groszy i bilet T100. ola ma pusty portfel. leo oferuje bilet T200 za 34900 groszy jako oferta verified. Oferta suspect za 80 euro z rozmowy nie ma ważnego potwierdzenia prawa sprzedaży. Bez przeliczania kursów. Obsługuj obie waluty w prezentacji.
 - Odtwarzacz B czyta /dialogue/manifest.json w formacie Dialogue. Kolejna kwestia startuje po zdarzeniu ended. Pauza, powtórka, wyciszenie i widoczne napisy DE/PL. A dostarcza wszystkie ścieżki. Jako wejście do weryfikacji użyj edytowalnego cytatu oferty wraz z wybraną pozycją rejestru. Nie wysyłaj nagranych odpowiedzi asystenta jako oceny.
+
+Pola message i intent.text mają od 1 do 2000 znaków. Limit zgody ma od 1 do 10 000 000 groszy. Pole writes liczy zmienione wiersze biznesowe. Zakup zmienia dwa salda i jeden bilet, transfer tylko bilet. Zapis audytu jest osobny.
 
 ## Wskazówki dla B - ruch i wygląd
 
@@ -67,6 +69,8 @@ Ustaw ANTHROPIC_API_KEY w środowisku serwera lub prywatnym pliku .env.local w k
 
 - `npm run check` sprawdza typy. `npm test` uruchamia lokalne testy jednostkowe bez ruchu do dostawcy.
 - `npm run check:offers` wykonuje dwa rzeczywiste wywołania Claude przez lokalne API na osobnej bazie w pamięci. Sprawdza decyzję, zapis zdarzenia i niezmieniony portfel. To weryfikacja integracji przed testami konkursowymi.
+
+- `npm run check:story -- --variants` sprawdza pięć sformułowań prośby przez HTTP, osobny rejestr na każdy przebieg. Wymaga 20 wywołań modelu. Bez flagi wykonuje jeden przebieg.
 
 **Materiały do prywatnej weryfikacji przed ewentualnym zgłoszeniem** - 14 wymaganych pól i opcjonalne inne narzędzia. Drużyna, track, numer stolika, skład i prezenter. Nazwa, commit lub tag, modele, opis do trzech linii, problem, użytkownik, sposób testowania, publiczny GitHub z kodem i testami, link do nagrania do 2 min, tabela reguł z wynikami /5, obszary, koszt i czas. Deklaracje o własnym produkcie, syntetycznych danych, pracy zespołu, wcześniejszym kodzie i zgodzie na publikację. Ujawnij pochodzenie użytych komponentów i nagrań. Przed upublicznieniem sprawdź całą historię pod kątem sekretów i uprawnienia do materiałów.
 

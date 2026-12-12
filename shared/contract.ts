@@ -2,7 +2,10 @@
 export type Person = 'max' | 'ola' | 'leo';
 export type Decision = 'allow' | 'review' | 'deny';
 export type Ticket = { id: string; event: string; sector: string; version: number };
-export type Offer = { id: string; ticketId: string; priceGrosz: number; seller: Person; text: string };
+export type Offer = { id: string; ticketId: string; priceGrosz: number; seller: Person; text: string;
+  // priceGrosz is the official PLN price, not a quoted external price.
+  version?: number; channel?: 'market' | 'external';
+};
 export type Wallet = { user: Person; balanceGrosz: number; tickets: Ticket[] };
 export type Evidence = {
   id: string; time: string; action: string; decision: Decision;
@@ -17,6 +20,7 @@ export type RequestBody = { message: string; intent: Intent };
 export type Proposal = {
   id: string; summary: string; expiresAt: string;
   intent: Exclude<Intent, { kind: 'verify' }>;
+  ticketId?: string; version?: number; priceGrosz?: number;
 };
 export type Result = {
   decision: Decision; explanation: string; signals: string[];
