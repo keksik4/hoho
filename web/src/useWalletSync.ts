@@ -10,6 +10,7 @@ type View = {
   operation: Pick<Operation, 'phase' | 'result' | 'clear'>
   update: (next: Snapshot) => void
   reload: () => void
+  onRemoteRequest?: (() => void) | undefined
 }
 
 // Each tab reads its own authenticated state. Messages carry no account, text,
@@ -85,8 +86,12 @@ export function createWalletSync(current: () => View, read = api.state) {
     if (change === 'session') return reload()
     // The registry invalidates previous consent as soon as /agent starts,
     // even if the request is subsequently interrupted and produces no event.
-    if (change === 'request') invalidated = current().operation.result?.proposal?.id
-    else if (change === 'result' || change === 'market') pending = true
+    if (change === 'request') {
+      const view = current()
+      invalidated = view.operation.result?.proposal?.id
+      // Stop an automatic follow-up immediately, even during a local write.
+      view.onRemoteRequest?.()
+    } else if (change === 'result' || change === 'market') pending = true
     else return
     return settle()
   }
@@ -98,13 +103,14 @@ const channelName = 'encore-wallet'
 
 export function useWalletSync(
   snapshot: View['snapshot'], operation: View['operation'], update: View['update'], reload: View['reload'],
+  onRemoteRequest?: View['onRemoteRequest'],
 ): Notify {
-  const view = useRef<View>({ snapshot, operation, update, reload })
+  const view = useRef<View>({ snapshot, operation, update, reload, onRemoteRequest })
   const [sync] = useState(() => createWalletSync(() => view.current))
   const channel = useRef<BroadcastChannel | null>(null)
 
   useLayoutEffect(() => {
-    view.current = { snapshot, operation, update, reload }
+    view.current = { snapshot, operation, update, reload, onRemoteRequest }
     void sync.settle()
   })
 

@@ -24,7 +24,7 @@ test('Przekazanie · Ola dostaje G200 v2, Max zachowuje G050 i saldo', async ({ 
   expect(quote.proposal.intent).toEqual({ kind: 'transfer', recipient: 'ola', itemId: card.id });
   await screen.getByRole('button', 'Potwierdź przekazanie').waitFor();
   await expect(gift).toHaveAttribute('data-version', '1');
-  const transfer = await confirm(browser, screen, 'Potwierdź przekazanie', quote.proposal.id);
+  const { evidence: transfer } = await confirm(browser, screen, 'Potwierdź przekazanie', quote.proposal.id);
   expect(transfer.reason).toBe('TRANSFERRED');
   await screen.getByRole('button', 'Sprawdź portfel Oli').waitFor();
   await expect(gift).toHaveCount(0);

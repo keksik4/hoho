@@ -2,7 +2,7 @@ import { ChevronRight, Gift, Headphones, Play, Ticket } from 'lucide-react'
 import type { Stop } from './logic.ts'
 
 const cards = [
-  { type: 'buy', icon: Headphones, title: 'Kup słuchawki', caption: 'Porównaj koszty dostawy i sprawdź, co się stanie po zmianie ceny.' },
+  { type: 'buy', icon: Headphones, title: 'Kup słuchawki', caption: 'Porównaj oferty Sony WH-CH720N i sprawdź, co się stanie po zmianie ceny.' },
   { type: 'transfer', icon: Gift, title: 'Przekaż kartę', caption: 'Przekaż kartę podarunkową i porównaj zawartość obu portfeli.' },
   { type: 'verify', icon: Ticket, title: 'Sprawdź bilet', caption: 'Posłuchaj rozmowy i sprawdź wiadomość o Summer Festival.' },
 ] as const

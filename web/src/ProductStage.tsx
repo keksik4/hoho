@@ -20,7 +20,7 @@ export function ProductStage({ paused, inside }: { paused: boolean; inside: bool
       <div className="model-view">
         <Headphones paused={paused || expanded || inside} initialModel={selected} onChange={setSelected} />
       </div>
-      <p>Galeria 3D · Zmiana modelu nie zmienia oferty demo.</p>
+      <p>Modele poglądowe 3D · Przeglądanie nie zmienia oferty.</p>
       {expanded && <Modal title={current.title} close={() => setExpanded(false)}>
         <div className="model-gallery">
           <Headphones paused={paused} initialModel={selected} onChange={setSelected} />

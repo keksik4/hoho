@@ -35,6 +35,7 @@ export function matches(proposal: Proposal, request: Intent, now: Snapshot, refe
       && current.totalGrosz <= intent.limitGrosz && current.totalGrosz > 0
       && current.merchant === deal.merchant && current.shippingGrosz === deal.shippingGrosz
       && current.baseGrosz === deal.baseGrosz && current.deliveryDays === deal.deliveryDays
+      && current.url === deal.url && current.fulfilment === deal.fulfilment && current.checkedAt === deal.checkedAt
       && (!intent.maxDeliveryDays || current.deliveryDays <= intent.maxDeliveryDays)
   }
   if (request.kind !== 'assist' && (request.kind !== 'transfer' || intent.itemId !== request.itemId

@@ -1,10 +1,14 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight, Link2, Package, SearchX, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+  ArrowRight, BatteryCharging, ChevronLeft, ChevronRight, Keyboard, Laptop, LoaderCircle, Monitor, Mouse, Package,
+  SearchX, Smartphone, Tablet, Watch, ZoomIn, ZoomOut,
+} from 'lucide-react'
 import type { CatalogItem, CatalogOffer, CatalogSearch } from '../../shared/shop.ts'
 import { ObjectArt } from './art/Objects.tsx'
 import { GlassActionButton, still } from './glass/controls.tsx'
 import { pln } from './logic.ts'
+import { StoreMark } from './StoreMark.tsx'
 import { Modal } from './ui.tsx'
 import './catalog.css'
 
@@ -20,6 +24,10 @@ const currency = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: '
 const money = (grosz: number) => grosz % 100 ? currency.format(grosz / 100) : pln(grosz)
 const conditions = { new: 'Nowy', used: 'Używany', refurbished: 'Odnowiony' }
 const drawings = ['headphones', 'speaker', 'reader', 'backpack', 'lamp']
+const devices = new Map([
+  ['phone', Smartphone], ['mouse', Mouse], ['keyboard', Keyboard], ['smartwatch', Watch],
+  ['powerbank', BatteryCharging], ['monitor', Monitor], ['tablet', Tablet], ['laptop', Laptop],
+])
 
 function https(value?: string) {
   if (!value) return
@@ -40,12 +48,15 @@ function Checked({ at }: { at: string }) {
 
 function Source({ offer }: { offer: CatalogOffer }) {
   const url = https(offer.url)
-  if (!url) return <span className="catalog-store">{offer.store}</span>
+  const store = <>
+    <StoreMark name={offer.store} url={offer.url} />
+    <span className="catalog-store-name">{offer.store}</span>
+  </>
+  if (!url) return <span className="catalog-store">{store}</span>
   return (
     <a className="catalog-store" href={url.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
       title={offer.store + ' · ' + url.hostname}>
-      <Link2 aria-hidden />
-      <span>{offer.store}</span>
+      {store}
       <span className="sr-only">, oferta za {money(offer.priceGrosz)} w nowej karcie</span>
     </a>
   )
@@ -57,12 +68,18 @@ function Condition({ value }: { value?: CatalogOffer['condition'] }) {
   </span>
 }
 
+function total(offer: CatalogOffer) {
+  return offer.priceGrosz + (offer.shippingGrosz ?? 0)
+}
+
 function Price({ offer }: { offer: CatalogOffer }) {
   const shipping = offer.shippingGrosz
   return (
     <div className="catalog-price">
-      <strong>{money(offer.priceGrosz)}</strong>
-      <span>{shipping === undefined ? 'Nie podano kosztu dostawy' : shipping === 0 ? 'Darmowa dostawa' : '+ ' + money(shipping) + ' dostawy'}</span>
+      <strong>{money(total(offer))}</strong>
+      <span>{shipping === undefined ? 'Nie podano kosztu dostawy'
+        : shipping === 0 ? 'Darmowa dostawa'
+          : money(offer.priceGrosz) + ' + ' + money(shipping) + ' dostawy'}</span>
     </div>
   )
 }
@@ -74,17 +91,21 @@ function Photo({ item, url, failed, open, enlarged }: {
   open: () => void
   enlarged?: boolean
 }) {
+  const [loaded, setLoaded] = useState<string>()
+  const loading = !!url && loaded !== url
   const action = enlarged ? 'Pomniejsz' : 'Powiększ'
   const label = url ? action + ' zdjęcie ' + item.title : 'Ilustracja produktu ' + item.title + ' · ' + action
+  const Device = devices.get(item.category) ?? Package
   return (
     <button type="button" className="catalog-photo" aria-label={label} aria-haspopup={enlarged === undefined ? 'dialog' : undefined}
-      title={label} onClick={open}>
-      {url ? (
-        <img src={url} alt={item.title} loading={enlarged === undefined ? 'lazy' : 'eager'} decoding="async" referrerPolicy="no-referrer"
-          onError={failed} draggable={false} />
-      ) : <span className="catalog-drawing" aria-hidden>
-        {drawings.includes(item.category) ? <ObjectArt type="buy" product={item.category} /> : <Package />}
-        <small>Ilustracja</small>
+      title={label} onClick={open} aria-busy={loading || undefined}>
+      {url && (
+        <img key={url} src={url} alt={item.title} loading={enlarged === undefined ? 'lazy' : 'eager'} decoding="async" referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(url)} onError={failed} draggable={false} />
+      )}
+      {(!url || loading) && <span className="catalog-drawing" aria-hidden>
+        {drawings.includes(item.category) ? <ObjectArt type="buy" product={item.category} /> : <Device />}
+        <small>{loading ? <><LoaderCircle />Ładowanie zdjęcia</> : 'Ilustracja'}</small>
       </span>}
       <span className="catalog-zoom" aria-hidden>{enlarged ? <ZoomOut /> : <ZoomIn />}</span>
     </button>
@@ -97,17 +118,19 @@ function Card({ item, prepare, disabled, limit }: CardProps) {
   const heading = useId()
   const [detail, setDetail] = useState<'photo' | 'details'>()
   const [broken, setBroken] = useState<string[]>([])
-  const offers = [...item.offers].sort((a, b) => a.priceGrosz - b.priceGrosz)
+  const offers = [...item.offers].sort((a, b) =>
+    total(a) - total(b) || Number(a.shippingGrosz !== undefined) - Number(b.shippingGrosz !== undefined))
   const offer = offers[0]
+  const quote = offer ? limit ?? total(offer) : undefined
   const url = offers.map(source => https(source.imageUrl)?.href).find(value => value && !broken.includes(value))
   const fail = () => { if (url) setBroken(previous => [...previous, url]) }
   const expanded = detail === 'photo'
   const open = () => setDetail('details')
 
-  function demo() {
-    if (disabled || !offer) return
+  function choose() {
+    if (disabled || quote === undefined) return
     setDetail(undefined)
-    prepare(item.id, item.title, limit ?? offer.priceGrosz)
+    prepare(item.id, item.title, quote)
   }
 
   return (
@@ -131,8 +154,8 @@ function Card({ item, prepare, disabled, limit }: CardProps) {
             </div>
             <Checked at={offer.checkedAt} />
           </> : <p className="catalog-unavailable">Brak dostępnych ofert</p>}
-          <button type="button" className="catalog-demo" disabled={disabled || !offer} onClick={demo} aria-describedby={heading}>
-            Wypróbuj w demo <ArrowRight aria-hidden />
+          <button type="button" className="catalog-choose" disabled={disabled || !offer} onClick={choose} aria-describedby={heading}>
+            Wybierz <ArrowRight aria-hidden />
           </button>
         </div>
       </article>
@@ -147,7 +170,7 @@ function Card({ item, prepare, disabled, limit }: CardProps) {
               </ul>}
             </div>
           </div>
-          {offer && <>
+          {offer && quote !== undefined && <>
             <h3>Ceny w sklepach</h3>
             <ul className="catalog-offers">
               {offers.map((source, i) => <li key={i}>
@@ -159,8 +182,8 @@ function Card({ item, prepare, disabled, limit }: CardProps) {
               </li>)}
             </ul>
             <div className="catalog-prepare">
-              <p>Portfel testowy · limit {money(limit ?? offer.priceGrosz)}</p>
-              <GlassActionButton disabled={disabled} onClick={demo}>Wypróbuj w demo</GlassActionButton>
+              <p>{limit === undefined && offer.shippingGrosz ? 'Razem z dostawą' : 'Limit zakupu'} {money(quote)}</p>
+              <GlassActionButton disabled={disabled} onClick={choose}>Wybierz</GlassActionButton>
             </div>
           </>}
         </div>
@@ -180,7 +203,9 @@ function Sources({ catalog }: { catalog: CatalogSearch }) {
       <dl className="catalog-counts">
         {catalog.limitGrosz !== undefined && <div><dt>Limit ceny</dt><dd>{money(catalog.limitGrosz)}</dd></div>}
         <div><dt>Znalezione produkty</dt><dd>{catalog.total}</dd></div>
-        {catalog.sources.map(({ store, count }, i) => <div key={i}><dt>{store}</dt><dd>{count}</dd></div>)}
+        {catalog.sources.map(({ store, count }, i) => (
+          <div key={i}><dt><StoreMark name={store} />{store}</dt><dd>{count}</dd></div>
+        ))}
       </dl>
     </Modal>}
   </>

@@ -3,11 +3,11 @@ import { Activity, ArrowRight, BadgeCheck, Check, CircleDashed, Database, Gift, 
 import type { Item, Offer, Product, Snapshot } from '../../shared/shop.ts'
 import type { TraceStep } from '../../shared/trace.ts'
 import type { Mode } from './logic.ts'
-import { names, pln, duration } from './logic.ts'
+import { names, pln } from './logic.ts'
 import type { Operation } from './useOperation.ts'
 import type { Trace } from './useTrace.ts'
 import { decisions, MarkedText, Proof } from './ui.tsx'
-import { Merchant } from './Consent.tsx'
+import { Merchant, Terms } from './Consent.tsx'
 import { still } from './glass/controls.tsx'
 import './inspector.css'
 
@@ -90,7 +90,9 @@ type Props = {
 export function Inspector({ side, active, paused, snapshot, step, operation, trace, product, offer, gift }: Props) {
   const { result, phase, submitted } = operation
   const { wallet } = snapshot
-  const state = result?.proposal?.intent.kind ?? (result?.product ? 'buy' : undefined)
+  const transfer = result?.proposal?.intent.kind === 'transfer' ? result.proposal.intent : undefined
+  const card = transfer ? wallet.items.find(item => item.id === transfer.itemId && item.kind === 'gift') : gift
+  const state = result?.proposal?.intent.kind ?? (result?.product ? 'buy' : result?.evidence.action === 'transfer' ? 'transfer' : undefined)
   const mode = step === 'assist' ? (state || (result?.offer ? 'verify' : 'assist')) : step
   const selected = result?.product ? snapshot.products.find(p => p.id === result.product?.id) ?? result.product : product
   const source = result?.offer ?? offer
@@ -121,11 +123,11 @@ export function Inspector({ side, active, paused, snapshot, step, operation, tra
           ) : mode === 'buy' && selected ? (
             <section className="source-list">
               <h3><Store />{selected.title}</h3>
-              <p>{selected.referenceId ? 'Cena z katalogu · dostawa demo' : 'Oferty demonstracyjne'}</p>
+              <p>{selected.deals.some(d => d.url) ? 'Źródła i daty odczytu cen' : 'Porównanie ofert'}</p>
               {selected.deals.map(d => (
                 <div key={d.dealId} className="supplier" data-selected={d.dealId === result?.proposal?.deal?.dealId}>
-                  <div className="row"><Merchant name={d.merchant} /><strong>{pln(d.totalGrosz)}</strong></div>
-                  <span>{pln(d.baseGrosz)} + {pln(d.shippingGrosz)} · {duration(d.deliveryDays)}</span>
+                  <div className="row"><Merchant name={d.merchant} url={d.url} /><strong>{pln(d.totalGrosz)}</strong></div>
+                  <Terms deal={d} />
                 </div>
               ))}
             </section>
@@ -137,17 +139,17 @@ export function Inspector({ side, active, paused, snapshot, step, operation, tra
               <p>{source.sector} · Brama {source.gate}</p>
               <p>{source.channel === 'external' ? 'Wiadomość prywatna' : 'Oficjalna kasa'}</p>
               {result && text && text.length <= 230 && <MarkedText text={text} result={result} />}
-              <p className="fact">{snapshot.approvedOfferIds?.includes(source.id) ? 'W zweryfikowanych' : 'Poza zweryfikowanymi'}</p>
+              <p className="fact">{snapshot.approvedOfferIds?.includes(source.id) ? 'Oryginał w zweryfikowanych' : 'Poza zweryfikowanymi'}</p>
             </section>
           ) : mode === 'transfer' ? (
             <section className="source-list">
               <h3><Gift />Przekazanie karty</h3>
               <div className="flow-map"><b>{names[wallet.user]}</b><ArrowRight /><b>{wallet.user === 'max' ? 'Ola' : 'Max'}</b></div>
-              {gift && !confirmed && <p>{gift.id} · {pln(gift.valueGrosz)} · v{gift.version}</p>}
+              {card && !confirmed && <p>{card.id} · {pln(card.valueGrosz)} · v{card.version}</p>}
               {confirmed && <p>{result?.explanation}</p>}
             </section>
           ) : <section className="source-list">
-            <h3><Store />Katalog demo</h3>
+            <h3><Store />Katalog ofert</h3>
             {snapshot.products.map(p => <div className="mini-product row" key={p.id}><span>{p.title}</span><b>od {pln(p.totalGrosz)}</b></div>)}
           </section>}
           <section className="source-list">

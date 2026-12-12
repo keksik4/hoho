@@ -25,6 +25,7 @@ export function createViewer(
   let frame = 0, last = 0, clock = 0, fling = 0, hold = 0, resume = 0
   let visible = true, sized = false, disposed = false, loaded = false, dragging = false
   let stopped = paused, still = reduced, redraw = true, returning = false
+  let preparing = false, compiled = false
 
   function display(i: number) {
     const cached = displays.get(i)
@@ -48,6 +49,21 @@ export function createViewer(
   function draw(now: number) {
     frame = 0
     if (disposed || !visible || document.hidden || !sized) return
+    // Keep the still image visible while the driver compiles the shaders.
+    if (!compiled) {
+      if (preparing) return
+      preparing = true
+      try {
+        display(index)
+        void renderer.compileAsync(scene, camera).then(() => {
+          compiled = true
+          request()
+        }, () => { if (!disposed) failed() })
+      } catch {
+        failed()
+      }
+      return
+    }
     const idle = !dragging && slide >= 1 && !fling && !returning
     // The slight idle motion needs fewer frames than direct manipulation.
     if (!redraw && idle && now - last < 32) return request(false)

@@ -65,6 +65,8 @@ button.catalog-photo:focus-visible { outline-offset: -4px }
   animation: catalog-unveil .42s var(--ease) both;
   transition: transform .48s var(--ease);
 }
+.catalog-photo[aria-busy] img { opacity: 0; animation: none }
+.catalog-photo[aria-busy] .catalog-drawing > svg { opacity: .44; filter: saturate(.5) }
 .catalog-zoom {
   position: absolute;
   top: 8px;
@@ -82,13 +84,16 @@ button.catalog-photo:focus-visible { outline-offset: -4px }
 .catalog-photo:is(:hover,:focus-visible) .catalog-zoom { color: var(--blue); transform: scale(1.09) }
 .catalog-photo:is(:hover,:focus-visible) img { transform: scale(1.06) }
 .catalog-drawing { position: absolute; inset: 0; display: grid; place-items: center }
-.catalog-drawing svg { width: 75%; height: 78%; transition: transform .48s var(--spring) }
-.catalog-photo:hover .catalog-drawing svg { transform: scale(1.06) rotate(-4deg) }
+.catalog-drawing > svg { width: 75%; height: 78%; transition: transform .48s var(--spring) }
+.catalog-drawing > svg:not(.object-art) { height: min(60%, 95px); color: #5470aa; stroke-width: 1.3 }
+.catalog-photo:hover .catalog-drawing > svg { transform: scale(1.06) rotate(-4deg) }
 .catalog-drawing .object-art { stroke-width: 5 }
 .catalog-drawing small {
   position: absolute; bottom: 6px; left: 8px; padding: 1px 5px; background: #ffffffeb; color: var(--body);
+  display: inline-flex; gap: 5px; align-items: center;
   font-size: 11px; font-weight: 540; border-radius: 6px;
 }
+.catalog-drawing small svg { width: 12px; height: 12px; color: var(--blue); animation: catalog-spin 1s linear infinite }
 .catalog-state {
   color: #295e50; background: #e7f6f0; border: 1px solid #d5ece4;
   font-size: 11px; line-height: 1.35; font-weight: 620; border-radius: 7px; padding: 2px 6px;
@@ -147,8 +152,8 @@ button.catalog-photo:focus-visible { outline-offset: -4px }
 }
 a.catalog-store { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #b7c8f6 }
 a.catalog-store:hover { text-decoration-color: currentColor }
-.catalog-store svg { width: 15px; height: 15px; flex: none }
-.catalog-copy span.catalog-store, .catalog-copy .catalog-store > span:first-of-type {
+.catalog-store .store-mark { --store-size: 1.27em }
+.catalog-copy .catalog-store-name {
   display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .catalog-more { min-height: 25px; padding: 0 7px; color: var(--blue); font-size: 13px; flex: none; border-radius: 6px }
@@ -157,7 +162,7 @@ a.catalog-store:hover { text-decoration-color: currentColor }
 .catalog-unavailable, .catalog-empty { color: var(--body); line-height: 1.4; font-size: 15px }
 .catalog-empty, .catalog-empty p { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
 .catalog-empty { padding-block: 20px; justify-content: space-between }
-.catalog-demo {
+.catalog-choose {
   background: #eef2ff;
   color: #2341c2;
   gap: 7px;
@@ -168,14 +173,14 @@ a.catalog-store:hover { text-decoration-color: currentColor }
   min-height: 36px;
   border-radius: 10px;
 }
-.catalog-demo svg { width: 16px; height: 16px; transition: transform .32s var(--spring) }
-.catalog-demo:enabled:hover {
+.catalog-choose svg { width: 16px; height: 16px; transition: transform .32s var(--spring) }
+.catalog-choose:enabled:hover {
   background: var(--blue);
   color: white;
   border-color: var(--blue);
   box-shadow: 0 3px 8px #2c4cd924;
 }
-.catalog-demo:enabled:hover svg { transform: translateX(3px) }
+.catalog-choose:enabled:hover svg { transform: translateX(3px) }
 .catalog-nav {
   display: flex;
   align-items: center;
@@ -201,7 +206,7 @@ a.catalog-store:hover { text-decoration-color: currentColor }
 .catalog-sources:hover { background: #eef2ff }
 .catalog-counts { color: var(--ink); margin: 20px 0 0; font-size: 16px; font-weight: 490 }
 .catalog-counts > div { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-block: 10px; gap: 10px }
-.catalog-counts dt { overflow-wrap: anywhere }
+.catalog-counts dt { display: flex; align-items: center; gap: 9px; overflow-wrap: anywhere; min-width: 0 }
 .catalog-counts dd { margin: 0; font-weight: 660; white-space: nowrap; font-variant-numeric: tabular-nums }
 .catalog-meter { background: #e7ebf3; width: min(22%, 112px); height: 4px; border-radius: 6px; margin-right: 7px }
 .catalog-meter span {
@@ -231,7 +236,7 @@ a.catalog-store:hover { text-decoration-color: currentColor }
   .catalog-product { grid-template-rows: 102px 1fr }
   .catalog-copy { padding-inline: 14px }
   .catalog-copy h3 { font-size: 17px }
-  .catalog-demo { min-height: 38px }
+  .catalog-choose { min-height: 38px }
   .catalog-nav .catalog-page { width: 39px; min-height: 39px }
   .catalog-nav:has(.catalog-page):has(.catalog-sources) .catalog-limit { display: none }
   .catalog-nav { gap: 5px; font-size: 13px }
@@ -283,6 +288,7 @@ dialog:has(.catalog-detail) > .row h2 {
   .catalog-prepare .action { width: 100% }
 }
 @keyframes catalog-unveil { from { opacity: 0; transform: translateY(4px) scale(.93) } }
+@keyframes catalog-spin { to { transform: rotate(360deg) } }
 @media (prefers-reduced-motion: reduce) {
   .catalog-results *, .catalog-detail * { animation: none !important; transition: none !important }
 }

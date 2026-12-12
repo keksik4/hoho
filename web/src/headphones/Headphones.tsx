@@ -79,6 +79,8 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
     function failed(event?: Event) {
       event?.preventDefault()
       release()
+      // A restored WebGL context recreates the model at its original angle.
+      setChanged(false)
       setPhase('static')
     }
     async function boot() {

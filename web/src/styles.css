@@ -78,7 +78,7 @@ h2 svg, h3 svg { flex: none }
   pointer-events: none;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(#8fa7c684 1.05px, transparent 1.25px) 0 0/19px 19px, #eef2fa;
+  background: #eef2fa;
   opacity: 0;
   transition: opacity .55s;
 }

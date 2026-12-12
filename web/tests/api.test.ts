@@ -195,7 +195,8 @@ test('only a successful purchase may issue a receipt and all stored receipts mus
   assert(!isResult({ ...purchased, receipt, decision: 'deny', evidence: { ...purchased.evidence, decision: 'deny' } }))
   for (const change of [
     { simulated: false }, { simulated: undefined }, { method: 'wire' }, { paidAt: 'invalid' },
-    { orderId: null }, { title: null }, { merchant: null }, { totalGrosz: 1.5 }, { balanceGrosz: -1 },
+    { orderId: null }, { orderId: '' }, { orderId: '  ' }, { title: null }, { merchant: null },
+    { totalGrosz: 0 }, { totalGrosz: 1.5 }, { balanceGrosz: -1 },
   ]) {
     const invalid = { ...receipt, ...change }
     assert(!isResult({ ...purchased, receipt: invalid }))
@@ -361,7 +362,7 @@ test('confirmation of an unchanged purchase returns the final evidence without a
   assertPost(calls, 'confirm', { proposalId: proposal.id })
 })
 
-for (const method of ['wallet', 'blik', 'card'] as const) {
+for (const method of ['wallet', 'blik', 'card', 'visa', 'mastercard'] as const) {
   test('explicit confirmation via ' + method + ' sends no payment details or client-supplied amount', async t => {
     const response = { ...purchased, receipt: { ...receipt, method } }
     const calls = capture(t, () => Response.json(response))
@@ -370,6 +371,28 @@ for (const method of ['wallet', 'blik', 'card'] as const) {
     assertPost(calls, 'confirm', expected)
   })
 }
+
+test('a receipt must name the payment method explicitly selected for confirmation', async t => {
+  const calls = capture(t, () => Response.json({ ...purchased, receipt: { ...receipt, method: 'card' } }))
+  await assert.rejects(api.confirm(proposal.id, 'blik'), /niepełne dane/)
+  assertPost(calls, 'confirm', { proposalId: proposal.id, method: 'blik' })
+})
+
+test('cancellation rejects a purchase receipt without retrying the write', async t => {
+  const calls = capture(t, () => Response.json({ ...purchased, receipt }))
+  await assert.rejects(api.cancel(proposal.id), /niepełne dane/)
+  assertPost(calls, 'cancel', { proposalId: proposal.id })
+})
+
+test('an ordinary cancellation still returns the recorded zero-write decision', async t => {
+  const cancelled = {
+    decision: 'deny', explanation: 'Anulowano.', signals: [],
+    evidence: { ...event, action: 'buy', decision: 'deny', reason: 'CANCELLED', writes: 0 },
+  } satisfies Result
+  const calls = capture(t, () => Response.json(cancelled))
+  assert.deepEqual(await api.cancel(proposal.id), cancelled)
+  assertPost(calls, 'cancel', { proposalId: proposal.id })
+})
 
 for (const action of ['cancel', 'confirm', 'market'] as const) {
   test(action + ' sends only the proposal ID and never retries a failed write', async t => {

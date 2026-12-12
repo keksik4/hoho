@@ -6,6 +6,7 @@ import { observe } from '../observations.ts';
 export async function openExample(app: App, browser: Browser, screen: Screen, index: 1 | 2 | 3) {
   const start = await observe(browser, 'state', () => app.open('/'));
   await screen.getByTestId('balance').waitFor();
+  await screen.getByRole('button', 'Pomiń').click();
   expect(start.wallet.user).toBe('max');
   expect(start.wallet.balanceGrosz).toBe(60_000);
   expect(start.events).toHaveLength(0);
@@ -24,5 +25,5 @@ export async function confirm(browser: Browser, screen: Screen, button: string, 
   expect(JSON.parse(request.postData ?? '{}')).toEqual({ proposalId });
   expect(result.decision).toBe('allow');
   expect(result.evidence.writes).toBeGreaterThan(0);
-  return result.evidence;
+  return result;
 }

@@ -75,6 +75,7 @@ export function useOperation(
       setResult(answer)
     } catch (reason) {
       if (!task.current()) return
+      if (!answered) trace.reset()
       // An interrupted confirmation may already have committed. Never replay it.
       const uncertain = answered || command.kind !== 'agent'
       setRefresh(uncertain)
@@ -83,6 +84,7 @@ export function useOperation(
     } finally {
       notify(command.kind === 'market' ? 'market' : 'result')
       if (task.current()) {
+        trace.end()
         setPhase(undefined)
         setSyncing(false)
         lock.current = false

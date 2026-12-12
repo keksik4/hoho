@@ -31,7 +31,7 @@ export function Issue({ message, retry, refresh }: { message: string; retry?: ()
 const titles: Record<string, string> = {
   PURCHASED: 'Zamówienie przyjęte',
   TRANSFERRED: 'Karta przekazana',
-  TERMS_CHANGED: 'Zakup zatrzymany. Cena się zmieniła',
+  TERMS_CHANGED: 'Warunki się zmieniły',
   OVER_BUDGET: 'Cena przekracza limit',
   NO_FUNDS: 'Brakuje środków na zakup',
   CLARIFY: 'Uzupełnij prośbę',

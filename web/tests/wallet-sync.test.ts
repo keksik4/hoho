@@ -33,7 +33,7 @@ function delayedRead() {
   return { promise, resolve }
 }
 
-function tab(read: (signal?: AbortSignal) => Promise<Snapshot>, result?: Result) {
+function tab(read: (signal?: AbortSignal) => Promise<Snapshot>, result?: Result, onRemoteRequest?: () => void) {
   const calls: string[] = []
   const operation = {
     phase: undefined as Phase | undefined,
@@ -43,6 +43,7 @@ function tab(read: (signal?: AbortSignal) => Promise<Snapshot>, result?: Result)
   const view = {
     snapshot: state(opened) as Snapshot | undefined,
     operation,
+    onRemoteRequest,
     update(next: Snapshot) { calls.push('update'); view.snapshot = next },
     reload() { calls.push('reload'); view.snapshot = undefined },
   }
@@ -75,6 +76,27 @@ test('a new request immediately dismisses the previous consent even without a re
   await sync.receive('request')
   await sync.receive('request')
   assert.deepEqual(calls, ['clear'])
+})
+
+test('a remote request stops automatic follow-up immediately without waiting for a write or reading state', async () => {
+  let stopped = 0
+  const { sync, calls, view } = tab(async () => assert.fail('Unexpected state read'), undefined, () => { stopped++ })
+  view.operation.phase = 'agent'
+  await sync.receive({ change: 'request' })
+  assert.equal(stopped, 0)
+  await sync.receive('request')
+  assert.equal(stopped, 1)
+  view.operation.phase = undefined
+  await sync.settle()
+  assert.equal(stopped, 1)
+  assert.deepEqual(calls, [])
+})
+
+test('a wallet update or price change alone does not interrupt an unrelated draft', async () => {
+  const { sync, calls } = tab(async () => state(), undefined, () => assert.fail('Unexpected remote request'))
+  await sync.receive('result')
+  await sync.receive('market')
+  assert.deepEqual(calls, ['update', 'update'])
 })
 
 test('a cancellation or replacement recorded in another tab removes stale consent', async () => {

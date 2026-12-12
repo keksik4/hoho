@@ -7,39 +7,43 @@ import { Payment } from './Payment.tsx'
 import { Proof } from './ui.tsx'
 import type { Operation } from './useOperation.ts'
 
-export function Merchant({ name }: { name: string }) {
-  const logo = name.toLowerCase()
-  return (
-    <span className="merchant">
-      <svg viewBox="0 0 34 34" width="32" height="32" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-        {logo === 'fala' ? <g>
-          <circle cx="17" cy="17" r="16" fill="#204edc" />
-          <path d="M7 16Q12 7 17 13T27 11M7 23Q12 14 17 20T27 18" stroke="white" strokeWidth="3.3" fill="none"/>
-        </g> : logo === 'piksel' ? <g transform="translate(2 2)">
-          <rect width="30" height="30" rx="8" fill="#ffb132"/>
-          <path d="M7 5H20V9H24V16H20V20H13V25H7ZM13 10V15H18V10Z" fillRule="evenodd" fill="#422647"/>
-        </g> : logo === 'metro' ? <g>
-          <path d="M2 28L8 4H26L32 28Z" fill="#0c7358"/>
-          <path d="M9 22L12 12L17 20L22 12L25 22" fill="none" stroke="#adf6bb" strokeWidth="3.5"/>
-        </g> : <path d="M4 13L9 5H25L30 13H27V29H7V13Z" fill="#9fc6ff" stroke="#173257"/>}
-      </svg>
-      <b>{name}</b>
-    </span>
-  )
+import { StoreMark } from './StoreMark.tsx'
+
+const day = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeZone: 'Europe/Warsaw' })
+const moment = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
+
+export function Merchant({ name, url }: { name: string; url?: string }) {
+  const identity = <><StoreMark name={name} url={url} /><b>{name}</b></>
+  return url ? (
+    <a className="merchant" href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+      {identity}<span className="sr-only">, zobacz ofertę w nowej karcie</span>
+    </a>
+  ) : <span className="merchant">{identity}</span>
+}
+
+export function Terms({ deal }: { deal: Deal }) {
+  const pickup = deal.fulfilment === 'pickup'
+  return <div className="deal-terms">
+    <span>{pickup ? 'Odbiór' : deal.shippingGrosz > 0
+      ? pln(deal.baseGrosz) + ' + ' + pln(deal.shippingGrosz) : 'Dostawa 0 zł'}
+      {!deal.fulfilment && ' · ' + duration(deal.deliveryDays)}</span>
+    {deal.checkedAt && <time dateTime={deal.checkedAt} title="Data odczytu ceny">
+      <span className="sr-only">Sprawdzono </span>
+      {(deal.checkedAt.length === 10 ? day : moment).format(new Date(deal.checkedAt))}
+    </time>}
+  </div>
 }
 
 export function Offers({ deals, pick }: { deals: Deal[]; pick?: Deal }) {
   return (
-    <div className="offers" data-count={deals.length} aria-label="Ceny z dostawą">
+    <div className="offers" data-count={deals.length} role="group" aria-label="Porównanie cen">
       {deals.map(deal => (
         <div className="deal" key={deal.dealId} data-picked={deal.dealId === pick?.dealId}>
           <div className="row">
-            <Merchant name={deal.merchant} />
-            {deal.dealId === pick?.dealId && <BadgeCheck aria-label="Wybrana oferta" size={20} />}
+            <Merchant name={deal.merchant} url={deal.url} />
+            <strong>{deal.dealId === pick?.dealId && <BadgeCheck aria-label="Wybrana oferta" size={18} />}{pln(deal.totalGrosz)}</strong>
           </div>
-          <span>{pln(deal.baseGrosz)} + {pln(deal.shippingGrosz)}</span>
-          <strong>{pln(deal.totalGrosz)}</strong>
-          <span>Dostawa · {duration(deal.deliveryDays)}</span>
+          <Terms deal={deal} />
         </div>
       ))}
     </div>
@@ -79,8 +83,10 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
       </div>
       <h2>{buy ? current?.title : 'Potwierdź przekazanie karty'}</h2>
       {buy && current && <Offers deals={current.deals} pick={changed ? undefined : deal} />}
-      <p className={buy && !current?.referenceId ? 'sr-only' : 'summary'}>{proposal.summary}</p>
-      {!changed && result?.signals[0] && <p className="signal">{result.signals[0]}</p>}
+      <p className={buy ? 'sr-only' : 'summary'}>{buy && deal ? 'Wybrano ' + deal.merchant + ' za ' + pln(deal.totalGrosz) : proposal.summary}</p>
+      {buy && deal?.fulfilment === 'pickup' && <p className="signal">Brak ceny dostawy. W podsumowaniu uwzględniam bezpłatny odbiór.</p>}
+      {buy && deal?.fulfilment === 'shipping' && !changed && <p className="signal">Wybrano {deal.merchant}. Testowy termin dostawy · {duration(deal.deliveryDays)}.</p>}
+      {!changed && !deal?.fulfilment && result?.signals[0] && <p className="signal">{result.signals[0]}</p>}
       {changed && <div role="alert" className="price-change">
         <CircleAlert />
         <div>
@@ -96,9 +102,9 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
       {buy && <Payment value={method} choose={setMethod} disabled={!!phase || expires} />}
       <div className="consent-info">
         <Proof items={result?.checks ?? result?.evidence.checks} signals={result?.signals} />
-        {guided && buy && !changed && !expires && (
+        {guided && buy && !current?.referenceId && !changed && !expires && (
           <button type="button" disabled={!!phase} className="market plain" onClick={() => resolve('market')}>
-            <RefreshCw /> Zmień cenę w sklepie
+            <RefreshCw /> Zmień cenę w symulacji
           </button>
         )}
       </div>

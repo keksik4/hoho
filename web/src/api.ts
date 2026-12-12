@@ -1,4 +1,5 @@
 import type { CatalogItem, CatalogOffer, CatalogSearch, Check, Deal, Evidence, Item, Offer, Product, Proposal, Receipt, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
+import type { WalletEntry } from '../../shared/wallet.ts'
 
 type Session = 'max' | 'ola'
 type Validator<T> = (value: unknown) => value is T
@@ -31,6 +32,9 @@ function isDeal(v: unknown): v is Deal {
   return record(v) && string(v.dealId) && string(v.merchant) && amount(v.baseGrosz)
     && amount(v.shippingGrosz) && amount(v.totalGrosz) && v.baseGrosz + v.shippingGrosz === v.totalGrosz
     && amount(v.deliveryDays) && v.deliveryDays > 0 && amount(v.version)
+    && (v.url === undefined || validUrl(v.url))
+    && (v.checkedAt === undefined || (string(v.checkedAt) && Number.isFinite(Date.parse(v.checkedAt))))
+    && (v.fulfilment === undefined || v.fulfilment === 'shipping' || (v.fulfilment === 'pickup' && v.shippingGrosz === 0))
 }
 
 function isProduct(v: unknown): v is Product {
@@ -64,10 +68,19 @@ function isCatalog(v: unknown): v is CatalogSearch {
       && v.sources.every(source => record(source) && string(source.store) && amount(source.count))))
 }
 
+const isFundingMethod = (value: unknown) => value === 'blik' || value === 'visa' || value === 'mastercard'
+
+function isWalletEntry(v: unknown): v is WalletEntry {
+  return record(v) && v.simulated === true && string(v.id) && !!v.id.trim() && string(v.title)
+    && string(v.time) && Number.isFinite(Date.parse(v.time)) && amount(v.amountGrosz) && v.amountGrosz > 0
+    && amount(v.balanceGrosz) && ((v.kind === 'topup' && isFundingMethod(v.method))
+      || (v.kind === 'redeem' && v.method === 'gift' && string(v.itemId) && !!v.itemId.trim()))
+}
+
 function isReceipt(v: unknown): v is Receipt {
-  return record(v) && v.simulated === true && string(v.orderId) && string(v.merchant) && string(v.title)
-    && amount(v.totalGrosz) && amount(v.balanceGrosz) && string(v.paidAt) && Number.isFinite(Date.parse(v.paidAt))
-    && (v.method === 'wallet' || v.method === 'blik' || v.method === 'card')
+  return record(v) && v.simulated === true && string(v.orderId) && !!v.orderId.trim() && string(v.merchant) && string(v.title)
+    && amount(v.totalGrosz) && v.totalGrosz > 0 && amount(v.balanceGrosz) && string(v.paidAt) && Number.isFinite(Date.parse(v.paidAt))
+    && (v.method === 'wallet' || v.method === 'card' || isFundingMethod(v.method))
 }
 
 function isOffer(v: unknown): v is Offer {
@@ -82,6 +95,8 @@ export function isSnapshot(v: unknown): v is Snapshot {
     && amount(v.wallet.balanceGrosz) && list(v.wallet.items, isItem) && list(v.products, isProduct)
     && (v.approvedOfferIds === undefined || list(v.approvedOfferIds, string))
     && (v.receipts === undefined || list(v.receipts, isReceipt))
+    && (v.walletHistory === undefined || list(v.walletHistory, isWalletEntry))
+    && (v.catalogStores === undefined || list(v.catalogStores, string))
     && (v.catalogStats === undefined || (record(v.catalogStats) && amount(v.catalogStats.products)
       && amount(v.catalogStats.offers) && amount(v.catalogStats.stores)))
     && list(v.offers, isOffer) && list(v.events, isEvidence)
@@ -141,14 +156,22 @@ function forAccount(user: Session) {
   return (value: unknown): value is Snapshot => isSnapshot(value) && value.wallet.user === user
 }
 
+function forConfirmation(method: Receipt['method'] = 'wallet') {
+  return (value: unknown): value is Result => isResult(value) && (!value.receipt || value.receipt.method === method)
+}
+
+function forCancellation(value: unknown): value is Result {
+  return isResult(value) && !value.receipt
+}
+
 export const api = {
   state: (signal?: AbortSignal) => request('state', isSnapshot, undefined, signal),
   reset: () => request('reset', forAccount('max'), {}),
   session: (user: Session) => request('session', forAccount(user), { user }),
   agent: (body: RequestBody, signal?: AbortSignal) => request('agent', isResult, body, signal),
-  confirm: (proposalId: string, method?: Receipt['method']) => request('confirm', isResult,
+  confirm: (proposalId: string, method?: Receipt['method']) => request('confirm', forConfirmation(method),
     method && method !== 'wallet' ? { proposalId, method } : { proposalId }),
-  cancel: (proposalId: string) => request('cancel', isResult, { proposalId }),
+  cancel: (proposalId: string) => request('cancel', forCancellation, { proposalId }),
   market: (proposalId: string) => request('market', isSnapshot, { proposalId }),
 }
 
