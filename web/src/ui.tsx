@@ -1,4 +1,5 @@
 import { t, serverText } from './i18n.ts'
+import { requestNotice } from './requestNotice.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AlertCircle, BadgeCheck, CheckCircle2, ChevronRight, CircleHelp, CircleX, Info, LoaderCircle, RotateCw, ShieldX, X } from 'lucide-react'
@@ -104,6 +105,7 @@ export function MarkedText({ result, text }: { result: Result; text: string }) {
 }
 
 export function Outcome({ result, text, inline = false }: { result: Result; text?: string; inline?: boolean }) {
+  const notice = requestNotice(result)
   const neutral = result.evidence.reason === 'CANCELLED'
   const { icon: Icon, label } = neutral ? { icon: Info, label: t('Anulowano', 'Cancelled') } : decisions[result.decision]
   const checks = result.checks ?? result.evidence.checks ?? []
@@ -121,15 +123,20 @@ export function Outcome({ result, text, inline = false }: { result: Result; text
     }
   }, [result])
   return (
-    <section ref={section} className={'outcome ' + (neutral ? 'neutral' : result.decision)}
+    <section ref={section} className={'outcome ' + (notice ? 'deny' : neutral ? 'neutral' : result.decision)}
       aria-label={t('Decyzja', 'Decision')} data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
-      <h3><Icon />{titles[result.evidence.reason] || label}</h3>
-      <p>{serverText(result.explanation)}</p>
-      {quote && !inline && text && text.length <= 230 && <MarkedText {...quote} />}
-      <Checks items={blockers} />
-      {signals.length > 0 && <p className="signal">{signals.slice(0, 2).map(serverText).join(' ')}</p>}
-      <Proof items={checks} signals={signals} quote={quote} />
-      {result.evidence.writes === 0 && !neutral && <div className="fine">{t('Portfel bez zmian', 'Wallet unchanged')}</div>}
+      {notice ? <>
+        <h3><ShieldX aria-hidden />{notice.title}</h3>
+        <p><strong>{notice.category}</strong> {notice.hint}</p>
+      </> : <>
+        <h3><Icon />{titles[result.evidence.reason] || label}</h3>
+        <p>{serverText(result.explanation)}</p>
+        {quote && !inline && text && text.length <= 230 && <MarkedText {...quote} />}
+        <Checks items={blockers} />
+        {signals.length > 0 && <p className="signal">{signals.slice(0, 2).map(serverText).join(' ')}</p>}
+        <Proof items={checks} signals={signals} quote={quote} />
+        {result.evidence.writes === 0 && !neutral && <div className="fine">{t('Portfel bez zmian', 'Wallet unchanged')}</div>}
+      </>}
     </section>
   )
 }

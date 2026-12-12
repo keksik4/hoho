@@ -1,5 +1,6 @@
 import { familyName } from './familyLabels.ts'
 import { serverText, t } from './i18n.ts'
+import { requestNotice } from './requestNotice.ts'
 import { useId, useLayoutEffect, useRef } from 'react'
 import { PencilLine, SearchX } from 'lucide-react'
 import type { GiftPerson } from './FamilyPicker.tsx'
@@ -52,6 +53,7 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
       const guest = people[index]
       const budget = request.intent.kind === 'assist' ? request.intent.inspiration?.limitGrosz : undefined
       const catalog = catalogs[index]
+      const notice = result && requestNotice(result)
       const limit = catalog?.limitGrosz && budget ? Math.min(catalog.limitGrosz, budget) : catalog?.limitGrosz ?? budget
       return <div key={guest?.id ?? index} id={id + '-panel-' + index} role="tabpanel"
         aria-labelledby={id + '-tab-' + index} aria-busy={status === 'loading'} hidden={!current}
@@ -67,8 +69,11 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
           ) : status === 'ready' && result?.references?.length ? <References items={result.references} edit={edit} />
           : <div className="gift-none">
             <SearchX aria-hidden />
-            <p>{result?.explanation ? serverText(result.explanation) : t('Nie ma pasujących prezentów w tym limicie.', 'No gifts match this budget.')}</p>
-            <button type="button" className="small" onClick={edit}>{t('Zmień limit', 'Change budget')}</button>
+            {notice ? <>
+              <strong>{notice.title}</strong>
+              <p>{notice.category} {notice.hint}</p>
+            </> : <p>{result?.explanation ? serverText(result.explanation) : t('Nie ma pasujących prezentów w tym limicie.', 'No gifts match this budget.')}</p>}
+            <button type="button" className="small" onClick={edit}>{notice ? t('Zmień prośbę', 'Edit request') : t('Zmień limit', 'Change budget')}</button>
           </div>}
       </div>
     })}
