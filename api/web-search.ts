@@ -106,14 +106,17 @@ function fits(query: string, product: WebOffer, label: string) {
 
 const merchants = ['Komputronik', 'MediaMarkt', 'IKEA', 'Empik', 'Media Expert', 'RTV EURO AGD',
   'x-kom', 'Decathlon', '4F', 'Nike', 'zooplus', 'JBL', 'Sony Centre', 'Thule', 'Czytio.pl', 'Alsen'];
-type Selection = { stores?: string[] | undefined; limitGrosz?: number | undefined; signal?: AbortSignal | undefined };
+type Selection = {
+  stores?: string[] | undefined; limitGrosz?: number | undefined; signal?: AbortSignal | undefined;
+  delivery?: 'any' | 'known' | 'free';
+};
 export type WebFinder = (query: string, book: PriceBook, options: Selection) => Promise<Match | undefined>;
 
 // Each store supplies its own price, image and reviews. Results for different
 // variants are separate products, even if the two names look similar.
 export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
   const cache = new Map<string, { expires: number; product: WebOffer }>();
-  return async (query, book, { stores, limitGrosz, signal }) => {
+  return async (query, book, { stores, limitGrosz, signal, delivery = 'any' }) => {
     const allowed = merchants.filter(s => !stores?.length || stores.includes(s));
     if (!allowed.length || signal?.aborted) return;
     const hosts = new Map(allowed.map(s => [shops[s]!, s]));
@@ -137,6 +140,8 @@ export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
       const result = current ?? await get(url, host => hosts.get(host), signal).catch(() => undefined);
       if (!result || signal?.aborted || result.offer.url !== url ||
           hosts.get(new URL(url).hostname) !== result.offer.store ||
+          (delivery === 'free' && result.offer.shippingGrosz !== 0) ||
+          (delivery === 'known' && result.offer.shippingGrosz === undefined) ||
           (result.offer.condition && result.offer.condition !== 'new') ||
           !fits(query, result, label)) return;
       if (!current) {
@@ -149,9 +154,12 @@ export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
     const found = products.filter((p): p is WebOffer => !!p)
       .sort((a, b) => byOfferPrice(a.offer, b.offer) || Number(!!b.offer.imageUrl) - Number(!!a.offer.imageUrl));
     const items: CatalogItem[] = [];
-    for (const { title, brand, offer } of found) {
+    const identity = (p: WebOffer) => JSON.stringify([p.brand.toLowerCase(), p.title.toLowerCase(), p.offer.condition]);
+    for (const group of Map.groupBy(found, identity).values()) {
+      const { title, brand, offer } = group[0]!;
       if (limitGrosz && simulatedTotal(offer) > limitGrosz) continue;
-      const item = book.remember(title, brand, offer);
+      const offers = group.map(row => row.offer).filter((o, i, all) => all.findIndex(x => x.store === o.store) === i);
+      const item = book.remember(title, brand, offers);
       if (item) items.push(item);
       if (items.length === 5) break;
     }

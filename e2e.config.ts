@@ -5,7 +5,8 @@ import type { E2EConfig } from 'e2e';
 export function config(without?: 'consent' | 'privacy' | 'ownership'): E2EConfig {
   return {
     tests: 'tests/**/*.e2e.ts',
-    workers: 2,
+    // Recording two WebGL scenes concurrently can exhaust the local browser's rendering budget.
+    workers: 1,
     timeout: 70_000,
     assertionTimeout: 25_000,
     retries: 0,

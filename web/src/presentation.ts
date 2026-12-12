@@ -1,3 +1,4 @@
+import { christmasRequest } from '../../shared/holiday.ts'
 import type { GiftInterest, CatalogSearch, RequestBody, Snapshot } from '../../shared/shop.ts'
 import { giftProfile } from './giftProfile.ts'
 import type { Stop } from './logic.ts'
@@ -30,7 +31,7 @@ export function inspirationRequest(people: { interests: GiftInterest[]; descript
   }
 }
 
-export const christmasRequest = 'Za dwa dni daję Oli prezent. Znajdź dla niej czarne słuchawki JBL Tune 730BT do 200 zł.'
+export { christmasRequest }
 export const holiday = (text: string) => text === christmasRequest || /świątecz|swiatecz|gwiazdk|pod choink|na święta|na swieta|christmas/i.test(text)
 export const headphoneSearch = (name = 'Sony WH-CH720N') => name === 'Sony WH-CH720N'
   ? 'Znajdź niebieskie słuchawki Sony WH-CH720N z ANC do 400 zł'

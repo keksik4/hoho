@@ -60,10 +60,12 @@ test('gatunek jest filtrowany przed źródłami, odświeżaniem i limitem, takż
   const result = await find('Zabawka dla kotka');
   assert.equal(result.catalog?.items.length, 2);
   assert.ok(result.catalog.items.every(isCat));
-  assert.deepEqual(result.catalog.sources, [{ store, count: 3 }]);
+  // The snack is for the same animal but is not a toy.
+  assert.deepEqual(result.catalog.sources, [{ store, count: 2 }]);
   assert.deepEqual(seen, ['https://example.invalid/fixture-0', 'https://example.invalid/fixture-2']);
   const cheap = await find('Dla kota', 999);
   assert.equal(cheap.reason, 'NO_MATCH');
+  assert.deepEqual(cheap.catalog?.sources, [{ store, count: 3 }]);
   assert.equal(cheap.catalog?.items.length, 0);
   assert.ok(!cheap.explanation.includes('Beta'));
   const dog = await find('Piłka dla pieska');
