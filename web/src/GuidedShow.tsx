@@ -10,14 +10,16 @@ import { Consent } from './Consent.tsx'
 import { Inspector } from './Inspector.tsx'
 import type { Stop } from './logic.ts'
 import { press } from './motion.ts'
+import { ShowMarket } from './ShowMarket.tsx'
+import { guidedStep } from './negotiationState.ts'
 import { Negotiation } from './Negotiation.tsx'
 import type { NegotiationProgress } from './negotiationState.ts'
 import { guidedHeadphoneQuote } from './presentation.ts'
 import { Snow } from './Season.tsx'
 import { ShowHeader } from './ShowHeader.tsx'
-import { agreedPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, ticketDecision, ticketRequest } from './showPlan.ts'
+import { replacementPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, ticketDecision, ticketRequest } from './showPlan.ts'
 import { playShow } from './showScript.ts'
-import { ShowCheckout, ShowComplete, ShowListing, ShowPhoto, ShowSearch, ShowTickets } from './ShowViews.tsx'
+import { ShowCheckout, ShowComplete, ShowListing, ShowPhoto, ShowReplacement, ShowSearch, ShowTickets } from './ShowViews.tsx'
 import { Busy, Issue } from './ui.tsx'
 import { useOperation } from './useOperation.ts'
 import { useTrace } from './useTrace.ts'
@@ -78,7 +80,11 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const [offer, selectOffer] = useState<Offer>()
   const [negotiating, negotiate] = useState(false)
   const [progress, setProgress] = useState<NegotiationProgress>()
-  const [agreement, agree] = useState<Thread>()
+  const [market, setMarket] = useState<Thread>()
+  const [blocked, setBlocked] = useState<Thread>()
+  const [replacement, setReplacement] = useState(false)
+  const alternative = blocked?.risk
+  const alternativeTitle = blocked && alternative && blocked.title + ' · ' + alternative.merchant
   const [finish, setFinish] = useState<ShowResult>()
   const [pending, setPending] = useState(false)
   const [quote, holdQuote] = useState<Proposal>()
@@ -145,12 +151,23 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
       setCaption('Odczytuję wiadomość od sprzedawcy')
     } else operation.ask(intent)
   }
-  function choose() {
-    if (phase || frozen || !listing) return
+  async function choose() {
+    const signal = request.current?.signal
+    if (!signal || signal.aborted || phase || pending || frozen || !listing) return
     select(listing)
     if (story === 'transfer') {
-      negotiate(true)
-      setCaption('Przygotowuję propozycję')
+      setPending(true)
+      setCaption('Sprawdzam ogłoszenia lokalne')
+      const start = { kind: 'prepare', channel: 'OLX', productId: 'jbl-flip-7', limitGrosz: 29_000 } as const
+      try {
+        const session = await showApi.negotiate(start, signal)
+        if (signal.aborted) return
+        if (!guidedStep(start, undefined, session) || session.title !== listing.title) {
+          return fail('Nie udało się potwierdzić ogłoszenia.')
+        }
+        setMarket(session)
+      } catch (reason) { if (!signal.aborted) fail(describeError(reason)) }
+      finally { if (!signal.aborted) setPending(false) }
     } else {
       const buy = result?.catalog && guidedHeadphoneQuote(result.catalog)
       if (buy) operation.ask(buy)
@@ -175,17 +192,19 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     try {
       const next = await finishShow(action, signal, prior)
       if (signal.aborted) return
-      const title = agreement?.title ?? (offer && offer.event + ' · ' + offer.sector)
+      const title = alternativeTitle ?? (offer && offer.event + ' · ' + offer.sector)
       if (next.title !== title) return fail('Tytuł propozycji jest inny niż w ofercie.')
       setFinish(next)
     } catch (reason) {
       if (!signal.aborted) fail(describeError(reason))
     } finally { if (!signal.aborted) setPending(false) }
   }
-  function acceptAgreement(thread: Thread) {
-    if (story !== 'transfer' || !negotiating || frozen || !agreedPurchase(thread)) return fail('Brakuje uzgodnionej ceny.')
+  function compare(thread: Thread) {
+    if (story !== 'transfer' || !negotiating || frozen || thread.id !== market?.id || !replacementPurchase(thread)) {
+      return fail('Nie udało się potwierdzić oferty sklepu.')
+    }
     negotiate(false)
-    agree(thread)
+    setBlocked(thread)
   }
   const last = trace.entries.at(-1)
   const task = operation.syncing ? 'Odczytuję zapis z rejestru'
@@ -196,14 +215,14 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const status = failure ? 'Pokaz zatrzymany' : phase ? task : negotiating && progress?.busy
     ? 'Czekam na odpowiedź sprzedawcy' : caption
   const step = story === 'verify' ? 'verify' : proposal || receipt ? 'buy' : 'assist'
-  const negotiated: NegotiationProgress | undefined = agreement && progress ? {
-    ...progress, summary: done ? 'Zamówienie zapisane' : 'Cena po negocjacjach',
+  const negotiated: NegotiationProgress | undefined = blocked && progress ? {
+    ...progress, summary: done ? 'Zamówienie zapisane' : 'Nowa oferta · Media Expert',
     checks: [...progress.checks.filter(c => c.label !== 'Płatność'), { source: 'policy', label: 'Płatność',
       value: done ? 'Visa · testowa' : 'Osobna zgoda na zakup', status: done ? 'pass' : 'warn' }],
     steps: [...progress.steps, { label: 'Zamówienie', value: done ? 'Zapisano' : 'Do potwierdzenia', status: done ? 'pass' : 'warn' }],
   } : progress
   const monitor = { active: inside, paused: frozen, step, operation, trace, offer,
-    product: result?.product, negotiating: negotiating || !!agreement, negotiation: negotiated }
+    product: result?.product, negotiating: negotiating || !!blocked, negotiation: negotiated }
   const delivery = { frozen, winter, guest: person, exit: onExit }
 
   function content(state: Snapshot) {
@@ -211,14 +230,19 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
       <button type="button" className="small show-exit" onClick={onExit}>Zakończ pokaz</button></div>
     if (receipt && purchased) return <ShowComplete proof={{ receipt }} item={item} {...delivery} />
     if (finish?.stage === 'completed') return <ShowComplete proof={{ order: finish }} item={item} ticket={offer} {...delivery} />
-    if (agreement || finish) return <section className={'show-product' + (offer ? ' show-reserve' : '')}>
+    if (blocked && item && alternative && !replacement) return <ShowReplacement item={item} risk={alternative}
+      limit={blocked.limitGrosz} choose={() => { if (!frozen) setReplacement(true) }} />
+    if ((replacement && alternative) || finish) return <section className={'show-product' + (offer ? ' show-reserve' : '')}>
       {item && <ShowPhoto item={item} />}
-      <ShowCheckout ticket={offer} title={finish?.title ?? agreement!.title} amount={finish?.totalGrosz ?? agreement!.agreedGrosz!}
-        pending={pending} summary={finish?.stage === 'consent'} selectVisa={() => { if (agreement) void submit(agreedPurchase(agreement)) }}
+      <ShowCheckout ticket={offer} title={finish?.title ?? alternativeTitle!} amount={finish?.totalGrosz ?? alternative!.priceGrosz}
+        pending={pending} summary={finish?.stage === 'consent'} selectVisa={() => { if (blocked && replacement) void submit(replacementPurchase(blocked)) }}
         authorize={() => { if (finish?.stage === 'consent') void submit({ kind: 'confirm', proposalId: finish.proposalId, confirmed: true }) }} />
     </section>
-    if (negotiating) return <Negotiation product={state.products.find(p => p.id === 'speaker')} paused={frozen}
-      onProgress={setProgress} onClose={onExit} guided={{ send: showApi.negotiate, onError: fail, onAgreement: acceptAgreement }} />
+    if (negotiating && market) return <Negotiation product={state.products.find(p => p.id === 'speaker')} paused={frozen}
+      onProgress={setProgress} onClose={onExit} guided={{ thread: market, send: showApi.negotiate, onError: fail, onRisk: compare }} />
+    if (market && item) return <ShowMarket item={item} thread={market} onNegotiate={() => {
+      if (!frozen) { negotiate(true); setCaption('Przygotowuję propozycję') }
+    }} />
     if (offer) return <ShowTickets offer={offer} result={result} ready={ticketReady} frozen={frozen} winter={winter}
       pending={pending || !!phase} checkSeller={() => { if (!phase && !frozen && offer.id === 'suspect') operation.ask(ticketRequest(offer)) }}
       official={checkOfficial} reserve={() => void submit({ kind: 'reserve', ticketId: 'SF-205', version: 1, priceGrosz: 0 })} />
@@ -232,7 +256,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
       } }} guided={false} />
     </section>
     const visible = listing ?? item
-    if (visible) return <ShowListing item={visible} choose={choose} pending={!!phase} forNegotiation={story === 'transfer'} />
+    if (visible) return <ShowListing item={visible} choose={choose} pending={!!phase || pending} forNegotiation={story === 'transfer'} />
     return root && <ShowSearch story={story} draft={draft} pending={!!phase} feedback={task} search={search}
       winter={winter} frozen={frozen} person={person} choose={chooseRecipient} host={root}
       controls={<span className="cast-controls">

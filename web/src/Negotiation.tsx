@@ -13,7 +13,8 @@ type Props = {
   paused?: boolean
   guided?: {
     send: typeof api.negotiate
-    onAgreement: (thread: Thread) => void
+    thread: Thread
+    onRisk: (thread: Thread) => void
     onError: (message: string) => void
   }
   onProgress: (progress: NegotiationProgress) => void
@@ -120,7 +121,7 @@ function Conversation({ product, paused = false, guided, onProgress, onClose }: 
   const frozen = scripted && paused
   // Keep the transport bound to this conversation even when the parent re-renders.
   const [send] = useState(() => guided ? guided.send : api.negotiate)
-  const [thread, setThread] = useState<Thread>()
+  const [thread, setThread] = useState<Thread | undefined>(guided?.thread)
   const [arrival, setArrival] = useState<Thread | null>()
   const [pending, setPending] = useState<NegotiationAction['kind']>()
   const [failed, setFailed] = useState(false)
@@ -166,13 +167,13 @@ function Conversation({ product, paused = false, guided, onProgress, onClose }: 
 
   useEffect(() => {
     // Let a discarded render unmount before preparing a stateful conversation.
-    const timer = window.setTimeout(() => void run(start), 0)
+    const timer = scripted ? undefined : window.setTimeout(() => void run(start), 0)
     return () => {
       clearTimeout(timer)
       request.current?.abort()
       request.current = null
     }
-  }, [run])
+  }, [run, scripted])
 
   useEffect(() => {
     if (!thread) return
@@ -228,6 +229,15 @@ function Conversation({ product, paused = false, guided, onProgress, onClose }: 
             : draft ? (
               <Draft key={thread.revision} draft={draft} round={thread.messages.length / 2 + 1}
                 rounds={thread.maxRounds} pending={pending} guided={scripted} frozen={frozen} offer={offer} />
+            ) : thread.stage === 'closed' && guided && thread.risk ? (
+              <div className="neg-finish neg-risk">
+                <div role="status">
+                  <strong><ShieldAlert aria-hidden />Przelew zablokowany</strong>
+                  <p>{thread.risk.reason} · +{pln(thread.risk.extraGrosz)}</p>
+                </div>
+                <button className="neg-action" type="button" data-show="blocked" disabled={frozen || advanced}
+                  onClick={() => { setAdvanced(true); guided.onRisk(thread) }}>Porównaj oferty</button>
+              </div>
             ) : thread.stage === 'closed' && (
               <div className="neg-finish">
                 <div role="status">
@@ -236,12 +246,7 @@ function Conversation({ product, paused = false, guided, onProgress, onClose }: 
                     : 'Zakończono bez porozumienia'}</strong>
                   <p>{guided ? 'Zakup wymaga potwierdzenia.' : 'Bez zakupu.'}</p>
                 </div>
-                {guided && agreed === 28_000 && agreed <= thread.limitGrosz
-                  ? <button className="neg-action" type="button" data-show="agreement" disabled={frozen || advanced}
-                    onClick={() => { setAdvanced(true); guided.onAgreement(thread) }}>
-                    <Check aria-hidden />Przejdź do zakupu
-                  </button>
-                  : <button className="neg-action" type="button" onClick={onClose}><Check aria-hidden />Gotowe</button>}
+                <button className="neg-action" type="button" onClick={onClose}><Check aria-hidden />Gotowe</button>
               </div>
             )}
         </div>

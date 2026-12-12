@@ -218,3 +218,14 @@
 @media (prefers-reduced-motion: reduce) {
   .negotiation *, .negotiation *::before, .negotiation *::after { animation: none !important; transition: none !important }
 }
+.neg-risk { background: #fae3df; justify-content: space-between }
+.neg-risk strong { color: #98213b; font-size: 19px }
+.neg-risk strong svg { flex: none }
+.neg-risk .neg-action { flex-shrink: 0 }
+@media (max-height: 680px) {
+  .negotiation[data-guided=true] .neg-layout { gap: 8px; padding-block: 4px }
+  .negotiation[data-guided=true] .neg-photo img { height: min(91px,16svh) }
+  .negotiation[data-guided=true] .neg-dialogue { gap: 8px }
+  .negotiation[data-guided=true] .neg-bubble { padding: 6px 12px }
+  .negotiation[data-guided=true] .neg-finish { padding: 8px 10px }
+}

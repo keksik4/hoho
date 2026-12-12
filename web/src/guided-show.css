@@ -154,7 +154,9 @@
   .show-cta { min-height: 45px; font-size: 15px }
   .show-review { grid-template-columns: minmax(0,1fr); max-width: 560px }
   .show-review .store-photo { display: none }
-  .show-tickets { grid-template-columns: minmax(0,1fr); max-width: 635px }
+  .show-tickets { grid-template-columns: minmax(0,1fr); max-width: 635px; gap: 9px }
+  .show-tickets .support .show-stage { grid-row: 2 }
+  .app.guided-show .show-tickets .support .radio { margin-top: 0 }
   .show-ticket blockquote { font-size: 16px }
   .show-ticket .show-stub { padding-block: 6px }
   .guided-show[data-inside=true] .show-stage { display: none }
@@ -208,4 +210,19 @@
   .show-search { gap: 13px }
   .show-query { padding: 16px }
   .show-review .consent { gap: 7px }
+}
+.show-replacement .show-label { color: #a1203d }
+.show-replacement .show-total > div { gap: 12px; font-size: 15px; padding-block: 11px }
+.show-replacement .show-total > div:last-child { font-size: 18px }
+.show-replacement .show-total dd { white-space: nowrap }
+.show-replacement .show-total strong { color: #a1203d }
+.show-replacement .show-total small { display: block; color: var(--body); font-weight: 500; font-size: 13px }
+.show-replacement .show-total dt a { display: inline-flex; gap: 6px; align-items: center; color: var(--ink); text-underline-offset: 3px }
+.show-replacement .show-total dt a img { width: 23px; height: 23px }
+.show-replacement .show-source { line-height: 1.4; margin: 0 }
+@media (max-height: 600px) {
+  .app.guided-show .show-tickets .show-ticket { gap: 5px }
+  .app.guided-show .show-tickets .show-stub { padding-block: 4px }
+  .app.guided-show .show-tickets .show-verdict { padding-block: 6px }
+  .app.guided-show .show-tickets .show-ticket h1 { font-size: 27px }
 }

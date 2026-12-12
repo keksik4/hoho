@@ -55,15 +55,18 @@ export async function playShow({ story, root, signal, paused, caption, message, 
       await click(show('official'), 'Odrzucam ofertę. Sprawdzę u organizatora.', 1900)
       await click(show('reserve'), 'Wybieram bezpłatną wejściówkę', 2500)
     } else {
-      await click(show('choose'), story === 'buy' ? 'Sprawdzam cenę i warunki' : 'Otwieram negocjacje', 3100)
+      await click(show('choose'), story === 'buy' ? 'Sprawdzam cenę i warunki' : 'Szukam ofert z drugiej ręki', 3100)
       if (story === 'buy') {
         await click('.consent .use-credit input:not(:checked)', 'Wybieram kartę podarunkową', 2600)
         await click('.consent .use-credit:has(:checked) + .small', 'Sprawdzam, ile zostanie na karcie')
         await click('.consent[data-payment="gift"] .authorize', 'Potwierdzam zakup testowy', 2900)
       } else {
+        await click(show('olx'), 'Otwieram ogłoszenie OLX', 2100)
+        await click(show('negotiate'), 'Zaczynam negocjacje', 1700)
         await click(show('offer-250'), 'Wysyłam pierwszą propozycję')
         await click(show('offer-280'), 'Odpowiadam w granicach limitu', 1700)
-        await click(show('agreement'), 'Przechodzę do uzgodnionej ceny', 2300)
+        await click(show('blocked'), 'Blokuję dopłatę poza serwisem', 3600)
+        await click(show('replacement'), 'Wybieram nowy sprzęt w Media Expert', 3600)
         await click(show('visa'), 'Wybieram testową kartę Visa')
       }
     }
