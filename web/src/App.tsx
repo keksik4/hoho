@@ -4,7 +4,8 @@ import { useGiftGuide } from './GiftGuide.tsx'
 import { language, subscribeLanguage, t } from './i18n.ts'
 import { LanguageToggle } from './LanguageToggle.tsx'
 import { useSyncExternalStore, lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, Ellipsis, Snowflake, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, Ticket, WalletCards } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Gift, Headphones, Layers, Ellipsis, Snowflake, PanelsTopLeft, MessageCircle, Play, RotateCcw, Settings2, Ticket } from 'lucide-react'
+import { Fan } from './art/People.tsx'
 import type { Receipt, Snapshot } from '../../shared/shop.ts'
 import { PurchaseNotice } from './PurchaseNotice.tsx'
 import { api, describeError, latestRequest } from './api.ts'
@@ -43,6 +44,27 @@ import type { NegotiationProgress } from './negotiationState.ts'
 
 const EventSearch = lazy(() => import('./EventSearch.tsx').then(module => ({ default: module.EventSearch })))
 const GuidedShow = lazy(() => import('./GuidedShow.tsx'))
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
+function subscribeMotion(update: () => void) {
+  motionPreference.addEventListener('change', update)
+  return () => motionPreference.removeEventListener('change', update)
+}
+
+function WalletMark() {
+  return <svg className="wallet-mark" aria-hidden viewBox="0 0 42 32">
+    <g className="coupon-slip">
+      <rect x="14" y="3" width="25" height="19" rx="4" fill="#F9C35C" stroke="#BC7323" strokeWidth=".8" />
+      <path d="M25 17 33 8" stroke="#754112" strokeLinecap="round" strokeWidth="1.7" />
+      <circle cx="26" cy="9.5" r="1.6" fill="#754112" /><circle cx="32.5" cy="15.5" r="1.6" fill="#754112" />
+    </g>
+    <g className="gift-slip">
+      <rect x="2" y="9" width="27" height="20" rx="4" fill="#08624B" stroke="var(--paper)" strokeWidth="1.2" />
+      <path d="M11 10v18M3 19h25" stroke="#FDE0A0" strokeWidth="2.1" />
+      <path d="M11 19c-9-1-3-10 0 0 4-10 9-1 0 0Z" fill="none" stroke="#FDE0A0" strokeWidth="1.6" />
+    </g>
+  </svg>
+}
+
 function currentExample() {
   return steps.find((name, i) => location.hash === '#example-' + (i + 1) || location.hash === '#' + name)
 }
@@ -56,8 +78,8 @@ export function App() {
   ] as const
   const modes = [
     { value: 'assist', label: t('Asystent', 'Assistant'), icon: <MessageCircle /> },
-    { value: 'transfer', label: t('Podaruj', 'Send a gift'), icon: <ArrowLeftRight /> },
-    { value: 'verify', label: t('Bilety', 'Tickets'), icon: <ScanLine /> },
+    { value: 'transfer', label: t('Podaruj', 'Send a gift'), icon: <Gift /> },
+    { value: 'verify', label: t('Bilety', 'Tickets'), icon: <Ticket /> },
   ] as const
   const [example, setExample] = useState<Stop | undefined>(currentExample)
   const guide = useGiftGuide()
@@ -78,6 +100,7 @@ export function App() {
   const [unwrap, setUnwrap] = useState<string>()
   const [reset, setReset] = useState(false)
   const [choosing, setChoosing] = useState(false)
+  const toolsToggle = useRef<HTMLButtonElement>(null)
   const [prefs, setPrefs] = useState<Preferences>(defaults)
   const [setup, setSetup] = useState<'editing' | undefined>()
   const [draft, setDraft] = useState('')
@@ -87,7 +110,7 @@ export function App() {
   const [ticketProgress, setTicketProgress] = useState<NegotiationProgress>()
   const [ticketLocked, setTicketLocked] = useState(false)
   const [showNotice, setShowNotice] = useState('')
-  const [paused, setPaused] = useState(false)
+  const paused = useSyncExternalStore(subscribeMotion, () => motionPreference.matches)
   const [season, setSeason] = useState(readSeason)
   const winter = season === 'winter'
   const toggleLabel = winter ? t('Wyłącz tryb świąteczny', 'Turn off Christmas mode') : t('Włącz tryb świąteczny', 'Turn on Christmas mode')
@@ -273,7 +296,7 @@ export function App() {
   }
 
   const user = snapshot?.wallet.user
-  const pauseLabel = paused ? t('Włącz animacje', 'Enable motion') : t('Wstrzymaj animacje', 'Pause motion')
+  const walletLabel = t('Moje karty i kody rabatowe', 'My cards and discount codes')
   const writing = operation.writing || ticketLocked
   const findingTickets = !example && mode === 'verify'
   const lensLabel = inside ? t('Wróć do widoku użytkownika', 'Back to the shop') : t('Zobacz, co dzieje się w środku', 'See how it works')
@@ -344,26 +367,26 @@ export function App() {
               <Play /><span>{t('Pokaz', 'Demo')}</span>
             </button> :
               <button type="button" className="examples-link" aria-haspopup="dialog" disabled={writing || !snapshot}
-                onClick={() => setChoosing(true)}>{t('Przykłady', 'Demos')}</button>}
+                onClick={() => setChoosing(true)}><Play aria-hidden />{t('Przykłady', 'Demos')}</button>}
             {snapshot && <button type="button" className="icon peek" aria-pressed={inside}
               onClick={inspect} aria-label={lensLabel} data-tip={lensLabel}>
               {inside ? <PanelsTopLeft /> : <Layers />}
             </button>}
             {invite && analysing && <InspectorInvite open={inspect} />}
-            {user && <button className="icon cards-shortcut" type="button" data-testid={inlineWallet ? undefined : 'cards'}
-              aria-haspopup="dialog" data-tip={t('Moje karty', 'My cards')} disabled={ticketLocked || !!operation.phase || !!operation.result?.proposal}
+            {user && <button className="cards-shortcut" type="button" data-testid={inlineWallet ? undefined : 'cards'}
+              aria-haspopup="dialog" data-tip={walletLabel} aria-label={t('Moje karty i kody rabatowe', 'My cards & codes')} disabled={ticketLocked || !!operation.phase || !!operation.result?.proposal}
               onClick={() => setWalletOpen(true)}>
-              <span className="sr-only">{t('Moje karty i zamówienia', 'My cards and orders')}</span>
-              <WalletCards />{!!gifts?.length && <span aria-hidden>{gifts.length}</span>}
+              <WalletMark /><span>{t('Karty i kody', 'Cards & codes')}</span>
             </button>}
-            <button type="button" className="icon motion" aria-label={pauseLabel}
-              data-tip={pauseLabel} onClick={() => setPaused(!paused)}>{paused ? <Play /> : <Pause />}</button>
-            <button type="button" className="icon tools-toggle" aria-label={t('Więcej opcji', 'More options')} popoverTarget="user-tools" data-tip={t('Więcej opcji', 'More options')}>
+            <button type="button" className="icon tools-toggle" ref={toolsToggle} aria-label={t('Więcej opcji', 'More options')} popoverTarget="user-tools" data-tip={t('Więcej opcji', 'More options')}>
               <Ellipsis />
             </button>
             <div className="utility-menu" id="user-tools" popover="auto"
               onClick={event => {
-                if ((event.target as Element).closest('button:enabled')) event.currentTarget.hidePopover()
+                if ((event.target as Element).closest('button:enabled')) {
+                  event.currentTarget.hidePopover()
+                  toolsToggle.current?.focus({ preventScroll: true })
+                }
               }}>
               <button type="button" aria-haspopup="dialog" disabled={writing || !snapshot} onClick={() => setSetup('editing')}>
                 <Settings2 />{t('Ustawienia', 'Settings')}
@@ -389,7 +412,9 @@ export function App() {
             </div>
             {user && (
               <div className="profile-pick">
-                <span className="initial" aria-hidden>{names[user][0]}</span>
+                <span className="initial" aria-hidden>
+                  <svg viewBox="-94 -279 180 180" key={user}><Fan ola={user === 'ola'} /></svg>
+                </span>
                 <select aria-label={t('Konto', 'Account')} value={user} disabled={writing} onChange={event => {
                   void load(event.target.value === 'max' ? 'max' : 'ola')
                 }}>

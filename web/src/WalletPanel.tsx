@@ -9,6 +9,8 @@ import type { GiftPlan, Item, Receipt, Snapshot } from '../../shared/shop.ts'
 import { giftExamples, type WalletAction } from '../../shared/wallet.ts'
 import { changeWallet } from '../../shared/wallet-client.ts'
 import { names, pln } from './logic.ts'
+import { CouponBook, WalletTabs } from './CouponBook.tsx'
+import { campaigns as couponCampaigns } from '../../shared/coupons.ts'
 import './wallet-panel.css'
 
 type Props = {
@@ -275,6 +277,7 @@ function WalletView({ snapshot, close, update, focusOrderId }: Props) {
   const [current, setCurrent] = useState(snapshot)
   const { wallet } = current
   const [screen, setStage] = useState<Stage>('home')
+  const [coupons, showCoupons] = useState(false)
   const [selectedId, select] = useState('')
   const selected = wallet.items.find(item => item.id === selectedId)
   const present = selected && ideaFor(selected, wallet.user)
@@ -288,8 +291,9 @@ function WalletView({ snapshot, close, update, focusOrderId }: Props) {
   const request = useRef<WalletAction | null>(null)
   const submitting = useRef(false)
   const saving = stage === 'saving'
-  const gift = giftExamples.find(item => item.code === value.trim().toUpperCase())
-  const headingText = stage === 'home' ? t('Moje karty', 'My cards') : stage === 'present' ? t('Pomysł na prezent', 'Gift idea')
+  const code = value.trim().toUpperCase()
+  const gift = giftExamples.find(item => item.code === code)
+  const headingText = stage === 'home' ? t('Karty i kody', 'Cards and codes') : stage === 'present' ? t('Pomysł na prezent', 'Gift idea')
     : stage === 'edit' ? t('Dodaj kartę', 'Add card')
     : stage === 'success' ? t('Gotowe', 'Done') : t('Sprawdź kartę', 'Review card')
 
@@ -325,7 +329,9 @@ function WalletView({ snapshot, close, update, focusOrderId }: Props) {
 
   function review() {
     if (!gift) {
-      setError(t('Nie rozpoznano kodu. Wybierz kartę z listy lub popraw kod.', 'Code not recognised. Check the code or choose a card from the list.'))
+      setError(couponCampaigns.some(rule => rule.code === code)
+        ? t('Ten kod rabatowy działa automatycznie. Tu wpisz kod karty podarunkowej.', 'This discount code applies automatically. Enter a gift card code here.')
+        : t('Nie rozpoznano kodu. Wybierz kartę z listy lub popraw kod.', 'Code not recognised. Check the code or choose a card from the list.'))
       field.current?.focus()
       return
     }
@@ -383,15 +389,24 @@ function WalletView({ snapshot, close, update, focusOrderId }: Props) {
           <button type="button" aria-label={t('Wróć', 'Go back')} onClick={back} disabled={saving}><ArrowLeft aria-hidden /></button>}
         <h2 id="wp-title" tabIndex={-1} ref={heading}>{headingText}</h2>
         {stage === 'home' && <span className="wp-holder">{names[wallet.user]}</span>}
-        <button type="button" aria-label={t('Zamknij moje karty', 'Close My cards')} onClick={close} disabled={saving}><X aria-hidden /></button>
+        <button type="button" aria-label={t('Zamknij karty i kody', 'Close cards and codes')} onClick={close} disabled={saving}><X aria-hidden /></button>
       </header>
+      {stage === 'home' && <WalletTabs coupons={coupons} select={next => {
+        if (next !== coupons && scroller.current) scroller.current.scrollTop = 0
+        showCoupons(next)
+      }} />}
       <div className="wp-scroll" ref={scroller}>
-        {stage === 'home' && (
-          <div className="wp-home">
-            <GiftCards wallet={wallet} open={open} reveal={id => { select(id); setStage('present') }} />
-            <Ledger snapshot={current} focusOrderId={focusOrderId} />
+        {stage === 'home' && <>
+          <div role="tabpanel" id="wp-cards-page" aria-labelledby="wp-cards-tab" hidden={coupons}>
+            <div className="wp-home">
+              <GiftCards wallet={wallet} open={open} reveal={id => { select(id); setStage('present') }} />
+              <Ledger snapshot={current} focusOrderId={focusOrderId} />
+            </div>
           </div>
-        )}
+          <div role="tabpanel" id="wp-codes-page" aria-labelledby="wp-codes-tab" hidden={!coupons} tabIndex={0}>
+            {coupons && <CouponBook />}
+          </div>
+        </>}
         {stage === 'present' && present && <Present plan={present} />}
         {stage === 'edit' && (
           <form className="wp-flow" onSubmit={event => { event.preventDefault(); review() }} noValidate>

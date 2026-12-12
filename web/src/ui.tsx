@@ -1,6 +1,6 @@
 import { t, serverText } from './i18n.ts'
 import { requestNotice } from './requestNotice.ts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AlertCircle, BadgeCheck, CheckCircle2, ChevronRight, CircleHelp, CircleX, Info, LoaderCircle, RotateCw, ShieldX, X } from 'lucide-react'
 import type { Check, Result } from '../../shared/shop.ts'
@@ -143,7 +143,7 @@ export function Outcome({ result, text, inline = false }: { result: Result; text
 
 export function Modal({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = dialog.current!
     node.showModal()
     return () => node.close()

@@ -125,7 +125,7 @@ function WalletView({ snapshot, compact = false, onTransfer, disabled, manage, u
             </div>
           )}
           {manage && <button className="manage-gifts plain" type="button" disabled={disabled}
-            onClick={manage} aria-haspopup="dialog">{t('Zarządzaj kartami', 'Manage cards')} <ChevronRight size={17} /></button>}
+            onClick={manage} aria-haspopup="dialog">{t('Karty i kody rabatowe', 'Cards and discount codes')} <ChevronRight size={17} /></button>}
           {!wallet.items.length && <p className="wallet-empty">{t('Nie masz jeszcze kart ani zamówień.', 'No cards or orders yet.')}</p>}
         </div>
       </div>
