@@ -71,8 +71,9 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
       // Only a form explicitly supplied by the client can join this read-only batch.
       // Inferred gifts and ordinary requests still supersede earlier requests and pending approvals.
       const readOnly = options?.inspiration !== undefined;
-      const revision = readOnly ? registry.assertCurrent(actor) : registry.beginRequest(actor);
+      const revision = readOnly ? undefined : registry.beginRequest(actor);
       if (readOnly) {
+        registry.assertCurrent(actor);
         const active = activeInspirations.get(actor.digest) ?? 0;
         if (active >= 8) throw new ClientError(429, 'Trwa osiem wyszukiwań prezentów. Poczekaj na wynik i spróbuj ponownie.');
         activeInspirations.set(actor.digest, active + 1);
@@ -83,6 +84,7 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         run.step('model', 'Analiza prośby', 'Bez dostępu do portfela', 'active');
         const assessment = await analyze(input);
         registry.assertCurrent(actor, revision);
+        const gifts = readOnly ? registry.giftRevision(actor) : undefined;
         const form = options && (options.inspiration ?? interestsIn(input.message, assessment));
         const routed = input.intent.kind === 'assist'
           ? routeFreeText(registry, actor, input.message, assessment, options?.inspiration?.limitGrosz) : input.intent;
@@ -114,6 +116,9 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         // No network wait while a database transaction is open. Superseded requests cannot commit.
         const answer = registry.transaction(() => {
           registry.assertCurrent(actor, revision);
+          if (gifts !== undefined && registry.giftRevision(actor) !== gifts) {
+            throw new ClientError(409, 'Karty podarunkowe się zmieniły. Odśwież pomysły dla tej osoby.');
+          }
           if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
           if (intent.kind === 'browse') {
             return audited(actor, 'assist', references.length ? referenceResult(references, intent.limitGrosz) : {
