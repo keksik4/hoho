@@ -34,7 +34,10 @@ export type Offer = {
   channel: 'market' | 'external'; version: number;
   event: string; day: string; sector: string; gate: string; venue: string;
 };
-export type Snapshot = { wallet: Wallet; products: Product[]; offers: Offer[]; events: Evidence[] };
+export type Snapshot = {
+  wallet: Wallet; products: Product[]; offers: Offer[]; events: Evidence[];
+  approvedOfferIds?: string[];
+};
 
 export type Purchase = { kind: 'buy'; productId: string; limitGrosz: number; maxDeliveryDays?: number };
 export type Transfer = { kind: 'transfer'; itemId: string; recipient: Person };
@@ -61,4 +64,5 @@ export type Result = {
   proposal?: Proposal;
   product?: Product;
   offer?: Offer;
+  highlights?: { start: number; end: number; label: string }[];
 };
