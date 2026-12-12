@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Check, ChevronDown, CircleAlert, EyeOff, Footprints, Gift, ListChecks, LoaderCircle, RotateCcw, ShieldCheck, ShieldX, Ticket, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { Check, ChevronDown, CircleAlert, EyeOff, Footprints, Gift, ListChecks, LoaderCircle, RotateCcw, ShieldCheck, ShieldX, Store, Ticket, X } from 'lucide-react'
 import type { CatalogItem, Item, Offer, Product, Snapshot } from '../../shared/shop.ts'
 import type { OfferSafety } from '../../shared/safety.ts'
 import type { Mode } from './logic.ts'
@@ -11,6 +11,7 @@ import type { Trace } from './useTrace.ts'
 import { StorePreview } from './StorePreview.tsx'
 import { still } from './glass/controls.tsx'
 import './inspector.css'
+import './inspector-mobile.css'
 
 type Props = {
   side: 'sources' | 'decision'
@@ -29,10 +30,13 @@ type Props = {
 }
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const subscribe = (fn: () => void) => {
-  motion.addEventListener('change', fn)
-  return () => motion.removeEventListener('change', fn)
+const narrow = matchMedia('(max-width: 600px)')
+const listen = (query: MediaQueryList) => (fn: () => void) => {
+  query.addEventListener('change', fn)
+  return () => query.removeEventListener('change', fn)
 }
+const subscribe = listen(motion)
+const onResize = listen(narrow)
 const sources = { request: 'Prośba', model: 'AI', registry: 'Rejestr', store: 'Sklep', policy: 'Zasady', wallet: 'Portfel' }
 const icons = { active: LoaderCircle, pass: Check, warn: CircleAlert, block: X }
 const statuses = { active: 'Sprawdzam', pass: 'Potwierdzono', warn: 'Uwaga', block: 'Zatrzymano' }
@@ -160,18 +164,23 @@ function ListingChecks({ item, index, reading }: { item: CatalogItem; index: num
   </>
 }
 
-function Sources({ step, operation, offer, gift, paused, trace }: Props) {
-  const { result, phase, family, error, focusItem } = operation
-  const [index, setIndex] = useState(0)
+function currentItem({ result, family, focusItem }: Operation) {
+  return previewItem(result, family.active && !result?.catalog ? undefined : focusItem)
+}
+
+function Sources({ step, operation, offer, gift, paused, trace, storeIndex }: Props & { storeIndex?: number }) {
+  const { result, phase, family, error } = operation
+  const [localIndex, setIndex] = useState(0)
+  const index = storeIndex ?? localIndex
   const [reading, setReading] = useState(false)
-  const item = previewItem(result, family.active && !result?.catalog ? undefined : focusItem)
+  const item = currentItem(operation)
   const ticket = result?.offer ?? (step === 'verify' && !family.active ? offer : undefined)
   const privateProfile = family.active?.request.intent.kind === 'assist' && family.active.request.intent.inspiration
   const model = !family.active && trace.entries.some(s => s.source === 'model' && s.value === 'Bez dostępu do portfela')
   const note = privateProfile ? 'Imię i opis pozostają na tym urządzeniu.' : model ? 'AI nie ma dostępu do portfela.' : ''
   const listing = !!item && (!!item.controlAd || !!item.offers[index]?.safety)
   return <>
-    {item && <StorePreview item={item} paused={paused || reading} onOfferChange={setIndex} />}
+    {item && storeIndex === undefined && <StorePreview item={item} paused={paused || reading} onOfferChange={setIndex} />}
     <Heading left />
     {listing && <div className="listing-checks">
       <ListingChecks item={item} index={index} reading={setReading} />
@@ -213,18 +222,74 @@ function Heading({ left = false }: { left?: boolean }) {
   return <h2><Icon aria-hidden />{left ? titles.sources : titles.decision}</h2>
 }
 
-export function Inspector(props: Props) {
+function Panel(props: Props & { id?: string; storeIndex?: number }) {
   const { side, active, negotiating, tickets, operation } = props
   const left = side === 'sources'
   const local = negotiating || tickets
   const context = local ? negotiating ? 'negotiation' : 'tickets' : left
     ? [operation.result?.evidence.id, operation.family.person, operation.focusItem?.id].join('/') : 'assistant'
   const busy = negotiating ? props.negotiation?.busy ?? true : tickets?.busy ?? !!operation.phase
-  return <aside className={'monitor ' + side} data-busy={busy} data-paused={props.paused}
+  return <aside id={props.id} className={'monitor ' + side} data-busy={busy} data-paused={props.paused}
     aria-label={titles[side]} aria-hidden={!active} inert={!active}>
     {active && <div className="monitor-body" key={context}>
       {(!left || local) && <Heading left={left} />}
       {local ? <LocalProgress {...props} /> : left ? <Sources {...props} /> : <Assistant {...props} />}
     </div>}
   </aside>
+}
+
+type MobilePane = Props['side'] | 'store'
+
+function MobileInspector(props: Props) {
+  const { operation, trace, tickets, negotiating, negotiation } = props
+  const { result, family, phase, error } = operation
+  const id = useId()
+  const [picked, pick] = useState<MobilePane | 'closed'>()
+  const [storeIndex, setStoreIndex] = useState(0)
+  const local = negotiating || !!tickets
+  const progress = negotiating ? negotiation : tickets
+  const item = !local && currentItem(operation)
+  const stores = item && item.offers.length
+  const busy = local ? progress?.busy ?? true : !!phase
+  const count = local ? progress?.steps.length ?? 0 :
+    (!family.active && trace.entries.length) || (result ? responseSteps(result).length : 0)
+  // Follow the active task only until the viewer makes a choice.
+  const preferred = stores ? 'store' : error ? 'sources' : busy || count ? 'decision' : 'closed'
+  const selected = !picked || (picked === 'store' && !stores) ? preferred : picked
+  const safety = busy ? 'Sprawdzam' : local ? 'Kontrole · ' + (progress?.checks.length ?? 0) :
+    result?.evidence.reason === 'CONSENT_REQUIRED' ? 'Twoja decyzja' :
+    error ? 'Brak wyniku' : result ? 'Wynik' : 'Brak danych'
+  const steps = busy ? 'W toku' : count ? 'Kroki · ' + count : 'Czekam'
+
+  function toggle(side: MobilePane, label: string, detail: string) {
+    const Icon = side === 'store' ? Store : side === 'sources' ? ShieldCheck : Footprints
+    const open = selected === side
+    return <button type="button" aria-controls={id + side} aria-expanded={open}
+      onClick={() => pick(open ? 'closed' : side)}>
+      <Icon aria-hidden />
+      <span><b>{label}</b><small>{detail}</small></span>
+      <ChevronDown aria-hidden />
+    </button>
+  }
+  return <div className="mobile-inspector">
+    <div className="monitor-switches" data-store={!!stores} role="group" aria-label="Wnętrze asystenta">
+      {!!stores && toggle('store', 'Sklep', 'Oferty · ' + stores)}
+      {toggle('sources', stores ? 'Ochrona' : 'Bezpieczeństwo', safety)}
+      {toggle('decision', stores ? 'Etapy' : 'Kroki asystenta', steps)}
+    </div>
+    {item && !!stores && <aside id={id + 'store'} className="monitor mobile-store" aria-label="Podgląd źródła"
+      aria-hidden={selected !== 'store'} inert={selected !== 'store'}>
+      <div className="monitor-body">
+        <StorePreview item={item} paused={props.paused || selected !== 'store'} onOfferChange={setStoreIndex} />
+      </div>
+    </aside>}
+    <Panel {...props} id={id + 'sources'} side="sources" active={selected === 'sources'} storeIndex={storeIndex} />
+    <Panel {...props} id={id + 'decision'} side="decision" active={selected === 'decision'} />
+  </div>
+}
+
+export function Inspector(props: Props) {
+  const mobile = useSyncExternalStore(onResize, () => narrow.matches)
+  if (mobile) return props.active && props.side === 'sources' ? <MobileInspector {...props} /> : null
+  return <Panel {...props} />
 }

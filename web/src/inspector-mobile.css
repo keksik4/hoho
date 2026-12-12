@@ -1,0 +1,80 @@
+@media (max-width: 600px) {
+  /* Keep the controls in the page flow, clear of the active checkout and the show cursor. */
+  .app[data-inside=true] main .bench { gap: 12px }
+  .mobile-inspector {
+    --monitor-accent: var(--pine, var(--blue));
+    order: 1;
+    width: 100%;
+    min-width: 0;
+  }
+  .monitor-switches {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .monitor-switches button {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    min-height: 51px;
+    padding: 6px 9px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--line) 33%, white);
+    color: var(--ink);
+    text-align: left;
+    line-height: 1.24;
+  }
+  .monitor-switches button > span { min-width: 0 }
+  .monitor-switches button :is(b, small) {
+    display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .monitor-switches b { font-size: 14px; letter-spacing: -.025em; font-weight: 690 }
+  .monitor-switches small { margin-top: 2px; font-size: 12px; font-weight: 520; color: var(--body) }
+  .monitor-switches button svg { width: 18px; height: 18px; color: var(--monitor-accent) }
+  .monitor-switches button svg:last-child {
+    width: 14px; height: 14px; transition: transform .32s var(--spring);
+  }
+  .monitor-switches [aria-expanded=true] {
+    color: white; background: var(--monitor-accent);
+  }
+  .monitor-switches [aria-expanded=true] :is(svg, small) { color: inherit }
+  .monitor-switches [aria-expanded=true] svg:last-child { transform: rotate(180deg) }
+  .monitor-switches[data-store=true] { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .monitor-switches[data-store=true] button {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 2px 5px;
+    padding-inline: 4px;
+  }
+  .monitor-switches[data-store=true] button > span { display: contents }
+  .monitor-switches[data-store=true] button svg { width: 16px; height: 16px }
+  .monitor-switches[data-store=true] button svg:last-child { display: none }
+  .monitor-switches[data-store=true] small { grid-column: 1/-1; margin: 0; text-align: center }
+  .mobile-inspector .monitor[aria-hidden=true] { display: none }
+  .mobile-inspector .monitor::before, .mobile-inspector .monitor::after { display: none }
+  .app[data-inside=true] .mobile-inspector .monitor .monitor-body {
+    max-height: clamp(245px, 44svh, 362px);
+    margin-top: 6px;
+    padding: 8px 11px 11px;
+    border-radius: 15px;
+    background: #fff;
+    --gap-y: 10px;
+    --dot: 21px;
+    font-size: 14px;
+  }
+  .mobile-inspector .monitor h2 { font-size: 18px }
+  .mobile-inspector .monitor .trace-controls button,
+  .mobile-inspector .monitor .sp-head button { min-width: 36px; min-height: 36px }
+  .mobile-inspector .monitor .store-preview { --sp-tabs: 36px }
+  .mobile-inspector .monitor .sp-screen { height: 129px }
+  .mobile-inspector .monitor .sp-caption { margin-top: 3px }
+  .mobile-inspector .guard-detail summary { padding: 8px; min-height: 44px }
+}
+@media (max-width: 370px) {
+  .monitor-switches button { gap: 4px; padding-inline: 7px }
+  .monitor-switches b { font-size: 13px }
+}
+@media (max-width: 336px) {
+  .monitor-switches button { grid-template-columns: minmax(0, 1fr) auto }
+  .monitor-switches[data-store=false] button svg:first-child { display: none }
+}
