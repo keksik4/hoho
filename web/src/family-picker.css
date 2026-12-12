@@ -1,0 +1,111 @@
+.family-plus {
+  display:inline-flex; min-width:44px; min-height:44px; padding:6px; border-radius:999px;
+  color:var(--blue,#254ad8); gap:0; border:1px solid #d6def3; background:#fff;
+}
+.family-plus:hover,.family-plus[aria-expanded=true] { background:#e9efff; border-color:#99aeff }
+.family-plus .family-mini,.family-count {
+  width:29px; height:29px; position:relative; border-radius:50%; overflow:hidden; background:#eef2fa; box-shadow:0 0 0 2px #fff;
+}
+.family-plus .family-mini+.family-mini,.family-count { margin-left:-8px }
+.family-count { display:grid;place-items:center; font-size:12px }
+.family-plus .family-mini+svg,.family-plus .family-count+svg { width:17px; margin:0 2px 0 6px }
+dialog.family-dialog {
+  --ink:#142139; --body:#536077; --red:#ac2437; --blue:#284bd3; --family-pad:clamp(16px,3vw,30px);
+  width:min(1120px,96vw); max-width:none; height:fit-content; max-height:94dvh;
+  background:#fff; color:var(--ink); margin:auto; padding:0; border:0; border-radius:26px;
+  overflow:auto; overscroll-behavior:contain; box-shadow:0 24px 96px #121e4260;
+  animation:family-enter .38s cubic-bezier(.22,.74,.28,1) both; text-align:left; font-size:16px;
+}
+.family-dialog::backdrop { background:#0b152d87; backdrop-filter:blur(8px) }
+.family-dialog .family-inner { display:flex; flex-direction:column }
+.family-dialog :is(h2,p,legend,fieldset) { border:0; padding:0; margin:0 }
+.family-header,.family-footer,.family-selection,.family-actions,.family-extra { display:flex; align-items:center; gap:12px }
+.family-header,.family-footer { padding:18px var(--family-pad); justify-content:space-between }
+.family-header div { flex:1 }
+.family-header h2 { font-size:clamp(22px,2.4vw,32px); line-height:1.12; outline:0 }
+.family-header p,.family-footer p { font-size:15px; color:var(--body); line-height:1.35; margin-top:4px }
+.family-dialog button { min-height:42px; gap:7px; line-height:1.2; color:inherit; font-size:15px; flex:none }
+.family-dialog .family-header button,.family-dialog .family-edit { width:42px; border-radius:50%; background:#f0f3f8 }
+.family-people { background:#fff }
+.family-cast {
+  position:relative; isolation:isolate; display:grid; grid-template-columns:repeat(8, minmax(0,1fr));
+  padding:0 3%; height:clamp(205px,29vw,320px); align-items:end;
+  background:radial-gradient(ellipse at 50% 107%, #e8ba7c 0%, #496a69 43%, #173d44 73%, #112c34);
+}
+.family-cast button {
+  position:relative; align-self:stretch; min-width:0; flex-direction:column; justify-content:flex-end;
+  gap:12px; border:0; border-radius:0; padding:0 2px 24px;
+  animation:family-rise .54s cubic-bezier(.15,.83,.3,1.15) backwards;
+}
+.family-cast button:focus-visible { outline:2px solid #ffe39d; outline-offset:-4px; border-radius:18px }
+.family-face { width:100%; transition:filter .25s ease, transform .34s cubic-bezier(.22,.74,.28,1); filter:brightness(.75) saturate(.78) }
+.family-cast button:is(:hover,:focus-visible,[aria-pressed=true]) .family-face { filter:brightness(1.05) drop-shadow(0 10px 24px #ffd8795c); transform:translateY(-8px) scale(1.09) }
+.family-person-name {
+  display:inline-flex; align-items:center; justify-content:center; gap:3px; border-radius:100px;
+  font-size:clamp(12px,1.35vw,16px); padding:7px 12px; color:white; background:#0e2334d9;
+  border:1px solid #ffffff47; max-width:100%; transition:background .22s,color .22s;
+}
+.family-person-name span,.family-extra button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.family-person-name svg,.family-extra button svg,.family-edit svg { width:17px; height:17px }
+.family-cast button:is(:hover,:focus-visible) .family-person-name { border-color:#ffdb91; color:#ffe499 }
+.family-cast button[aria-pressed=true] .family-person-name { background:#ffdf91; border-color:#ffdf91; color:#392814; box-shadow:0 0 20px #ffc75654 }
+.family-extra { padding:12px var(--family-pad); overflow:auto; scrollbar-width:thin; gap:8px; border-bottom:1px solid #e4e9f2 }
+.family-extra button { padding:6px 14px; border:1px solid #d5ddec; border-radius:30px; max-width:100% }
+.family-extra button:last-child { order:-1; color:#52617d; border-style:dashed; background:#f7f9fd }
+.family-guest { width:23px; display:inline-block }
+.family-extra button[aria-pressed=true],.family-form fieldset button[aria-pressed=true] { color:#1335af; background:#edf2ff; border-color:#91a9ff }
+.family-footer { gap:16px }
+.family-selection { min-width:0 }
+.family-selection>span { width:50px; border-radius:50%; overflow:hidden; flex:none; background:#f1f5fd }
+.family-selection>div { min-width:0; display:grid }
+.family-selection strong { line-height:1.2; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.family-selection p { margin:2px 0; font-size:14px }
+.family-actions { gap:20px }
+.family-actions .family-clear { color:#536077 }
+.family-actions .family-delete { color:var(--red) }
+.family-dialog .family-primary { color:white; min-height:48px; padding:0 20px; border-radius:14px; background:var(--blue); box-shadow:0 3px 8px #2c52bd26 }
+.family-dialog .family-primary:hover:enabled { background:#1b37b0 }
+.family-dialog :is(.family-header,.family-extra) button:hover:enabled,.family-dialog .family-edit:hover { background:#e5edfc; color:var(--blue) }
+.family-dialog:has(.family-form) { width:min(490px,94vw) }
+.family-form { display:grid; padding:8px var(--family-pad) 24px; gap:22px }
+.family-form label,.family-form legend { font-weight:700 }
+.family-form input { width:100%; margin-top:7px; display:block; height:47px; font-size:16px; font-weight:500; border-radius:12px; border:1px solid #c8d1e4; padding:0 12px }
+.family-form fieldset { display:flex; gap:8px; flex-wrap:wrap }
+.family-form legend { margin-bottom:12px }
+.family-form small { color:#536077; font-weight:500; margin-left:6px }
+.family-form fieldset button { border:1px solid #dbe0eb; padding:0 12px; border-radius:22px; font-size:14px }
+.family-form fieldset svg { width:17px }
+.family-form .family-actions { justify-content:space-between; gap:10px; flex-wrap:wrap }
+.family-form .family-primary { margin-left:auto }
+.family-dialog p.family-warning { color:#a12337; font-weight:700; font-size:14px; padding:0 var(--family-pad) 16px }
+.family-dialog[data-exit=true] { overflow:visible; pointer-events:none; background:transparent; box-shadow:none }
+.family-dialog[data-exit=true]::backdrop { opacity:0; transition:opacity .32s }
+.family-dialog[data-exit=true] .family-people,.family-dialog[data-exit=true] .family-cast { background:transparent }
+.family-dialog[data-exit=true] :is(.family-header,.family-footer,.family-extra,.family-cast button[aria-pressed=false]) { opacity:0;transition:opacity .15s }
+@keyframes family-enter { from { opacity:0;transform:translateY(25px) scale(.96) } to { opacity:1;transform:none } }
+@keyframes family-rise { from { opacity:0;transform:translateY(45px) scale(.68) } to { opacity:1;transform:none } }
+@media (max-width:760px) {
+  .family-cast { grid-template-columns:repeat(4,minmax(0,1fr)); height:clamp(260px,64vw,360px); padding:8px 2% }
+  .family-cast button { gap:4px; padding:5px 1px 9px }
+  .family-cast .family-face { max-width:min(23vw,128px) }
+  .family-header,.family-footer { padding-block:14px }
+  .family-header p { font-size:13px }
+  .family-person-name { padding:5px 8px }
+  .family-selection>span { width:39px }
+  .family-footer { flex-wrap:wrap; gap:12px }
+  .family-selection { flex:1 1 235px }
+  .family-selection>div { flex:1 }
+  .family-actions { flex:auto; justify-content:flex-end }
+  .family-dialog .family-primary { min-height:44px }
+  .family-selection p { font-size:13px }
+  .family-extra { padding-block:9px }
+  .family-dialog .family-actions button { font-size:14px }
+}
+@media (max-width:420px) {
+  .family-dialog .family-primary { flex:1; min-width:120px; padding:0 10px }
+  .family-dialog .family-actions { width:100% }
+  .family-actions .family-delete { padding:0 5px }
+  .family-person-name { font-size:11px; padding-inline:5px }
+  .family-person-name svg { width:13px; height:13px }
+}
+.family-dialog[data-still=true],.family-dialog[data-still=true] * { transition:none!important; animation:none!important }

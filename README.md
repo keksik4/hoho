@@ -1,6 +1,6 @@
-# Encore Guard
+# safe sHoHop
 
-**Kiedy agent może działać w Twoim imieniu?** Encore Guard sprawdza ryzyko, zanim agent wyda pieniądze, przekaże dostęp lub zaufa wiadomości sprzedawcy. Model rozumie prośbę. Serwer wiąże ją z uprawnieniami i zgodą konkretnej osoby. Przy decyzji widać, co wynika z treści, co potwierdza rejestr oraz co naprawdę się zmieniło.
+**Kiedy agent może działać w Twoim imieniu?** safe sHoHop sprawdza ryzyko, zanim agent wyda pieniądze, przekaże dostęp lub zaufa wiadomości sprzedawcy. Model rozumie prośbę. Serwer wiąże ją z uprawnieniami i zgodą konkretnej osoby. Przy decyzji widać, co wynika z treści, co potwierdza rejestr oraz co naprawdę się zmieniło.
 
 **Scenariusz skali** - 3 dni, 500 tys. odwiedzin. Takie założenie przyjęliśmy dla fikcyjnego wydarzenia. Nie mierzyliśmy wydajności dla takiego ruchu. Bilety i pieniądze są syntetyczne. Zmiany właściciela i salda zachodzą w lokalnej bazie.
 
@@ -73,7 +73,7 @@ Użytkownik to fan i pracownik obsługi biletów. Potencjalny płatnik to organi
 
 ## Pokaz lokalny
 
-Zainstaluj zależności w obu katalogach poleceniami `npm ci` i `npm --prefix web ci`. Po `npm run build` uruchom `npm run demo` i otwórz [Encore Guard](http://127.0.0.1:3217/). Jeden proces obsługuje interfejs i API. Użyj danych fikcyjnych. Do testów w przeglądarce doinstaluj Chromium poleceniem `npx playwright-core install chromium`.
+Zainstaluj zależności w obu katalogach poleceniami `npm ci` i `npm --prefix web ci`. Po `npm run build` uruchom `npm run demo` i otwórz [safe sHoHop](http://127.0.0.1:3217/). Jeden proces obsługuje interfejs i API. Użyj danych fikcyjnych. Do testów w przeglądarce doinstaluj Chromium poleceniem `npx playwright-core install chromium`.
 
 ## Uruchomienie API
 

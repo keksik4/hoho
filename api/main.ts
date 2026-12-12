@@ -18,7 +18,7 @@ const site = process.argv.includes('--web') ? loadSite() : undefined;
 const service = shop(registry, analyze, protections, process.env.CATALOG_OFFLINE === '1' ? undefined : publicPrices());
 const server = api(registry, service, site);
 server.listen(3217, '127.0.0.1', () => {
-  console.info('Encore Guard http://127.0.0.1:3217/' + (site ? '' : 'api/state'), model);
+  console.info('safe sHoHop http://127.0.0.1:3217/' + (site ? '' : 'api/state'), model);
   if (!process.env.ANTHROPIC_API_KEY) console.warn('Brak konfiguracji Claude. Agent jest niedostępny.');
 });
 closeOnSignal(server, service.traces, () => { registry.close(); budget.close(); });
