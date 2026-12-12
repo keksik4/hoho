@@ -1,0 +1,231 @@
+.negotiation {
+  container: negotiation / inline-size;
+  --neg-green: var(--pine, #075643);
+  --neg-accent: var(--cranberry, #2346bc);
+  --neg-tint: color-mix(in srgb, var(--neg-green) 7%, var(--paper));
+  width: min(100%, 940px);
+  min-width: 0;
+  margin-inline: auto;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.neg-head, .neg-head strong, .neg-name, .neg-prices dt, .neg-label, .neg-loading,
+.neg-finish, .neg-finish strong, .neg-excess, .neg-typing, .neg-retry {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.neg-head {
+  gap: 12px;
+  color: var(--body);
+  padding-bottom: 3px;
+}
+.neg-head strong { font: 720 20px/1.1 var(--display); letter-spacing: -.025em; color: var(--ink) }
+.neg-head strong svg { width: 21px; height: 21px; stroke-width: 2.2; color: var(--neg-green) }
+.neg-head span { font-size: 13px; font-weight: 560 }
+.neg-head button { margin-left: auto; width: 40px; min-height: 40px; border-radius: 50%; flex: none }
+.neg-head button:hover { color: var(--neg-accent); background: color-mix(in srgb, var(--neg-accent) 7%, transparent) }
+.neg-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(18px, 3.5svh, 36px); padding-top: 8px }
+.neg-listing {
+  display: grid;
+  grid-template-columns: minmax(112px, 31%) minmax(0, 1fr);
+  align-items: center;
+  gap: 11px 16px;
+}
+.neg-photo {
+  background: white; border-radius: 20px; padding: 6px 6px 9px; margin: 0;
+  display: grid; justify-items: center; gap: 2px; min-width: 0;
+  animation: neg-arrive .45s var(--spring) backwards;
+}
+.neg-photo img { width: 100%; height: clamp(106px,22svh,185px); object-fit: contain; transition: transform .42s var(--spring) }
+.neg-photo:hover img { transform: scale(1.05) rotate(-4deg) }
+.neg-photo figcaption { color: var(--body); text-align: center; font-size: 11px; line-height: 1.15 }
+.neg-photo a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 2px }
+.neg-description:first-child { grid-column: 1 / -1 }
+.neg-description { display: grid; min-width: 0; gap: 6px; font-size: 14px; color: var(--body) }
+.neg-description b { font-weight: 680; color: var(--ink) }
+.neg-name { justify-content: space-between; flex-wrap: wrap; color: var(--ink) }
+.neg-name h2 { font: 720 clamp(23px, 5cqi, 30px)/1.1 var(--display); letter-spacing: -.04em }
+.neg-name strong { font: 680 clamp(19px, 4.1cqi, 25px)/1.2 var(--display); letter-spacing: -.025em; white-space: nowrap }
+.neg-prices { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 0 }
+.neg-prices dt { font-size: 13px; gap: 4px; color: var(--body) }
+.neg-prices svg { width: 13px; height: 13px; flex: none }
+.neg-prices dd { margin: 1px 0 0; font-size: 16px; font-weight: 700; line-height: 1.2; color: var(--neg-green) }
+.app[data-inside=true] .neg-prices div:not(:last-child) { display: none }
+.app[data-inside=true] .neg-prices div:last-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 7px }
+.neg-dialogue { display: grid; min-width: 0; align-content: center; gap: 18px }
+.neg-log { display: grid; gap: 11px }
+.neg-log:empty { display: none }
+.neg-log [data-from] { min-width: 0; display: grid; align-items: start; justify-items: start; gap: 4px 8px }
+.neg-log [data-from=seller] { grid-template-columns: auto minmax(0, 1fr); animation: neg-receive .43s var(--spring) backwards }
+.neg-log [data-from=buyer] { justify-items: end }
+.neg-avatar {
+  display: inline-grid; place-items: center; width: 32px; height: 32px;
+  background: #fae3c2; color: #82421c; border-radius: 50%;
+  font: 720 16px/1 var(--display);
+}
+.neg-bubble {
+  display: flex;
+  align-items: end;
+  gap: 7px;
+  max-width: 89%;
+  padding: 10px 15px;
+  background: #fff;
+  border-radius: 18px 18px 18px 4px;
+  box-shadow: 0 1px 3px #4422140f;
+}
+.neg-log [data-from=buyer] .neg-bubble {
+  background: var(--neg-green); color: #fff; border-radius: 18px 18px 4px 18px;
+  transform-origin: bottom right; animation: neg-send .43s var(--spring) backwards;
+}
+.neg-bubble svg { width: 16px; height: 16px; color: #b6efca; flex: none; animation: neg-approved .39s .26s var(--spring) backwards }
+.neg-excess { grid-column: 2; color: #a02136; font-size: 13px; font-weight: 640; gap: 5px; animation: neg-arrive .35s .12s var(--ease) backwards }
+.neg-excess svg { width: 16px; height: 16px; flex: none }
+.neg-log .neg-typing { gap: 8px; color: var(--body); font-size: 13px; animation: neg-receive .32s .11s var(--spring) backwards }
+.neg-dots {
+  display: inline-flex; gap: 4px; align-items: center;
+  padding: 0 15px; height: 36px; border-radius: 20px 20px 20px 4px; background: white;
+}
+.neg-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--neg-green); animation: neg-dot 1.08s ease-in-out infinite }
+.neg-typing i:nth-child(2) { animation-delay: .14s }
+.neg-typing i:nth-child(3) { animation-delay: .28s }
+.neg-draft {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  background: white;
+  border-radius: 21px;
+  box-shadow: 0 8px 24px -16px #38130b22;
+  padding: 17px 18px;
+  animation: neg-arrive .45s var(--ease) backwards;
+}
+.neg-label { font-size: 13px; color: var(--neg-green); font-weight: 660 }
+.neg-label::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--neg-green);
+  animation: neg-ready 1.45s .2s ease-out 2;
+}
+.neg-label span { font-size: 13px; font-weight: 520; color: var(--body); white-space: nowrap }
+.neg-draft p { font-size: 16px; line-height: 1.35 }
+.negotiation[data-guided=true] .neg-draft p { min-height: 2lh }
+.neg-draft p[aria-busy=true]::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-right: -2px;
+  vertical-align: -.13em;
+  background: var(--neg-green);
+  animation: neg-caret .85s step-end infinite;
+}
+.neg-draft:has(p[aria-busy=true]) .neg-action {
+  background: var(--neg-tint);
+  color: var(--neg-green);
+}
+.negotiation[data-guided=true] .neg-action {
+  transition: background .28s var(--ease), color .28s var(--ease);
+}
+.negotiation[data-guided=true] .neg-draft p[aria-busy=false] + .neg-action:not(:disabled) svg {
+  animation: neg-approved .43s var(--spring) backwards;
+}
+.neg-draft .neg-action { grid-column: 2; grid-row: 1 / 3 }
+.neg-finish, .neg-retry { justify-content: space-between; flex-wrap: wrap; gap: 12px }
+.neg-action {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: 14px;
+  background: var(--neg-accent);
+  color: white;
+  font-weight: 670;
+  gap: 8px;
+}
+.neg-action svg { width: 17px; height: 17px; transition: transform .32s var(--spring) }
+.neg-action:hover:enabled { background: color-mix(in srgb, var(--neg-accent) 86%, #270a12) }
+.neg-draft .neg-action:hover:enabled svg { transform: translateX(2px) rotate(5deg) }
+.neg-finish { padding: 13px 15px; background: var(--neg-tint); border-radius: 18px; animation: neg-arrive .45s .14s var(--ease) backwards }
+.neg-finish strong { color: var(--neg-green); font: 720 22px/1.2 var(--display); letter-spacing: -.025em }
+.neg-finish strong svg { width: 22px; height: 22px; animation: neg-approved .65s var(--spring) backwards }
+.neg-finish p { margin-top: 3px; font-size: 14px; color: var(--body) }
+.neg-finish .neg-action { background: var(--neg-green) }
+.neg-retry { color: #a02136 }
+.neg-loading { padding-block: 50px; color: var(--body); justify-content: center }
+.neg-spinner { animation: neg-spin .82s linear infinite }
+@keyframes neg-spin { to { transform: rotate(1turn) } }
+@keyframes neg-caret { 60% { opacity: 0 } }
+@keyframes neg-receive { from { opacity: 0; transform: translateX(-14px) scale(.97) } }
+@keyframes neg-send { from { opacity: 0; transform: translate(-12px,20px) scale(.92) } }
+@keyframes neg-ready { from { box-shadow: 0 0 0 0 #0b97603d } to { box-shadow: 0 0 0 7px #0b976000 } }
+@keyframes neg-arrive { from { opacity: 0; transform: translateY(9px) } }
+@keyframes neg-approved { from { opacity: 0; transform: scale(.4) rotate(-35deg) } }
+@keyframes neg-dot { 0%, 56%, 100% { opacity: .38; transform: scale(.9) } 28% { opacity: 1; transform: translateY(-5px) scale(1.1) } }
+@container negotiation (min-width: 730px) {
+  .neg-layout { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 5cqi; padding-block: 22px; align-items: center }
+  .neg-listing { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .neg-photo img { height: clamp(124px,23svh,264px) }
+  .neg-name h2 { font-size: 30px }
+  .neg-prices dt { font-size: 12px }
+  .neg-draft { grid-template-columns: minmax(0,1fr); gap: 10px }
+  .neg-draft .neg-action { grid-area: auto; justify-self: end }
+}
+@media (max-height: 670px) {
+  .neg-head { padding-bottom: 0 }
+  .neg-layout { row-gap: 12px; padding-top: 10px }
+  .neg-listing { gap: 10px 12px }
+  .neg-description { font-size: 13px; gap: 3px }
+  .neg-photo img { height: max(100px,20svh) }
+  .neg-prices { margin-top: 4px }
+  .neg-log { gap: 6px }
+  .neg-bubble { padding: 8px 13px; font-size: 14px }
+  .neg-draft { gap: 5px 12px; padding: 13px 15px }
+  .neg-dialogue { gap: 10px }
+}
+@container negotiation (max-width: 460px) {
+  .neg-layout { gap: 14px; padding-top: 10px }
+  .neg-listing { gap: 11px 10px; grid-template-columns: minmax(88px, 30%) minmax(0, 1fr) }
+  .neg-photo img { height: clamp(95px, 32cqi, 139px) }
+  .neg-description { font-size: 13px; gap: 3px }
+  .neg-name { gap: 3px }
+  .neg-prices dt { font-size: 12px }
+  .neg-prices dd { font-size: 16px }
+  .neg-head { gap: 8px }
+  .neg-head strong { font-size: 18px }
+  .neg-head span { font-size: 12px }
+  .neg-draft { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 13px }
+  .neg-draft .neg-action { grid-area: auto }
+  .neg-finish { align-items: stretch; flex-direction: column; gap: 8px }
+  .neg-action { width: 100% }
+  .neg-bubble { font-size: 14px; padding: 9px 13px; max-width: 94% }
+}
+@container negotiation (max-width: 320px) {
+  .neg-head strong svg { display: none }
+  .neg-name h2 { font-size: 21px }
+  .neg-name strong { font-size: 17px }
+  .neg-label { font-size: 13px }
+}
+@media (max-width: 600px) {
+  .app[data-inside=true] .bench:has(.negotiation) > .user-view { order: -1 }
+}
+.negotiation[data-paused=true][data-guided=false] *, .negotiation[data-paused=true][data-guided=false] *::before {
+  animation: none !important; transition: none !important;
+}
+.negotiation[data-paused=true][data-guided=true] *,
+.negotiation[data-paused=true][data-guided=true] *::before,
+.negotiation[data-paused=true][data-guided=true] *::after {
+  animation-play-state: paused !important; transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .negotiation *, .negotiation *::before, .negotiation *::after { animation: none !important; transition: none !important }
+}
+.neg-risk { background: #fae3df; justify-content: space-between }
+.neg-risk strong { color: #98213b; font-size: 19px }
+.neg-risk strong svg { flex: none }
+.neg-risk .neg-action { flex-shrink: 0 }
+@media (max-height: 680px) {
+  .negotiation[data-guided=true] .neg-layout { gap: 8px; padding-block: 4px }
+  .negotiation[data-guided=true] .neg-photo img { height: min(91px,16svh) }
+  .negotiation[data-guided=true] .neg-dialogue { gap: 8px }
+  .negotiation[data-guided=true] .neg-bubble { padding: 6px 12px }
+  .negotiation[data-guided=true] .neg-finish { padding: 8px 10px }
+}

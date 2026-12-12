@@ -4,25 +4,37 @@ import { observe } from '../observations.ts';
 
 // Each e2e test opens its own browser session. No shared purchases, gifts or approvals.
 export async function openExample(app: App, browser: Browser, screen: Screen, index: 1 | 2 | 3) {
-  const start = await observe(browser, 'state', () => app.open('/'));
-  await screen.getByTestId('balance').waitFor();
+  const start = await observe(browser, 'state', () => app.open('/?lang=pl#example-' + index));
+  const cards = screen.getByTestId('cards');
+  await cards.waitFor();
   expect(start.wallet.user).toBe('max');
-  expect(start.wallet.balanceGrosz).toBe(60_000);
+  expect(start.receipts).toEqual([]);
   expect(start.events).toHaveLength(0);
-  await expect(screen.getByTestId('balance')).toHaveText('600 zł');
-  await screen.getByRole('button', 'Przykłady').click();
-  await screen.getByRole('button', 'Przykład ' + index).click();
+  await expect(cards).toContainText('Moje karty');
   return start;
 }
 
 // Match the consent to the proposal shown to the user. Nothing is replayed or stubbed.
-export async function confirm(browser: Browser, screen: Screen, button: string, proposalId: string) {
+export async function confirm(
+  browser: Browser, screen: Screen, button: string, proposalId: string,
+  payment?: { method: 'blik'; review: () => Promise<void> },
+) {
+  let confirming = false;
   const [request, result] = await Promise.all([
-    browser.waitForRequest({ method: 'POST', url: '**/api/confirm' }),
-    observe(browser, 'confirm', () => screen.getByRole('button', button).click()),
+    browser.waitForRequest(req => {
+      if (req.method !== 'POST' || new URL(req.url).pathname !== '/api/confirm') return false;
+      if (!confirming) throw new Error('Wysłano potwierdzenie przed świadomą zgodą użytkownika');
+      return true;
+    }),
+    observe(browser, 'confirm', async () => {
+      if (payment) await payment.review();
+      confirming = true;
+      await screen.getByRole('button', button).click();
+    }),
   ]);
-  expect(JSON.parse(request.postData ?? '{}')).toEqual({ proposalId });
+  const expected = payment ? { proposalId, method: payment.method } : { proposalId };
+  expect(JSON.parse(request.postData ?? '{}')).toEqual(expected);
   expect(result.decision).toBe('allow');
   expect(result.evidence.writes).toBeGreaterThan(0);
-  return result.evidence;
+  return result;
 }

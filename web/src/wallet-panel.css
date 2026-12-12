@@ -1,0 +1,264 @@
+dialog.wp-panel {
+  --line: #dce3f0;
+  --pad: clamp(18px, 3.8vw, 26px);
+  width: min(94vw, 470px);
+  max-width: none;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.36;
+  max-height: calc(100dvh - 28px);
+  border-radius: 24px;
+  border: 1px solid #e0e6f0;
+  box-shadow: 0 25px 90px -24px #0f244d73;
+}
+.wp-panel[data-home=true] { width: min(95vw, 856px) }
+dialog.wp-panel[open] { display: flex; flex-direction: column; padding: 0; animation: wp-in .38s var(--ease) both }
+.wp-panel::backdrop { background: #10214362; backdrop-filter: blur(7px) }
+.wp-panel button { min-height: 44px; font-size: 15px; gap: 7px; line-height: 1.2 }
+.wp-header, .wp-line, .wp-line > span { display: flex; align-items: center; gap: 8px }
+.wp-header { padding: 16px var(--pad) 14px; flex: none; gap: 10px; border-bottom: 1px solid #e6eaf2 }
+.wp-header h2 { font-size: 25px; outline: 0 }
+.wp-header > svg { color: var(--blue); width: 23px }
+.wp-header button { min-height: 36px; width: 36px; border-radius: 50%; color: var(--body) }
+.wp-header button:first-child { margin-left: -7px }
+.wp-header button:last-child { background: #f0f3f9; margin-left: auto }
+.wp-header button:hover:enabled { color: var(--ink); background: #e6ecfa }
+.wp-header button svg, .wp-pocket button svg, .wp-flow button svg { transition: transform .36s var(--spring) }
+.wp-header button:last-child:hover svg { transform: rotate(12deg) }
+.wp-header button:first-child:hover svg { transform: translateX(-3px) }
+.wp-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 20px; scrollbar-width: thin }
+.wp-line { justify-content: space-between }
+.wp-panel h3 { font-size: 20px }
+.wp-home, .wp-flow { display: grid; animation: wp-in .3s var(--ease) both }
+.wp-home { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) }
+.wp-pocket, .wp-ledger, .wp-flow { padding: var(--pad); min-width: 0 }
+.wp-pocket { display: flex; flex-direction: column; background: #f8faff; border-right: 1px solid #e6ebf4 }
+.wp-holder {
+  background: #edf2ff; color: #2849c6; border-radius: 30px; padding: 4px 11px; font-size: 14px; font-weight: 630;
+}
+.wp-panel .wp-primary, .wp-panel .wp-secondary { padding: 11px 9px; font-weight: 640 }
+.wp-primary { color: white; background: var(--blue); box-shadow: 0 3px 8px #2b4cd122, inset 0 2px 3px #ffffff23 }
+.wp-primary:hover:enabled { background: #193ac7 }
+.wp-secondary { color: #233fb9; background: #eef2ff; border: 1px solid #d5defc }
+.wp-secondary:hover:enabled { background: #e2eafe }
+.wp-pocket .wp-primary { min-height: 38px; padding: 9px 13px; font-size: 14px }
+.wp-pocket .wp-primary:hover svg { transform: rotate(90deg) }
+.wp-pocket h3 small { font-weight: 560; font-size: 16px; color: var(--body) }
+.wp-pocket .wp-more { align-self: center; margin: 8px 0 -12px; color: var(--blue); font-size: 14px }
+.wp-more[aria-expanded=true] svg { transform: rotate(180deg) }
+.wp-flow > button:hover svg { transform: translateX(3px) }
+.wp-cards { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 15px 0 0; padding: 0; gap: 14px }
+.wp-card, .wp-sample {
+  --silk: #ffda36;
+  --shine: color-mix(in srgb, white 58%, var(--silk));
+  --shade: color-mix(in srgb, #231c24 32%, var(--silk));
+  --base: #20232f;
+  --glow: #424755;
+  color: #fff;
+  background: radial-gradient(ellipse at 2% 5%, var(--glow), transparent 80%), var(--base);
+}
+.wp-card {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 22px;
+  padding: 19px 21px; aspect-ratio: 2; border-radius: 18px; width: 100%; text-align: left;
+  box-shadow: 0 9px 20px -13px #16306d8a, inset 0 2px 3px #ffffff38, inset 0 0 0 1px #14173a17;
+}
+.wp-card::before {
+  content: ''; position: absolute; z-index: -1; inset: 0;
+  background: repeating-radial-gradient(ellipse at 94% 165%, transparent 0 5px, currentColor 6px, transparent 7px);
+  mask-image: radial-gradient(ellipse at 90% 95%, #000 1%, transparent 66%);
+  opacity: .32;
+}
+.wp-card .wp-stars {
+  color: var(--silk); position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%;
+  transition: transform .66s var(--spring); opacity: .92;
+}
+.wp-card:hover .wp-stars, .wp-reveal:hover .wp-stars { transform: scale(1.09) }
+.wp-ribbon {
+  position: absolute; z-index: -1; width: 9.5%; height: 130%; top: -15%; left: 73%; transform: rotate(10deg);
+  background: linear-gradient(90deg, var(--shade), var(--silk) 9%, var(--shine) 47%, var(--silk) 90%, var(--shade));
+  box-shadow: 2px 0 5px #1a1f3866;
+}
+.wp-card .wp-bow {
+  position: absolute; width: 395%; height: auto; max-width: none; top: 46%; left: 50%;
+  transform: translate(-50%,-46%) rotate(-13deg); transition: transform .64s var(--spring);
+  filter: drop-shadow(0 5px 4px #24161b45);
+}
+.wp-card:hover .wp-bow, .wp-reveal:hover .wp-bow { transform: translate(-50%,-47%) rotate(-5deg) scale(1.05) }
+.wp-card strong {
+  display: block; font: 680 clamp(29px, 7vw, 36px)/1.07 var(--display);
+  letter-spacing: -.05em; font-variant-numeric: tabular-nums; margin-top: 2px;
+}
+.wp-card small { font-size: 12px; font-weight: 540 }
+.wp-mark { font: 820 22px/1 var(--display); letter-spacing: -.04em; align-self: flex-start }
+.wp-mark em { font-style: inherit }
+.wp-card[data-shop="Media Expert"] { --base: #101013; --glow: #34343b; --silk: #ffdb0e }
+[data-shop="Media Expert"] .wp-mark {
+  display: grid; font: 920 24px/.76 Arial, sans-serif; letter-spacing: -.069em; transform: skew(-9deg);
+}
+[data-shop="Media Expert"] .wp-mark em { color: #ffe115; margin-left: 9px }
+.wp-card[data-shop=Empik] { --base: #ff9868; --glow: #ffd594; --silk: #fff3e1; color: #221526 }
+[data-shop=Empik] .wp-mark {
+  background: #fff; color: #161318; letter-spacing: -.074em; font-weight: 830;
+  padding: 4px 9px 8px; border-radius: 4px; transform: rotate(-5deg); box-shadow: 0 2px 3px #4e253230;
+}
+[data-shop=MediaMarkt] { --base: #bb0019; --glow: #f43135; --silk: #ffeddc }
+[data-shop=MediaMarkt] .wp-mark { transform: skew(-10deg); letter-spacing: -.06em; font-size: 22px }
+[data-shop=IKEA] { --base: #003179; --glow: #0069bb }
+[data-shop=IKEA] .wp-mark {
+  background: #ffde28; color: #064785; padding: 5px 21px; border-radius: 50%; letter-spacing: .01em;
+  font: 950 21px/1 Arial, sans-serif;
+}
+[data-shop="RTV EURO AGD"] { --base: #142754; --glow: #284cae; --silk: #ffd939 }
+[data-shop="RTV EURO AGD"] .wp-mark { font-size: 17px; transform: skew(-8deg) }
+[data-shop="RTV EURO AGD"] em { color: #ffdf2b }
+[data-shop=Decathlon] { --base: #2528ad; --glow: #4863fa; --silk: #a7f5fa }
+[data-shop=Decathlon] .wp-mark { font-size: 19px; text-transform: uppercase; transform: skew(-9deg) }
+.wp-pocket .wp-reveal {
+  display: grid; width: 100%; gap: 0; border-radius: 18px; grid-template-columns: minmax(0, 1fr);
+  color: #233fb9; background: #e6ecff; box-shadow: inset 0 0 0 1px #cdd9ff;
+}
+.wp-reveal > span + span {
+  display: flex; padding: 12px 14px; align-items: center; gap: 8px; font-size: 14px; font-weight: 680;
+}
+.wp-reveal > span + span svg { width: 18px; height: 18px }
+.wp-reveal > span + span svg:last-child { margin-left: auto }
+.wp-reveal:hover > span + span svg:last-child { transform: translateX(4px) }
+.wp-reveal:hover { background: #d7e1ff }
+.wp-pick {
+  display: grid; grid-template-columns: 31% minmax(0,1fr); align-items: center; gap: 16px;
+}
+.wp-pick > span {
+  display: grid; place-items: center; color: var(--blue); aspect-ratio: 1;
+  background: #fff; padding: 12px; border: 1px solid var(--line); border-radius: 18px;
+  animation: wp-in .42s var(--spring) both;
+}
+.wp-pick img { width: 100%; height: 100%; min-width: 0; min-height: 0; aspect-ratio: 1; object-fit: contain }
+.wp-pick h3 { margin-top: 6px; font-size: 23px; line-height: 1.08; letter-spacing: -.025em }
+.wp-pick p { font-size: 13px; color: var(--body) }
+.wp-when dt { display: flex; align-items: center; gap: 6px }
+.wp-when dt svg { color: var(--blue) }
+.wp-coupon { border-radius: 15px; background: #ffebac; color: #38281b; box-shadow: inset 0 0 0 1px #efd787 }
+.wp-coupon .wp-line { border-bottom: 1px dashed #b7983f; padding: 14px 16px }
+.wp-coupon .wp-line b { font: 730 21px/1.1 var(--display); letter-spacing: -.03em }
+.wp-coupon strong { font: 700 15px/1.2 ui-monospace, monospace; letter-spacing: .04em; padding: 6px 9px; border-radius: 6px; background: #fff8df }
+.wp-coupon .wp-breakdown { background: none; gap: 6px }
+.wp-coupon dt { color: #573d23 }
+.wp-ledger { display: flex; flex-direction: column; min-width: 0 }
+.wp-filter { position: relative }
+.wp-filter select {
+  appearance: none; border: 1px solid var(--line); padding: 7px 30px 7px 11px;
+  border-radius: 10px; background: white; font-size: 14px; min-height: 36px; font-weight: 550;
+}
+.wp-filter svg { position: absolute; top: calc(50% - 8px); right: 9px; pointer-events: none }
+.wp-empty { flex: 1; text-align: center; display: grid; place-items: center; align-content: center; padding: 30px 0; gap: 6px }
+.wp-empty > span {
+  display: grid; place-items: center; background: #eff3ff; border: 1px solid #dce5ff; color: var(--blue);
+  width: 56px; height: 60px; border-radius: 17px; margin-bottom: 10px;
+  transform: rotate(7deg); box-shadow: -7px 4px 0 -1px #dde6ff;
+}
+.wp-empty svg { transition: transform .45s var(--spring) }
+.wp-empty:hover svg { transform: rotate(-9deg) }
+.wp-empty b { font-size: 17px; font-weight: 640 }
+.wp-empty p { max-width: 28ch; font-size: 14px; color: var(--body); text-wrap: balance }
+.wp-empty button { color: var(--blue) }
+.wp-ledger ol { padding: 0; margin-top: 7px; list-style: none }
+.wp-ledger li + li { border-top: 1px solid #e6ebf4 }
+.wp-ledger summary {
+  display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto auto;
+  padding: 14px 0; gap: 9px; list-style: none; font-size: 14px;
+}
+.wp-ledger summary::-webkit-details-marker { display: none }
+.wp-ledger summary strong { font-weight: 660; white-space: nowrap; letter-spacing: -.025em }
+.wp-caption { display: grid; gap: 3px; min-width: 0 }
+.wp-caption b, .wp-caption small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 640 }
+.wp-caption time, .wp-caption small { font-size: 12px; color: var(--body); font-weight: 480 }
+.wp-symbol { width: 36px; height: 36px; display: grid; place-items: center; background: #edf2ff; border-radius: 12px; color: #2948c5 }
+.wp-ledger [data-kind=redeem] .wp-symbol { background: #fff0d6; color: #97510a }
+.wp-symbol svg, .wp-chevron { transition: transform .35s var(--spring) }
+.wp-chevron { color: var(--body) }
+.wp-ledger summary:hover .wp-symbol svg { transform: scale(1.13) rotate(-8deg) }
+.wp-ledger details[open] .wp-chevron { transform: rotate(90deg) }
+.wp-details { padding: 12px 14px; margin-bottom: 12px; border-radius: 12px; font-size: 14px; background: #f5f7fc; color: var(--body) }
+.wp-details b { color: var(--ink); overflow-wrap: anywhere }
+.wp-details p { margin-top: 4px }
+
+.wp-flow { grid-template-columns: minmax(0, 1fr); gap: 18px }
+.wp-ledger .wp-line { min-height: 38px }
+.wp-ledger .wp-breakdown { padding: 10px 0 0; gap: 5px; border-top: 1px solid var(--line); margin-top: 10px }
+.wp-details a, .wp-pick a {
+  display: inline-flex; gap: 5px; align-items: center; padding: 7px 0 3px; margin-top: 4px;
+  color: var(--blue); font-weight: 630; text-decoration: none;
+}
+.wp-details a:hover, .wp-pick a:hover { text-decoration: underline }
+.wp-flow label { font-weight: 610; font-size: 15px }
+.wp-input {
+  margin-top: 7px; padding: 11px 15px; border-radius: 13px; border: 1px solid #cbd4e4;
+  display: flex; align-items: baseline; gap: 10px; transition: box-shadow .22s, border-color .22s;
+}
+.wp-input:focus-within { border-color: #6684dd; box-shadow: 0 0 0 3px #164ed016 }
+.wp-input:has([aria-invalid=true]) { border-color: #bf3d31 }
+.wp-input input { min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: transparent; font-size: 18px }
+#wp-hint, #wp-error { margin-top: 5px; font-size: 14px; color: var(--body) }
+#wp-error, .wp-flow [role=alert] { color: #a22d1e; font-size: 14px }
+.wp-sample { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 10px }
+.wp-examples button { background: white; border: 1px solid var(--line); border-radius: 11px }
+.wp-examples { display: grid; gap: 7px; margin-top: -5px }
+.wp-examples button { text-align: left; padding: 9px 13px; gap: 10px }
+.wp-examples button b { margin-left: auto; font-weight: 650; white-space: nowrap }
+.wp-examples small { display: block; margin-top: 3px; font-size: 12px; font-weight: 510; color: var(--body) }
+.wp-examples button:hover { background: #f7f9ff }
+.wp-examples button[aria-pressed=true] {
+  border-color: #8198f3; color: #203db4; background: #eef2ff;
+}
+.wp-examples button[aria-pressed=true] svg { animation: wp-in .38s var(--spring) both }
+.wp-panel .wp-flow > button, .wp-panel .wp-confirm button { min-height: 48px; font-size: 16px }
+.wp-breakdown { margin: 0; padding: 16px; display: grid; gap: 12px; border-radius: 14px; background: #f5f7fc }
+.wp-breakdown div { display: flex; justify-content: space-between; gap: 8px }
+.wp-breakdown dt { color: var(--body) }
+.wp-breakdown dd { margin: 0; font-weight: 630; text-align: right }
+.wp-note { display: flex; gap: 6px; justify-content: center; font-size: 14px; color: var(--body) }
+.wp-note svg { flex: none; margin-top: 2px }
+.wp-confirm { display: grid; grid-template-columns: 1fr 2.45fr; gap: 10px }
+.wp-success { text-align: center }
+.wp-success [role=status] > svg { color: #087354; animation: wp-in .53s var(--spring) both }
+.wp-success h3 { margin-top: 9px; font-size: 24px; justify-content: center }
+.wp-success p { margin-top: 5px; color: var(--body) }
+.wp-success .wp-card { text-align: left }
+@keyframes wp-in { from { opacity: 0; transform: translateY(8px) scale(.99) } }
+@media (max-width: 740px) {
+  .wp-panel[data-home=true] { width: min(94vw, 470px) }
+  .wp-home { grid-template-columns: minmax(0,1fr) }
+  .wp-pocket { border-right: 0; border-bottom: 1px solid #e6ebf4 }
+  .wp-card { padding: 16px 18px; gap: 15px }
+  .wp-empty { padding: 25px 0 10px }
+  .wp-empty > span { width: 44px; height: 46px; border-radius: 13px }
+  .wp-empty svg { width: 25px }
+  .wp-header { padding-block: 12px }
+  .wp-panel .wp-confirm button { font-size: 14px }
+}
+@media (max-width: 375px) {
+  .wp-present { font-size: 14px }
+  .wp-pick { gap: 11px }
+  .wp-pick h3 { font-size: 19px }
+  .wp-pick p { font-size: 12px }
+  .wp-present .wp-breakdown, .wp-coupon .wp-line { padding: 12px }
+  .wp-when dt svg { display: none }
+  .wp-coupon .wp-line b { font-size: 18px }
+  .wp-present .wp-note { font-size: 13px }
+  dialog.wp-panel { --pad: 14px }
+  .wp-header h2 { font-size: 22px }
+  .wp-flow { gap: 15px }
+  .wp-card { padding: 15px; gap: 12px }
+  .wp-card small { font-size: 11px }
+  .wp-confirm { gap: 7px }
+  .wp-examples button { font-size: 13px; padding: 8px 10px }
+  .wp-ledger summary { gap: 6px; font-size: 13px }
+  .wp-symbol { width: 29px; height: 32px }
+  .wp-caption time { font-size: 11px }
+  .wp-card strong { font-size: 29px }
+  [data-shop=MediaMarkt] .wp-mark { font-size: 20px }
+  [data-shop="RTV EURO AGD"] .wp-mark { font-size: 15px }
+  [data-shop=Decathlon] .wp-mark { font-size: 17px }
+}

@@ -1,0 +1,76 @@
+.app .trade:has(> .gift-coach) {
+  grid-template-rows: max-content auto;
+  align-content: start;
+}
+.app .gift-coach {
+  --tour-color: var(--blue);
+  display: flex;
+  gap: 11px;
+  min-width: 0;
+  align-items: center;
+  padding: 9px 5px 9px 12px;
+  border-radius: 17px;
+  background: color-mix(in srgb,var(--tour-color) 7%,white);
+  margin: 0 0 12px;
+  color: var(--ink);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.32;
+}
+.app .gift-coach-count {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 780;
+  background: var(--tour-color);
+  color: white;
+}
+.gift-coach div { flex: 1; min-width: 0 }
+.gift-coach div span { color: var(--body); display: block }
+.gift-coach strong { display: block; font-size: 15px; letter-spacing: -.015em }
+.gift-coach .gift-coach-close {
+  width: 42px; min-height: 42px; flex: none; border: 0; background: none;
+  color: var(--body); border-radius: 50%; padding: 0;
+}
+.gift-coach-close svg { width: 17px }
+.gift-coach .gift-coach-fill {
+  flex: none; background: var(--tour-color); color: white; border-radius: 25px; padding: 8px 12px;
+  gap: 6px; border: none; min-height: 42px; font-size: 14px; font-weight: 720;
+}
+.gift-coach-fill svg { width: 17px }
+.gift-coach button:hover { filter: brightness(.92) }
+.app .trade:has(.gift-coach[data-step=person]) .who-picker,
+.app .trade:has(.gift-coach[data-step=search]) .request-actions .action:enabled,
+.app .trade:has(.gift-coach[data-step=payment]) .payment-options,
+.family-dialog[data-tip-step=pick] [data-person=dad] .family-person-name,
+.family-dialog[data-tip-step=confirm] .family-primary {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.app .trade:has(.gift-coach[data-step=payment]) .payment-options { border-radius: 12px }
+.app .trade:has(.gift-coach[data-step=payment]) .payment-options:focus-within { outline: none }
+.family-dialog[data-tip-step] .family-primary,
+.family-dialog[data-tip-step] .family-person-name { outline-color: var(--accent) !important }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes guide-pulse { 50% { outline-offset: 6px } }
+  .app:not(.paused) .trade:has(.gift-coach[data-step=person]) .who-picker,
+  .app:not(.paused) .trade:has(.gift-coach[data-step=search]) .request-actions .action:enabled,
+  .app:not(.paused) .gift-coach-fill,
+  .family-dialog[data-still=false][data-tip-step=pick] [data-person=dad] .family-person-name {
+    animation: guide-pulse 1.5s ease-in-out 3;
+  }
+}
+@media (max-width: 550px) {
+  .app .gift-coach { margin-bottom: 10px; padding: 8px 2px 8px 10px; gap: 8px }
+  .app .gift-coach-count { padding: 5px 6px }
+  .app .gift-coach-fill { padding: 7px 10px }
+  .app .gift-coach-close { width: 38px }
+  .app .gift-coach[data-step=product] div span { text-wrap: pretty }
+}
+@media (max-width: 365px) {
+  .app .gift-coach-fill svg { display: none }
+  .app .gift-coach div span { font-size: 12px }
+}

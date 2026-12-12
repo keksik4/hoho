@@ -1,0 +1,109 @@
+.payment { border: 0; padding: 0; margin: 0; min-width: 0 }
+.payment legend, .payment-record small { padding: 0; color: var(--body); font-size: 14px; font-weight: 560 }
+.payment legend { width: 100%; color: var(--ink); font-size: 16px; font-weight: 650 }
+.payment legend > span { float: right; font-size: 14px; font-weight: 490; color: var(--body); line-height: 1.65 }
+.payment-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; margin-top: 9px }
+.payment-options button {
+  min-height: 59px; background: #fcfdff; border: 1px solid #c9d2e8; padding: 7px 4px; border-radius: 13px;
+  transition: background .25s, transform .38s var(--spring), border-color .25s, box-shadow .25s;
+}
+.payment-options button:hover { background: #f4f7ff; border-color: #708bec; box-shadow: 0 3px 8px #2c4cd911 }
+.payment-options button:active { transform: scale(.964) }
+.payment-options button:hover img { transform: scale(1.11) }
+.payment .method, .payment-summary .method { display: flex; align-items: center; justify-content: center; gap: 9px; color: var(--ink); font-size: 16px; font-weight: 620 }
+.method img { border-radius: 4px; transition: transform .43s var(--spring) }
+.use-credit { display: flex; align-items: center; gap: 7px; padding: 9px 10px; background: #eef4ff; border-radius: 10px; margin-top: 7px; font-size: 15px; cursor: pointer }
+.use-credit b { margin-left: auto; white-space: nowrap }
+.use-credit input { width: 19px; height: 19px; margin: 0; flex: none; accent-color: var(--blue) }
+.use-credit + .small { width: 100%; margin-top: 8px }
+.payment-summary { animation: confirm-open .42s var(--ease) backwards }
+.payment-summary dl { margin: 0 0 12px; padding: 16px; background: #f3f6fb; border-radius: 15px; display: grid; gap: 12px }
+.payment-summary dl > div { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; justify-content: space-between }
+.payment-summary dt { color: var(--body); font-size: 16px }
+.payment-summary dd { margin: 0; font-weight: 650 }
+.payment-summary img { animation: pay-flip-in .52s .11s var(--spring) backwards }
+.consent .plain.prev-method { margin-left: auto; min-height: 36px; font-size: 15px; gap: 7px }
+.consent h2:focus { outline: none }
+@keyframes confirm-open { from { opacity: 0; transform: translateX(14px) } }
+@keyframes pay-flip-in { from { opacity: 0; transform: perspective(250px) rotateY(-100deg) } }
+.payment-record {
+  padding: 15px; margin: 0; background: #f7f9fc; border: 1px solid var(--line);
+  display: grid; gap: 8px; min-width: 0; border-radius: 15px; animation: appear .5s .13s var(--ease) backwards;
+}
+.payment-record h3 { font-size: 19px; color: #0c614b; gap: 6px }
+.payment-record h3 svg { width: 20px; height: 20px }
+.payment-record .row > strong { color: var(--ink); background: transparent; padding: 0; font-size: 20px }
+.payment-record p { font-size: 16px }
+.payment-record dl { margin: 1px 0; padding-block: 10px; border-block: 1px dashed #cbd4e4; display: grid; gap: 5px }
+.payment-record dl div { display: flex; gap: 8px; justify-content: space-between; font-size: 15px; flex-wrap: wrap }
+.payment-record dt { color: var(--body) }
+.payment-record dd { margin: 0; font-weight: 620 }
+.payment-record .row { flex-wrap: wrap }
+@media (max-width: 530px) {
+  .payment-summary dl { padding: 13px }
+  .payment .row { gap: 3px }
+  .payment-record h3, .payment-record .row > strong { font-size: 18px }
+}
+@container view (max-width: 1000px) {
+  .payment .method { gap: 4px; font-size: 14px }
+  .payment .method img { width: 41px; height: auto }
+}
+@container view (max-width: 535px) {
+  .payment .method { flex-direction: column; font-size: 13px }
+  .payment-options { gap: 5px }
+  .payment legend { font-size: 14px }
+  .payment legend span { font-size: 12px }
+  .use-credit { font-size: 14px; flex-wrap: wrap }
+  .payment-summary dt { font-size: 15px }
+}
+@media (min-width: 880px) and (max-height: 755px) {
+  .payment-options button { min-height: 48px; padding: 5px }
+  .payment-summary dl { gap: 8px; padding-block: 12px }
+}
+.app .consent .confirm-actions .authorize, .app .purchase-complete > button {
+  color: #fff;
+  background: var(--blue);
+  min-height: 48px;
+  padding: 10px 24px;
+  border: 0;
+  border-radius: 100px;
+  transition: background .2s, transform .38s var(--spring), box-shadow .2s;
+}
+.app .consent .confirm-actions .authorize:hover, .app .purchase-complete > button:hover {
+  background: color-mix(in srgb, var(--blue), #30151d 17%);
+  box-shadow: 0 7px 19px -10px var(--blue);
+}
+.app .purchase-complete { display: grid; align-content: center; gap: clamp(14px,3svh,32px) }
+.app .purchase-complete > h2 { font-size: clamp(28px,3.8cqi,46px); line-height: 1.06; color: var(--pine,#106243) }
+.app .purchase-complete .payment-record, .app .payment-summary dl {
+  padding-inline: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.app .purchase-complete .payment-record { padding-block: 0; gap: 12px }
+.purchase-complete .payment-record dl { border-color: var(--line); padding-block: 15px; gap: 11px }
+.purchase-complete .payment-record h3 { font-size: 21px }
+.purchase-complete .payment-record .row strong { font: 670 25px/1.1 var(--display) }
+.purchase-complete .payment-record small { color: var(--body); font-size: 14px }
+.purchase-complete .payment-record p a { color: var(--blue); text-underline-offset: 3px }
+.app .consent .use-credit { padding: 10px 14px; border-radius: 12px; font-size: 15px; font-weight: 610 }
+[data-season=winter] .app .consent .use-credit { color: var(--pine); background: #e2f3e8 }
+.consent .use-credit input { width: 21px; height: 21px }
+.consent .use-credit:has(:checked) b { animation: confirm-open .36s var(--ease) backwards }
+.app .consent :is(.confirm-actions,.payment-options) { animation: confirm-open .39s var(--ease) backwards }
+.app .consent .payment-summary .total { border-top: 1px solid var(--line); border-bottom: 0; padding-block: 12px }
+.app .consent .payment-summary dd { margin-left: auto }
+.app .consent .total { border-bottom: 0 }
+.consent .label { font-weight: 650 }
+@container view (max-width: 400px) {
+  .app .consent .confirm-actions .authorize { padding: 8px 13px; font-size: 15px }
+  .app .consent .use-credit { padding: 9px; font-size: 14px }
+  .app .consent .use-credit span { flex: 1; min-width: 110px }
+}
+.shop-coupon {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; border-radius: 12px;
+  background: #e5f5ec; color: #075a41; font-size: 14px; padding: 10px 12px; font-weight: 670;
+}
+.shop-coupon small { display: block; font-size: 12px; font-weight: 500; margin-top: 2px }
+.shop-coupon b { white-space: nowrap; font-variant-numeric: tabular-nums }

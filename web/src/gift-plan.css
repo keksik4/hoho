@@ -1,0 +1,172 @@
+.trade > .task.gift-results { align-content: stretch }
+.gift-plan {
+  container: gift-plan / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  align-content: space-between;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.gift-product, .gift-caption, .gift-product a, .gift-dates li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gift-product { gap: 16px }
+.gift-thumbnail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  flex: none;
+  width: 88px;
+  aspect-ratio: 1;
+  padding: 8px;
+  border: 1px solid #e3e8f4;
+  border-radius: 17px;
+  background: linear-gradient(140deg, #f8faff, #eaf0fb);
+  color: var(--body);
+  font-size: 12px;
+  font-weight: 580;
+  text-align: center;
+}
+.gift-thumbnail img { width: 100%; aspect-ratio: 1; object-fit: contain; mix-blend-mode: multiply }
+.gift-caption { color: #a52740; font-size: 14px; font-weight: 670 }
+.gift-plan .gift-product h2 { font-size: clamp(23px, 4.7cqi, 30px); margin-block: 4px }
+.gift-product a {
+  width: fit-content;
+  padding-block: 3px;
+  font-size: 15px;
+  font-weight: 630;
+  color: var(--blue);
+  text-underline-offset: 3px;
+  text-decoration-color: #b0bde7;
+  border-radius: 4px;
+}
+.gift-product a:hover { text-decoration-color: currentColor }
+.gift-product a svg { flex: none }
+.gift-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: #f7f9fd;
+  font-variant-numeric: tabular-nums;
+}
+.gift-price { padding: 15px 19px }
+.gift-price h3 {
+  min-height: 23px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 6px;
+  font: 660 16px/1.26 'DM Sans Variable', sans-serif;
+  letter-spacing: -.01em;
+}
+.gift-price h3 span {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #cdecdc;
+  font-size: 13px;
+}
+.gift-price strong {
+  display: block;
+  margin: 4px 0 10px;
+  font: 680 clamp(29px, 6cqi, 37px)/1.05 var(--display);
+  letter-spacing: -.045em;
+}
+.gift-price dl { display: grid; gap: 3px; margin: 0; font-size: 15px; color: var(--body) }
+.gift-price dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1px 5px }
+.gift-price dd { margin: 0; font-weight: 660; color: var(--ink) }
+.gift-later {
+  background: #e9f8f1;
+  color: #07523f;
+  border-inline-start: 1px dashed #9abfae;
+  border-radius: 0 16px 16px 0;
+}
+.gift-later dl, .gift-later dd { color: inherit }
+.gift-later dt:first-child { font-weight: 580 }
+.gift-dates {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  list-style: none;
+  padding: 0 10px;
+}
+.gift-dates::before {
+  content: '';
+  grid-area: 1 / 2;
+  border-top: 2px dashed #c3ccdc;
+  transform-origin: left center;
+}
+.gift-dates li { gap: 10px }
+.gift-dates svg {
+  flex: none;
+  width: 39px;
+  height: 39px;
+  padding: 9px;
+  border-radius: 50%;
+  background: #fff0ef;
+  color: #a52740;
+}
+.gift-dates li:last-child svg { background: #e9f8f1; color: #07523f }
+.gift-dates span { display: block; font-size: 14px; color: var(--body) }
+.gift-dates time { font: 660 21px/1.15 var(--display); letter-spacing: -.025em }
+.gift-advice {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px; border-top: 1px solid var(--line); padding-top: 13px;
+  font-size: 16px;
+}
+.gift-advice span { margin-left: auto; font-size: 15px; color: var(--body) }
+.gift-advice svg { color: var(--blue); width: 21px }
+.gift-advice b { color: var(--ink); white-space: nowrap }
+.gift-next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 26px;
+}
+.gift-next .action { --diam: 47px }
+
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .gift-thumbnail img { animation: gift-pop-in .48s var(--spring) backwards }
+  .app:not(.paused) .gift-product a svg { transition: transform .26s var(--spring) }
+  .app:not(.paused) .gift-product a:hover svg { transform: rotate(-12deg) scale(1.12) }
+  .app:not(.paused) .gift-later strong { animation: gift-pop-in .43s .16s var(--spring) backwards }
+  .app:not(.paused) .gift-dates::before { animation: gift-connect .4s .2s var(--ease) backwards }
+  .app:not(.paused) .gift-dates svg { animation: gift-pop-in .36s .13s var(--spring) backwards }
+  .app:not(.paused) .gift-dates li:last-child svg { animation-delay: .4s }
+}
+@keyframes gift-pop-in { from { opacity: 0; transform: translateY(3px) scale(.93) rotate(-3deg) } }
+@keyframes gift-connect { from { transform: scaleX(0) } }
+@media (max-height: 800px) {
+  .gift-plan { gap: 11px }
+  .gift-price { padding-block: 11px }
+  .gift-advice { padding-top: 10px }
+}
+@container gift-plan (max-width: 470px) {
+  .gift-product { gap: 11px }
+  .gift-thumbnail { width: 72px }
+  .gift-price { padding: 12px }
+  .gift-price dl { font-size: 14px }
+  .gift-dates { gap: 8px; padding: 0 }
+  .gift-dates li { gap: 6px }
+  .gift-dates time { font-size: 19px }
+  .gift-dates svg { width: 32px; height: 32px; padding: 6px }
+  .gift-next { gap: 7px 12px }
+  .gift-next .plain { font-size: 15px }
+}
+@container gift-plan (max-width: 390px) {
+  .gift-price h3 { display: grid; min-height: 42px; align-content: start; font-size: 15px }
+  .gift-price h3 span { width: fit-content; padding: 1px 5px }
+  .gift-price strong { font-size: clamp(22px, 7.5cqi, 28px) }
+  .gift-price dl > div { flex-direction: column }
+  .gift-price dl { gap: 6px }
+  .gift-dates { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .gift-dates::before { content: none }
+  .gift-dates li { flex-direction: column; text-align: center }
+  .gift-dates span { font-size: 13px }
+  .gift-next { grid-template-columns: minmax(0, 1fr) }
+  .gift-next .plain { grid-row: 2 }
+}

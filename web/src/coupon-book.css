@@ -1,0 +1,141 @@
+/* The header and tabs stay in reach. Both collections use the same scroll area. */
+.wp-panel[data-home=true] .wp-header { border: 0; padding-bottom: 5px }
+.wp-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-inline: var(--pad);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+.wp-tabs::after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  inset: auto auto -1px var(--pad);
+  width: calc(50% - var(--pad));
+  border-radius: 4px;
+  background: var(--blue);
+  transition: transform .33s var(--ease);
+}
+.wp-tabs[data-coupons=true]::after { transform: translateX(100%) }
+.wp-panel .wp-tabs button {
+  min-width: 0;
+  min-height: 47px;
+  font-weight: 630;
+  color: var(--body);
+  background: none;
+  padding: 4px;
+  transition: color .22s;
+}
+.wp-tabs button:is(:hover,[aria-selected=true]) { color: var(--blue) }
+.wp-tabs svg { width: 18px; height: 18px; pointer-events: none }
+.wp-tabs button span {
+  border-radius: 30px;
+  padding: 2px 6px;
+  font-size: 13px;
+  background: color-mix(in srgb, currentColor 9%, white);
+}
+.wp-panel [role=tabpanel]:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px }
+.wp-offers { padding: var(--pad) }
+.wp-offers p { font-size: 14px; color: var(--body); text-wrap: pretty; margin: 0 }
+.wp-offers p strong { color: var(--ink) }
+.wp-offers ul {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.wp-offers li {
+  --stamp: clamp(80px, 27%, 112px);
+  --accent: var(--pine, #234999);
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: var(--stamp) minmax(0,1fr);
+  border-radius: 15px;
+  overflow: hidden;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 6%, white);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 15%, transparent);
+  mask-image: radial-gradient(circle at var(--stamp) 0, transparent 6px, black 6.7px),
+              radial-gradient(circle at var(--stamp) 100%, transparent 6px, black 6.7px);
+  mask-composite: intersect;
+}
+.wp-offers li:nth-child(4n+2), .wp-offers li:nth-child(4n+3) { --accent: var(--blue) }
+.wp-off {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  min-height: 105px;
+  color: white;
+  background: linear-gradient(150deg, var(--accent), color-mix(in srgb, var(--accent) 78%, #191329));
+  border-right: 1px dashed #ffffffab;
+}
+.wp-off::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-radial-gradient(circle at 13% 152%, transparent 0 5px, #ffffff35 6px, transparent 7px);
+  mask-image: linear-gradient(transparent 62%, black);
+}
+.wp-off strong { font: 745 30px/1 var(--display); letter-spacing: -.05em }
+.wp-off span { font-size: 13px; font-weight: 580 }
+.wp-terms {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 16px;
+}
+.wp-terms b { font: 730 19px/1.12 var(--display); letter-spacing: -.025em }
+.wp-terms span { color: var(--body); font-size: 14px }
+.wp-terms code {
+  padding: 3px 7px;
+  margin-top: 3px;
+  font: 700 13px/1.15 ui-monospace, monospace;
+  letter-spacing: .05em;
+  border-radius: 5px;
+  background: white;
+  color: var(--accent);
+}
+[data-season=winter] .wp-panel[data-home=true] { --line: #eadfd9 }
+[data-season=winter] .wp-panel .wp-pocket { background: var(--paper); border-color: var(--line) }
+[data-season=winter] .wp-panel .wp-holder { background: #e4f4ed; color: var(--pine) }
+[data-season=winter] .wp-panel .wp-pocket .wp-primary:hover { background: #951830 }
+@media (max-width: 740px) {
+  .wp-offers ul { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 13px }
+  .wp-off { min-height: 88px }
+  .wp-off strong { font-size: 26px }
+  .wp-terms { padding: 9px 13px; gap: 2px }
+  .wp-terms b { font-size: 18px }
+  .wp-terms code { font-size: 12px }
+}
+@media (max-width: 430px) {
+  .wp-tabs svg { display: none }
+  .wp-panel .wp-tabs button { font-size: 14px; gap: 5px; padding: 3px 0 }
+}
+@media (max-width: 355px) {
+  .wp-panel[data-home=true] .wp-header > svg { display: none }
+  .wp-panel[data-home=true] .wp-header h2 { font-size: 20px }
+  .wp-panel[data-home=true] .wp-header { gap: 6px }
+  .wp-panel .wp-tabs button, .wp-terms span { font-size: 13px }
+  .wp-terms { padding-inline: 10px }
+  .wp-off span { font-size: 12px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wp-offers li { animation: wp-in .36s var(--ease) backwards }
+  .wp-offers li:nth-child(n+3) { animation-delay: .045s }
+  .wp-offers li:nth-child(n+5) { animation-delay: .09s }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-tabs::after, .wp-tabs button { transition: none }
+}

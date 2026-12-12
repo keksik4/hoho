@@ -1,0 +1,138 @@
+.hp-stage {
+  --hp-edge: clamp(7px, 3%, 20px);
+  --hp-ring: 0 2px 6px #2032490c, 0 0 0 1px #2032490c;
+  --hp-dot: #758096;
+  --hp-current: #283c5a;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: min(216px, 55svh);
+  aspect-ratio: 450 / 325;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--hp-radius, 21px);
+  color: #233147;
+  background:
+    radial-gradient(ellipse at 38% 10%, #ffffffed 0%, #fff8 36%, transparent 76%),
+    linear-gradient(154deg, #eff1f7, #e6e9f2 72%, #f5f5f9);
+  box-shadow: inset 0 0 0 1px #59647e0c;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  container-type: inline-size;
+}
+html[data-season=winter] .hp-stage {
+  --hp-ring: none;
+  --hp-face: transparent;
+  --hp-dot: #74857b;
+  --hp-current: var(--cranberry);
+  color: var(--pine);
+}
+.hp-touch, .hp-touch canvas, .hp-touch > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hp-touch {
+  display: grid;
+  place-items: center;
+  touch-action: pan-y pinch-zoom;
+  border-radius: inherit;
+  overscroll-behavior-x: contain;
+}
+.hp-touch canvas, .hp-touch > img { pointer-events: none; object-fit: contain }
+.hp-touch canvas { visibility: hidden }
+.hp-stage[data-view=model] .hp-touch { cursor: grab }
+.hp-stage[data-view=model] .hp-touch:active { cursor: grabbing }
+.hp-stage[data-view=model] .hp-touch canvas { visibility: visible }
+.hp-touch:focus-visible { outline-offset: -4px }
+html[data-season=winter] .hp-touch:focus-visible { outline-width: 2px; border-radius: 20px }
+.hp-stage button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  border-radius: 50%;
+  transition: color .16s, background-color .18s, box-shadow .22s, transform .26s var(--spring);
+}
+.hp-stage button:focus-visible { outline-offset: -2px }
+/* The actual button is the 44px touch target. Its inset face preserves the
+   small controls without a pseudo-element overflowing the button's bounds. */
+.hp-stage :is(.hp-arrow,.hp-motion,.hp-reset) {
+  --hp-inset: 6px;
+  width: 44px;
+  height: 44px;
+  margin-inline: calc(-1 * var(--hp-inset));
+  isolation: isolate;
+}
+.hp-stage :is(.hp-arrow,.hp-motion,.hp-reset)::before {
+  content: '';
+  position: absolute;
+  inset: var(--hp-inset);
+  z-index: -1;
+  border-radius: 50%;
+  background-color: var(--hp-face, #ffffff70);
+  transition: background-color .18s, box-shadow .22s;
+}
+.hp-stage .hp-arrow {
+  --hp-inset: clamp(1px, 22px - 4.3cqi, 5px);
+  top: 50%;
+  touch-action: pan-y pinch-zoom;
+  translate: 0 -50%;
+}
+.hp-stage .hp-arrow::before { background-color: var(--hp-face, #ffffffc9); box-shadow: var(--hp-ring) }
+.hp-stage .hp-arrow svg { width: 20px; height: 20px; stroke-width: 2.15 }
+.hp-stage .hp-prev, .hp-stage .hp-motion { left: var(--hp-edge) }
+.hp-stage .hp-next, .hp-stage .hp-reset { right: var(--hp-edge) }
+.hp-motion, .hp-reset { bottom: var(--hp-edge); margin-bottom: -6px }
+.hp-stage .hp-motion svg, .hp-stage .hp-reset svg { width: 15px; height: 15px; stroke-width: 2 }
+.hp-stage .hp-motion svg { width: 13px; height: 13px; fill: currentColor }
+.hp-stage .hp-dots {
+  position: absolute;
+  bottom: 1.5%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+}
+.hp-stage .hp-dots button { position: relative; width: 27px; height: 26px; border-radius: 8px }
+.hp-stage .hp-dots button::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--hp-dot);
+  transition: width .32s var(--ease), background-color .24s;
+}
+.hp-stage .hp-dots button[aria-current]::after { width: 17px; background: var(--hp-current) }
+@media (hover: hover) {
+  .hp-stage :is(.hp-arrow, .hp-motion, .hp-reset):hover {
+    color: var(--blue);
+    transform: scale(1.055);
+  }
+  .hp-stage :is(.hp-arrow, .hp-motion, .hp-reset):hover::before {
+    background-color: #fff;
+    box-shadow: 0 4px 10px #20324914;
+  }
+  html[data-season=winter] .hp-stage :is(.hp-arrow,.hp-motion,.hp-reset):hover { color: white }
+  html[data-season=winter] .hp-stage :is(.hp-arrow,.hp-motion,.hp-reset):hover::before {
+    background-color: var(--pine);
+    box-shadow: 0 3px 7px #14493230;
+  }
+  .hp-stage .hp-dots button:hover::after { background-color: var(--blue); width: 11px }
+}
+.hp-stage button:active:enabled { transform: scale(.93) }
+@media (max-height: 380px) {
+  .hp-stage .hp-dots { bottom: 0 }
+  .hp-stage .hp-dots button { height: 24px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-stage button, .hp-stage button::before, .hp-stage button::after { transition: none }
+}

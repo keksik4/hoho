@@ -1,0 +1,318 @@
+.app.guided-show {
+  --evergreen: var(--pine,#17604b);
+  --mist: color-mix(in srgb,var(--evergreen) 8%,var(--paper));
+  --rule: color-mix(in srgb,var(--ink) 13%,transparent);
+  --clearance: calc(100svh - var(--bar) - 48px);
+  padding-bottom: 12px;
+}
+.app.guided-show main { margin-top: clamp(14px,3svh,32px) }
+.app.guided-show .user-view { display: grid; align-items: center; min-height: var(--clearance); grid-template-columns: minmax(0,1fr) }
+.app.guided-show .show-header { z-index: 20 }
+.app.guided-show .monitor { top: calc(var(--bar) + 10px) }
+.guided-show .user-view :is(button,a,input,textarea):not(.show-exit) { cursor: default }
+.guided-show .user-view :is(.show-search,.show-product,.show-tickets,.show-complete,.show-done,.show-verdict,.show-ticket,.show-checkout,.show-failure) {
+  animation: show-arrive .54s var(--ease) backwards;
+}
+.guided-show .user-view h1 {
+  font: 745 clamp(32px,4.6cqi,53px)/1.07 var(--display);
+  text-wrap: balance; letter-spacing: -.047em;
+}
+.show-label, .show-venue, .show-opinion, .show-working, .show-query > div, .show-stub, .show-total > div,
+.show-record > *, .show-verdict strong, .show-offers small {
+  display: flex; align-items: center; gap: 8px;
+}
+.show-label, .show-working { color: var(--evergreen); font-weight: 680 }
+.show-label svg, .show-working svg, .show-record svg { width: 21px; height: 21px; flex: none }
+.show-search {
+  display: grid; justify-items: center; align-content: center; gap: clamp(14px,3svh,29px);
+  min-height: var(--clearance); grid-template-columns: minmax(0,1fr);
+}
+.guided-show .show-search h1 { font-size: clamp(42px,6.1cqi,75px); text-align: center }
+.show-search em { color: var(--blue); font-style: normal }
+.show-query.query-field {
+  grid-template-columns: minmax(0,1fr);
+  width: min(100%,790px); display: grid; gap: 11px; padding: 21px 24px 18px;
+  background: white; border-radius: 27px; border: 1px solid var(--rule);
+  box-shadow: 0 15px 48px -26px #64233752;
+}
+.show-query:focus-within { box-shadow: 0 0 0 1px color-mix(in srgb,var(--blue) 34%,transparent),0 15px 48px -26px #64233752 }
+.show-query textarea {
+  border: none; background: none; padding: 0; outline: 0; box-shadow: none; resize: none; width: 100%; color: var(--ink);
+  line-height: 1.32; font-size: clamp(21px,2.4cqi,27px); font-weight: 550; letter-spacing: -.018em; caret-color: var(--blue);
+}
+.show-query > div { font-size: 15px; color: var(--body) }
+.show-search-tools > span, .show-gift, .cast-controls { display: flex; align-items: center; gap: 7px }
+.show-query .action { width: fit-content; margin-left: 7px; --diam: 49px; padding-inline: 25px; border-radius: 99px }
+.guided-show .user-view .cast-controls button { border-radius: 50%; width: 43px; border: 1px solid var(--stroke); cursor: pointer }
+.cast-controls svg { width: 18px }
+.show-gift { color: var(--evergreen); font-size: 16px; font-weight: 650 }
+.show-gift svg { width: 20px; height: 20px }
+.show-query[data-person] .show-search-tools > span { animation: show-arrive .45s var(--ease) backwards }
+.show-search h1 { animation: show-arrive .45s var(--ease) backwards }
+.show-trace { height: 24px }
+.show-dots { display: inline-flex; gap: 3px; align-self: flex-end; padding-bottom: 5px }
+.show-dots i { background: currentColor; width: 5px; height: 5px; border-radius: 50%; animation: show-breathe .92s infinite }
+.show-dots i:nth-child(2) { animation-delay: .14s }
+.show-dots i:nth-child(3) { animation-delay: .28s }
+.show-street {
+  width: 100%; align-self: end; height: min(32svh,38cqi); border-radius: 24px; overflow: hidden;
+  mask-image: radial-gradient(ellipse 66% 82% at center,black 55%,transparent 86%);
+}
+.guided-show[data-inside=false]:has(.show-search) { padding-bottom: 0 }
+.guided-show[data-inside=false] .show-search { padding-top: 6svh; min-height: calc(100svh - var(--bar) - clamp(14px,3svh,32px)); align-content: stretch; grid-template-rows: auto auto auto minmax(155px,1fr) }
+.guided-show[data-inside=false] .show-street {
+  width: 100vw; height: 100%; max-height: 45svh; border-radius: 0;
+  mask-image: linear-gradient(transparent,black 28%);
+}
+.show-product, .show-complete, .show-tickets {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.08fr); gap: clamp(22px,5.6cqi,87px);
+  align-items: center; width: min(100%,1180px); margin-inline: auto; --stage-size: min(58svh,39cqi,510px);
+}
+.guided-show .show-product .store-photo, .guided-show .show-complete .store-photo { width: 100%; max-width: 100%; margin: 0 }
+.show-offers, .show-checkout, .show-ticket, .show-done, .show-failure { min-width: 0; display: grid; gap: clamp(11px,2.2svh,22px); align-content: center }
+.show-offers ul, .show-total { list-style: none; margin: 2px 0 0; padding: 0 }
+.show-offers li, .show-total > div { padding: 13px 0; border-top: 1px solid var(--rule); animation: show-arrive .42s var(--ease) backwards }
+.show-offers li { display: flex; align-items: center; gap: 13px }
+.show-offers li > svg { width: 36px; height: 36px; flex: none }
+.show-offers li > span { display: grid; gap: 3px }
+.show-offers li > span:last-of-type { margin-left: auto; text-align: right }
+.show-offers li > span:last-of-type b { color: var(--evergreen); font-size: 20px }
+.show-offers small { justify-content: flex-end; color: var(--body); font-size: 14px; gap: 4px }
+.show-offers small svg, .show-opinion svg { fill: #f4bc4c; color: #885006; flex: none; width: 16px; height: 16px }
+.show-source { color: var(--body); font-size: 14px; margin-top: -7px }
+.show-opinion { font-size: 16px; color: var(--ink); margin-bottom: 4px }
+.show-total > div, .show-stub { justify-content: space-between }
+.show-total dd { text-align: right; font-weight: 680; margin: 0 }
+.show-total > div:last-child { color: var(--evergreen); font-weight: 670; font-size: 22px }
+.show-cta, .show-visa {
+  min-height: clamp(48px,7svh,60px); background: var(--blue); color: white; border-radius: 18px;
+  font-size: 17px; font-weight: 670; width: 100%; gap: 10px; padding: 10px 18px; line-height: 1.16;
+}
+.show-cta svg, .show-visa svg { width: 20px; height: 20px }
+.show-cta .show-working { color: white }
+.show-visa { background: white; color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule) }
+.show-visa svg { margin-left: auto }
+.show-visa img { object-fit: contain }
+.show-tickets { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(20px,4cqi,58px) }
+.show-venue { font-size: 15px; color: var(--body) }
+.show-venue svg { flex: none; width: 17px; height: 17px }
+.show-ticket blockquote { margin: 0; line-height: 1.44; font-size: clamp(16px,1.72cqi,21px); text-wrap: pretty; overflow-wrap: anywhere }
+.show-stub { font-size: 15px; padding: 11px 0; border-block: 1px dashed var(--rule) }
+.show-ticket .show-cta:disabled { background: var(--mist); color: var(--evergreen); opacity: .8 }
+.show-verdict { color: var(--evergreen); display: grid; gap: 5px }
+.show-verdict[data-rejected=true] { color: var(--cranberry,#a12537) }
+.show-verdict strong { font-size: 19px }
+.show-verdict p { color: var(--body); font-size: 15px; line-height: 1.36; max-width: 56ch }
+.app.guided-show .show-tickets .support { display: grid; align-content: center; gap: 18px; grid-template-rows: auto auto }
+.show-stage { height: min(33svh,28cqi,410px); border-radius: 22px; overflow: hidden }
+.show-failure { grid-template-columns: minmax(0,1fr); width: min(100%,490px); margin-inline: auto }
+.guided-show .show-delivery { --stage-size: min(32svh,32cqi,376px); display: grid; gap: 12px }
+.guided-show .show-delivery .delivery-scene { height: min(25svh,26cqi,240px); mask-image: radial-gradient(ellipse 75% 90% at center,black 58%,transparent 86%) }
+.show-done .payment-record a { color: var(--evergreen); text-underline-offset: 3px }
+.show-failure { justify-items: center }
+.show-done { text-align: center; justify-items: center; gap: 18px }
+.show-seal {
+  display: grid; place-items: center; width: clamp(65px,9svh,99px); aspect-ratio: 1;
+  background: var(--evergreen); color: white; border-radius: 50%; box-shadow: 0 0 0 10px var(--mist);
+  animation: show-stamp .72s var(--spring) backwards;
+}
+.show-seal svg { width: 60%; height: 60%; stroke-width: 2.8 }
+.guided-show .show-done h1 { color: var(--evergreen); animation: show-arrive .62s .09s var(--ease) backwards }
+.show-record, .show-done .payment-record {
+  width: min(100%,480px); text-align: left; overflow-wrap: anywhere;
+  display: grid; gap: 12px; padding: 20px; border-radius: 19px; background: white;
+  box-shadow: 0 15px 48px -26px #64233752; animation: show-arrive .6s .23s var(--ease) backwards;
+}
+.show-record b { margin-left: auto; min-width: 0; text-align: right }
+.show-record .show-order { flex-wrap: wrap }
+.show-record .show-order b { letter-spacing: .015em; font-variant-numeric: tabular-nums }
+.show-record > div { font-size: 15px }
+.show-record small { color: var(--body); font-size: 14px }
+.show-record svg { color: var(--evergreen) }
+.guided-show .show-exit { min-height: 42px }
+@keyframes show-stamp { from { opacity: 0; transform: scale(.55) rotate(-17deg) } }
+@keyframes show-breathe { 0%,65%,100% { opacity: .45 } 35% { transform: translateY(-4px) } }
+@keyframes show-arrive { from { opacity: 0; transform: translateY(14px) } }
+@container view (max-width: 820px) {
+  .show-query .action { --diam: 44px; padding-inline: 17px }
+  .show-query textarea { font-size: 19px }
+  .show-search-tools > span { font-size: 13px }
+  .show-search-tools > span svg { display: none }
+  .show-complete .show-done h1 { font-size: 26px }
+  .show-done .payment-record,.show-record { font-size: 14px; padding: 14px }
+  .show-record > div { font-size: 14px }
+  .show-product, .show-complete, .show-tickets { gap: 20px; --stage-size: min(36svh,36cqi) }
+  .guided-show .user-view h1 { font-size: clamp(27px,4.6cqi,38px) }
+  .guided-show .show-search h1 { font-size: clamp(35px,6.6cqi,55px) }
+  .show-offers, .show-checkout, .show-ticket, .show-done { gap: 11px }
+  .show-offers li { gap: 7px; padding-block: 8px }
+  .show-offers li > svg { width: 28px; height: 28px }
+  .show-offers li > span:last-of-type b { font-size: 17px }
+  .show-offers li b { font-size: 15px }
+  .show-offers small { font-size: 12px }
+  .show-offers .show-opinion { font-size: 14px }
+  .show-cta { min-height: 45px; font-size: 15px }
+  .show-review { grid-template-columns: minmax(0,1fr); max-width: 560px }
+  .show-review .store-photo { display: none }
+  .show-tickets { grid-template-columns: minmax(0,1fr); max-width: 635px; gap: 9px }
+  .show-tickets .support .show-stage { grid-row: 2 }
+  .app.guided-show .show-tickets .support .radio { margin-top: 0 }
+  .show-ticket blockquote { font-size: 16px }
+  .show-ticket .show-stub { padding-block: 6px }
+  .guided-show[data-inside=true] .show-stage { display: none }
+  .guided-show[data-inside=true] .show-tickets .support:not(:has(.radio)) { display: none }
+  .app.guided-show .show-tickets .support { gap: 0; grid-template-rows: auto }
+  .show-tickets .support .radio { margin-top: 0 }
+}
+@container view (max-width: 555px) {
+  .show-product, .show-complete { grid-template-columns: minmax(0,1fr); --stage-size: min(39cqi,22svh); gap: 16px }
+  .show-query.query-field { padding: 15px; border-radius: 20px }
+  .show-query:not([data-person]) .show-search-tools > span { display: none }
+  .show-query:not([data-person]) .who-picker { margin-left: 0 }
+  .show-search-tools { justify-content: space-between }
+  .show-query .action { margin-left: 0 }
+  .guided-show .show-delivery { display: flex; align-items: center; gap: 4px; --stage-size: min(30cqi,16svh) }
+  .guided-show .show-delivery .delivery-scene { width: 100%; height: min(40cqi,23svh) }
+  .guided-show .show-delivery:has(.store-photo) .delivery-scene { height: min(29cqi,19svh) }
+  .guided-show .show-delivery .store-photo { width: 66% }
+  .guided-show .show-delivery .store-photo figcaption { font-size: 11px }
+  .show-query textarea { font-size: 18px; min-height: 100px }
+  .show-query > div { font-size: 13px; gap: 5px }
+  .show-query > div > svg { width: 18px }
+  .show-query .action { --diam: 43px; padding-inline: 14px; font-size: 15px }
+  .show-venue { font-size: 13px }
+  .show-ticket .show-stub { font-size: 13px }
+  .show-ticket .show-verdict strong { font-size: 16px }
+  .show-stage { height: min(23svh,54cqi) }
+  .show-done .show-seal { width: 51px; box-shadow: 0 0 0 5px var(--mist) }
+  .show-done .payment-record, .show-record { font-size: 14px; padding: 12px }
+  .show-search { gap: 16px }
+}
+@container view (max-width: 345px) {
+  .guided-show .show-query .family-plus { padding-inline: 61px 9px }
+  .guided-show .show-query[data-person] .family-plus { padding-inline: 5px }
+  .show-query .family-plus > svg { display: none }
+  .guided-show .show-query .action { padding-inline: 12px }
+}
+@media (max-width:879px) {
+  .app.guided-show { --bar: 100px; --clearance: calc(100svh - var(--bar) - 32px) }
+  .app.guided-show main { margin-top: 15px }
+  .app.guided-show[data-inside=true] .user-view { min-height: 0; align-items: start }
+  .app.guided-show[data-inside=true] .show-search { min-height: 0; padding-top: 8px }
+  .guided-show[data-inside=false] .show-search { padding-top: 3svh; min-height: calc(100svh - var(--bar) - 15px) }
+  .app.guided-show .monitor { top: auto }
+}
+@media (max-height:680px) and (min-width:880px) {
+  .app.guided-show { --clearance: calc(100svh - var(--bar) - 30px) }
+  .app.guided-show main { margin-top: 13px }
+  .show-ticket { gap: 7px }
+  .show-tickets .support .radio { margin-top: 0 }
+  .show-search { gap: 13px }
+  .show-query { padding: 16px }
+  .show-review .consent { gap: 7px }
+}
+.show-replacement .show-label { color: #a1203d }
+.show-replacement .show-total > div { gap: 12px; font-size: 15px; padding-block: 11px }
+.show-replacement .show-total > div:last-child { font-size: 18px }
+.show-replacement .show-total dd { white-space: nowrap }
+.show-replacement .show-total strong { color: #a1203d }
+.show-replacement .show-total small { display: block; color: var(--body); font-weight: 500; font-size: 13px }
+.show-replacement .show-total dt a { display: inline-flex; gap: 6px; align-items: center; color: var(--ink); text-underline-offset: 3px }
+.show-replacement .show-total dt a img { width: 23px; height: 23px }
+.show-replacement .show-source { line-height: 1.4; margin: 0 }
+@media (max-height: 600px) {
+  .app.guided-show .show-tickets .show-ticket { gap: 5px }
+  .app.guided-show .show-tickets .show-stub { padding-block: 4px }
+  .app.guided-show .show-tickets .show-verdict { padding-block: 6px }
+  .app.guided-show .show-tickets .show-ticket h1 { font-size: 27px }
+}
+.show-ideas { text-align: center; display: grid; gap: clamp(12px,2.4svh,24px); max-width: 1030px; width: 100%; margin: auto }
+.show-ideas .show-label { justify-content: center }
+.show-ideas ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit,minmax(25%,1fr)); gap: clamp(12px,2cqi,26px) }
+.show-ideas li { display: grid; grid-template-rows: auto auto minmax(46px,auto); gap: 13px; align-content: start; animation: show-arrive .57s var(--ease) backwards; min-width: 0 }
+.app .show-ideas .store-photo { width: 100%; margin: 0; --stage-size: min(31svh,26cqi,272px); border-radius: 22px }
+.app .show-ideas .store-photo img { max-height: min(25svh,21cqi,244px); object-fit: contain }
+.show-ideas li[data-picked=true] .photo-space .photo-open { box-shadow: 0 0 0 2px var(--evergreen), 0 12px 32px -17px #14434255 }
+.show-ideas li > div:not(.store-photo) { display: grid; gap: 5px }
+.show-ideas li strong { font: 695 clamp(17px,2cqi,23px)/1.14 var(--display); letter-spacing: -.025em }
+.show-ideas li > div > span { font-size: 15px; line-height: 1.3; color: var(--body) }
+.show-ideas li .show-cta { min-height: 45px; font-size: 16px; background: var(--evergreen); width: fit-content; margin: auto }
+.show-ideas li .show-cta svg:first-child { fill: #ffce63; color: #ffce63; width: 16px }
+@container view (max-width: 705px) {
+  .show-ideas { max-width: 510px }
+  .show-ideas ul { grid-template-columns: minmax(0,1fr); gap: 16px }
+  .show-ideas li { grid-template-columns: 31% minmax(0,1fr); grid-template-rows: auto; gap: 9px 16px; text-align: left; align-items: center }
+  .app .show-ideas .store-photo { grid-row: span 2; --stage-size: min(23cqi,14svh) }
+  .app .show-ideas .store-photo img { max-height: min(20cqi,12svh) }
+  .app .show-ideas .store-photo figcaption { display: none }
+  .show-ideas li > div > span { font-size: 13px }
+  .show-ideas li .show-cta { min-height: 38px; margin: 0; font-size: 14px; padding-inline: 12px }
+}
+@media (max-height: 745px) {
+  @container view (min-width: 430px) and (max-width: 555px) {
+    .show-product:not(.show-review), .show-complete { grid-template-columns: 35% minmax(0,1fr); gap: 16px; --stage-size: min(34cqi, 25svh) }
+    .guided-show .show-delivery { display: grid; --stage-size: min(34cqi, 25svh); gap: 16px }
+    .guided-show .show-delivery .store-photo { width: 100% }
+    .guided-show .show-delivery:has(.store-photo) .delivery-scene { height: min(22cqi, 19svh) }
+    .show-product .store-photo figcaption { font-size: 12px }
+    .app .show-replacement .show-total > div { gap: 7px; padding-block: 9px }
+    .app .show-replacement .show-total > div, .app .show-offers li b { font-size: 14px }
+    .show-product .show-label { font-size: 14px }
+    .show-product .show-cta { padding-inline: 10px; font-size: 14px }
+    .show-product .show-total > div:last-child { font-size: 17px }
+  }
+  @container view (max-width: 429px) {
+    .show-product:not(.show-review) { --stage-size: min(31cqi,15svh); gap: 9px }
+    .show-product .show-offers, .show-product .show-checkout { gap: 8px }
+    .show-product .show-offers li, .app .show-replacement .show-total > div { padding-block: 6px }
+    .show-product .store-photo figcaption { font-size: 12px }
+    .guided-show .show-delivery { --stage-size: min(26cqi,14svh) }
+    .guided-show .show-delivery:has(.store-photo) .delivery-scene { height: min(26cqi,14svh) }
+    .app .show-done .show-record { gap: 7px }
+  }
+}
+.guided-show .user-view .ticket-watch button:not(:disabled), .guided-show .user-view a[href] { cursor: pointer }
+.guided-show .user-view .ticket-watch input { cursor: text }
+.seller-call {
+  display: grid; justify-items: center; align-content: center; text-align: center;
+  width: min(100%, 560px); margin: auto; gap: clamp(14px, 2.8svh, 26px);
+  animation: show-arrive .47s var(--ease) backwards;
+}
+.seller-call .show-label { font-size: clamp(14px, 2.6cqi, 17px); justify-content: center }
+.seller-call p { font-size: clamp(16px, 3cqi, 19px); line-height: 1.3; color: var(--body) }
+.call-people { display: flex; align-items: center; padding: 1.3svh 0; gap: clamp(9px, 2cqi, 19px) }
+.call-people > svg {
+  width: min(21cqi, 17svh, 112px); aspect-ratio: 1; background: #ffe6ae; border-radius: 50%;
+  box-shadow: 0 0 0 5px white, 0 7px 20px #5933321f; animation: show-stamp .58s var(--spring) backwards;
+}
+.call-people > svg:last-child { background: #ede8d8; animation-delay: .17s }
+.call-people span, .call-wave, .call-choice { display: flex; align-items: center; justify-content: center; gap: 7px }
+.call-people span svg { color: var(--evergreen); width: 23px; height: 23px; margin-inline: 5px }
+.call-people i, .call-wave i { display: block; width: 5px; height: 5px; border-radius: 5px; background: var(--evergreen); opacity: .46 }
+.call-people i:first-child, .call-people i:last-child { opacity: .22 }
+.call-wave { height: 50px }
+.call-wave i { height: 13px; opacity: 1; animation: call-level .6s ease-in-out infinite alternate }
+.call-wave i:nth-child(2n) { animation-delay: -.3s }
+.call-wave i:nth-child(3) { animation-delay: -.5s }
+.seller-call[data-call=dialling] .call-people span svg { animation: call-ring .48s ease infinite }
+.seller-call[data-call=dialling] .call-people > svg:last-child { animation: call-ripple .9s infinite }
+.call-choice { gap: 12px; margin-top: 6px }
+.call-choice .decline-call, .call-choice .show-cta { min-height: 49px; width: auto; padding: 11px 22px; border-radius: 99px; gap: 9px; font-size: 16px }
+.call-choice .show-cta { background: var(--evergreen); color: white }
+.app .user-view .call-choice .decline-call { color: var(--body); border: 1px solid var(--rule); cursor: pointer }
+.decline-call svg { width: 18px; color: var(--blue) }
+.show-verdict .ticket-stock { color: var(--ink); font-weight: 650 }
+@keyframes call-level { to { transform: scaleY(2.5) } }
+@keyframes call-ring { 25%,75% { transform: rotate(12deg) } 50% { transform: rotate(-12deg) } }
+@keyframes call-ripple { from { box-shadow: 0 0 0 4px white,0 0 0 6px #3375555c } to { box-shadow: 0 0 0 4px white,0 0 0 24px #33755500 } }
+@container view (max-width: 380px) {
+  .call-choice .decline-call, .call-choice .show-cta { padding-inline: 14px; font-size: 15px }
+  .seller-call .show-label { font-size: 13px }
+}
+@media (min-width: 880px) and (max-height: 750px) {
+  @container view (max-width: 820px) {
+    .show-verdict p { font-size: 14px; line-height: 1.23 }
+    .show-verdict { gap: 3px }
+    .app .show-tickets .show-ticket { gap: 7px }
+  }
+}

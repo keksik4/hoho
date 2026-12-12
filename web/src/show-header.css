@@ -1,0 +1,71 @@
+.masthead.show-header {
+  position: sticky;
+  top: 0;
+  --show-active: var(--pine, var(--blue));
+}
+.show-bar {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 34%) 1fr;
+  align-items: center;
+  width: var(--bar-content);
+  min-height: var(--bar);
+  margin: auto;
+  padding: 5px 0 8px;
+  gap: 12px;
+}
+.show-heading { min-width: 0; text-align: center; line-height: 1.24 }
+.show-heading strong {
+  font: 690 clamp(17px, 1.4vw, 21px)/1.16 var(--display);
+  letter-spacing: -.019em;
+}
+.show-heading [role=status] {
+  display: block; margin-top: 2px; color: var(--body); font-size: 14px; font-weight: 540;
+}
+.show-heading [role=status] span {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.show-controls { justify-self: end; display: flex; align-items: center; gap: 9px }
+.show-controls button {
+  position: relative; gap: 7px; min-height: 40px; min-width: 40px; padding: 0;
+  font-size: 15px; font-weight: 610; border-radius: 99px;
+}
+.show-controls .show-inspect { white-space: nowrap; padding-inline: 12px }
+.show-inspect:is(:hover, [aria-pressed=true]), .show-controls .show-stop:hover {
+  color: var(--show-active);
+  background: color-mix(in srgb, var(--show-active) 9%, transparent);
+}
+.show-controls .show-pause { background: var(--show-active); color: white }
+.show-controls .show-pause:hover { background: color-mix(in srgb, var(--show-active) 83%, black) }
+.show-controls .show-stop { color: var(--body) }
+.show-controls svg { width: 20px; height: 20px }
+.show-controls .show-pause svg { width: 16px; height: 16px; fill: currentColor }
+.show-header .show-controls button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
+.show-header .show-controls button[data-tip]::after { top: calc(100% + 17px); right: 0 }
+@media (hover: none) {
+  .show-header [data-tip]:not(:focus-visible)::after { display: none }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .show-header[data-paused=false] .show-heading [role=status] span { animation: show-status .31s var(--ease) backwards }
+}
+@keyframes show-status { from { opacity: .15; transform: translateY(3px) } }
+@media (max-width: 1060px) {
+  .show-controls { gap: 6px }
+  .show-controls .show-inspect { font-size: 14px; padding-inline: 10px }
+}
+@media (max-width: 970px) {
+  .show-bar { grid-template-columns: auto minmax(0, 1fr) auto }
+  .show-heading [role=status] { font-size: 13px }
+}
+@media (max-width: 879px) {
+  .show-bar { grid-template-columns: auto 1fr; gap: 5px 0; padding-block: 6px 11px }
+  .show-heading { grid-column: 1/-1; grid-row: 2; line-height: 1 }
+  .show-heading strong { font-size: 16px }
+  .show-heading [role=status] { line-height: 1.24 }
+  .show-header .show-controls button[data-tip]::after { top: calc(100% + 53px) }
+  .show-header :is(.season-toggle, .language-toggle)[data-tip]::after { top: calc(100% + 57px) }
+}
+@media (max-width: 500px) {
+  .show-controls { gap: 4px }
+  .show-controls .show-inspect { padding-inline: 0 }
+  .show-controls .show-inspect span { display: none }
+}

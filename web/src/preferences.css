@@ -1,0 +1,308 @@
+dialog.preferences {
+  padding: 0; width: min(94vw, 920px); max-height: 94svh;
+  background: white; border-radius: 28px; border: 0; box-shadow: 0 20px 72px -16px #0e23432b; color: var(--ink);
+  overscroll-behavior: contain; scrollbar-width: thin;
+}
+.preferences::backdrop { background: #e7ebf3ee; backdrop-filter: blur(18px) }
+.pref-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0,1.1fr) }
+.pref-start {
+  display: grid; align-content: space-between; gap: 20px; min-width: 0; background: linear-gradient(165deg, #f8faff, #edf2fb);
+  padding: 30px 0; overflow: hidden;
+}
+.pref-start .brand, .pref-welcome, .pref-start > p { padding-inline: clamp(24px, 2.45vw, 38px) }
+.pref-start .brand { font-size: 21px }
+.pref-start h2 { font-size: clamp(37px,3.8vw,52px); line-height: .99; letter-spacing: -.05em; text-wrap: balance; margin-bottom: 14px }
+.pref-start p { color: var(--body); font-size: 16px; line-height: 1.45; text-wrap: pretty }
+.pref-start > p { font-size: 14px }
+.pref-street { align-self: stretch; height: clamp(127px, 19svh, 164px); mask: linear-gradient(transparent, black 10%,black 90%,transparent) }
+.pref-form { min-width: 0; padding: 21px clamp(23px, 2.5vw, 36px) 25px; display: grid; gap: clamp(18px,3.35svh,32px) }
+.pref-heading { font-size: 15px; color: var(--body); font-weight: 570 }
+.pref-heading > .plain { min-height: 36px }
+.pref-form fieldset { margin: 0; min-width: 0; border: 0; padding: 0 }
+.pref-form legend { padding: 0; margin-bottom: 12px; font-size: 18px; font-weight: 630; letter-spacing: -.025em }
+.pref-choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px }
+.preferences :is(button,input):focus-visible { outline: 2px solid var(--blue); outline-offset: 3px }
+.pref-choices button {
+  position: relative; flex-direction: column; min-height: 80px; gap: 7px;
+  color: #3b4964; background: #f6f8fc; font-size: 15px; font-weight: 560;
+}
+.pref-choices button:hover { background: #edf2ff }
+.pref-choices button[aria-pressed=true] { background: #e3ecff; color: #2341b7 }
+.preferences[data-season=classic] .categories button[aria-pressed=true] { box-shadow: inset 0 0 0 1px #4664ca }
+.pref-choices button > svg { width: 23px; height: 23px; stroke-width: 1.8 }
+.pref-choices button[aria-pressed=true] > svg { animation: flip-in .38s var(--spring) }
+.pref-choices button > .pref-check { position: absolute; width: 16px; height: 16px; top: 8px; right: 8px; stroke-width: 2.6 }
+.pref-choices.categories { display: flex; flex-wrap: wrap }
+.pref-choices.categories button { min-height: 40px; padding: 6px 12px; border-radius: 26px; gap: 6px; flex-direction: row; font-size: 14px }
+.pref-choices.categories svg { width: 17px; height: 17px }
+.pref-used { display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--body); font-size: 15px; line-height: 1.23 }
+.pref-used input { margin: 0; flex: none; width: 19px; height: 19px; accent-color: var(--blue) }
+.pref-actions { display: grid; gap: 6px }
+.pref-actions .plain { font-size: 15px; font-weight: 560; min-height: 40px; gap: 8px }
+.pref-actions .plain svg { width: 17px; height: 17px }
+.pref-save {
+  border-radius: 13px; padding: 11px 15px; background: var(--blue); color: white; min-height: 47px; font-weight: 620;
+}
+.pref-save svg { transition: transform .32s var(--ease) }
+.pref-save:hover { background: #2141c5 }
+.pref-save:hover svg { transform: translateX(4px) }
+@media (max-width: 760px) {
+  dialog.preferences { width: min(94vw, 500px); border-radius: 20px }
+  .pref-layout { grid-template-columns: minmax(0,1fr); position: relative }
+  .pref-start { padding-block: 16px 12px; gap: 11px }
+  .pref-start .brand, .pref-welcome, .pref-start > p { padding-inline: 19px }
+  .pref-start .brand { font-size: 19px }
+  .pref-start .brand img { width: 26px; height: 26px }
+  .pref-start .pref-welcome h2 { font-size: 29px; margin-bottom: 6px }
+  .pref-welcome p { display: none }
+  .pref-street { height: min(15svh,116px) }
+  .pref-start > p { font-size: 13px; line-height: 1.32 }
+  .pref-form { padding: 16px 18px 12px; gap: 16px }
+  .pref-heading { position: absolute; top: 10px; right: 18px }
+  .pref-heading > span { display: none }
+  .pref-heading .plain { font-size: 15px; min-height: 40px }
+  .pref-form legend { font-size: 16px; margin-bottom: 8px }
+  .pref-choices { gap: 7px }
+  .pref-choices button { min-height: 58px; gap: 4px; font-size: 14px }
+  .pref-choices button > svg { width: 19px; height: 19px }
+  .pref-choices button > .pref-check { width: 13px; height: 13px; top: 5px; right: 5px }
+  .pref-choices.categories button { min-height: 36px; font-size: 13px; padding: 5px 10px }
+  .pref-used { font-size: 14px }
+  .pref-actions .plain { font-size: 14px }
+}
+@media (max-height: 680px) {
+  .pref-form { gap: 13px; padding-block: 12px }
+  .pref-choices:not(.categories) button { min-height: 58px }
+  .pref-start { padding-block: 15px; gap: 10px }
+  .pref-actions { gap: 0 }
+}
+@media (max-width: 760px) and (max-height: 680px) {
+  .pref-street { height: 70px }
+  .pref-choices.categories button { min-height: 34px; padding: 4px 8px }
+}
+@media (max-width: 375px) {
+  .pref-layout .pref-welcome h2 { font-size: 24px; margin: 0 }
+  .pref-start .brand { font-size: 17px }
+  .pref-heading .plain { min-height: 35px }
+  .pref-form { gap: 11px; padding-inline: 13px }
+  .pref-start { padding-block: 14px 10px }
+  .pref-choices.categories button { font-size: 12px; padding: 4px 7px; gap: 4px }
+  .pref-used { font-size: 13px }
+  .pref-actions .plain { font-size: 13px }
+}
+@media (max-width: 350px) and (max-height: 680px) {
+  .pref-street { display: none }
+}
+
+.preferences[data-season=classic] .agent-journey {
+  --j-cover: 0;
+  --j-flowers: 1;
+  --j-paving: #ddbe9f;
+}
+.preferences[data-season=classic] .j-cap { display: none }
+
+/* The winter welcome folds into a short illustrated header on small screens. */
+dialog.preferences[data-season=winter][open] {
+  --ivory: #fffaf4;
+  --pine: #075941;
+  --cranberry: #b31f3d;
+  color: var(--ink);
+  background: var(--ivory);
+  border: 0;
+  box-shadow: 0 18px 80px -16px #5e34282b;
+}
+.preferences[data-season=winter]::backdrop { background: #fff7edbf; backdrop-filter: blur(14px) }
+.preferences[data-season=winter] {
+  .pref-start {
+    position: relative;
+    background: radial-gradient(ellipse 96% 87% at 0 60%, #d9edf0, transparent);
+    grid-template-rows: auto auto 1fr auto;
+    align-content: stretch;
+    gap: 0;
+    padding: 28px 0 0;
+  }
+  .pref-start .brand { font-size: 23px }
+  .pref-welcome { margin: 30px 0 12px }
+  .pref-start h2 {
+    display: block;
+    font-size: clamp(42px, 5.3vw, 56px);
+    font-weight: 740;
+    line-height: .96;
+    margin-bottom: 0;
+  }
+  .pref-start h2 em { display: block; width: fit-content }
+  .pref-start > p {
+    position: relative;
+    background: var(--ivory);
+    color: var(--body);
+    font-size: 14px;
+    line-height: 1.3;
+    text-align: center;
+    text-wrap: balance;
+    padding-block: 0 22px;
+  }
+  .pref-garland { position: absolute; right: 0; top: 0; width: 40%; pointer-events: none }
+  .pref-bauble { transform-box: fill-box; transform-origin: 50% 0; animation: pref-swing 3.2s ease-in-out infinite alternate }
+  .pref-bauble + .pref-bauble { animation-delay: -2s; animation-duration: 2.4s }
+  .pref-street {
+    display: block; position: relative; isolation: isolate;
+    height: auto; min-height: 215px; mask: none; pointer-events: none;
+  }
+  .pref-woods, .pref-snowbank { position: absolute; left: 0; bottom: 0; width: 100%; height: 100% }
+  .pref-woods { mask: linear-gradient(90deg, black 76%, transparent) }
+  .pref-portrait { position: absolute; bottom: 4%; animation: pref-rise .58s .1s var(--spring) backwards }
+  .pref-portrait:nth-of-type(1) { width: 46%; left: -4% }
+  .pref-portrait:nth-of-type(2) { width: 52%; left: 22%; animation-delay: .18s }
+  .pref-portrait:nth-of-type(3) { width: 39%; right: 0; animation-delay: .26s }
+  .pref-snowbank { height: 21%; bottom: -1px }
+  .pref-snowbank [fill]:not([fill=none]) { fill: var(--ivory) }
+  .pref-snowbank [stroke] { stroke: none }
+  .pref-surprise {
+    position: absolute; top: 1%; right: 8%; width: 14%; aspect-ratio: 1;
+    display: grid; place-items: center; transform: rotate(12deg);
+    background: #ffffffc9; border-radius: 50%;
+    animation: pref-pop .46s var(--spring);
+  }
+  .pref-surprise .pref-art { width: 77%; height: auto }
+
+  .pref-form { padding: 24px clamp(19px, 2.3vw, 32px) 18px; gap: clamp(16px, 2.6svh, 24px) }
+  .pref-heading, .pref-form legend {
+    color: var(--ink); font: 670 21px/1.1 var(--display); letter-spacing: -.025em;
+  }
+  .pref-form legend { margin-bottom: 11px }
+  .plain { color: var(--cranberry); font-weight: 610 }
+  .pref-heading .plain { padding-inline: 14px; min-height: 40px; border-radius: 24px; font-size: 15px }
+  .pref-heading .plain:hover { background: #fae9e5; text-decoration: none }
+  .pref-choices { gap: 12px }
+  .pref-choices button > svg:not(.pref-check) { width: 28px; height: 28px; stroke-width: 1.65; transition: transform .36s var(--spring) }
+  .pref-choices button:hover > svg:not(.pref-check) { transform: translateY(-2px) rotate(-8deg) }
+  .pref-choices.categories button > svg:not(.pref-check) { width: 22px; height: 22px }
+  .pref-choices button {
+    font-size: 16px;
+    font-weight: 620;
+    color: var(--ink);
+    min-height: 106px;
+    gap: 5px;
+    line-height: 1.2;
+    background: transparent;
+    border-radius: 20px;
+  }
+
+  .pref-choices.categories { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px }
+  .pref-choices.categories button {
+    padding: 5px 0; min-height: 82px; font-size: clamp(11px, 1.35vw, 13px);
+    flex-direction: column; border-radius: 13px; letter-spacing: -.025em;
+  }
+
+  .pref-choices button:hover { background: #f8efe6 }
+
+  .pref-choices button[aria-pressed=true] {
+    background: #e3f2e8; color: var(--pine);
+  }
+  .pref-choices button[aria-pressed=true] > svg { animation: pref-pop .36s var(--spring) }
+  .pref-choices button > .pref-check {
+    top: 5px; right: 5px; width: 19px; height: 19px; border-radius: 50%;
+    background: var(--pine); color: white; stroke-width: 3; padding: 3px;
+  }
+  .categories button > .pref-check { width: 16px; height: 16px; top: 1px; right: 1px; padding: 2px }
+  .pref-used {
+    min-height: 42px; width: fit-content; font-weight: 560;
+  }
+  .pref-used > span::first-letter { text-transform: uppercase }
+  .pref-used input {
+    appearance: none; width: 45px; height: 26px; padding: 3px; border: 0;
+    border-radius: 30px; background: #8e7c77; cursor: pointer; transition: background .2s;
+  }
+  .pref-used input::before {
+    content: ''; display: block; height: 100%; aspect-ratio: 1; border-radius: 50%;
+    background: white; transition: transform .32s var(--spring);
+  }
+  .pref-used input:checked { background: var(--pine) }
+  .pref-used input:checked::before { transform: translateX(19px) }
+  .pref-actions { gap: 9px }
+  .pref-save {
+    background: var(--pine);
+    min-height: 54px; font-weight: 640; font-size: 17px; border-radius: 28px;
+  }
+  .pref-save svg { color: #ffda7c; stroke-width: 2.8 }
+  .pref-save:hover { background: #096f4f }
+  :is(.pref-save, .pref-choices button):active:enabled { transform: scale(.97) }
+}
+@keyframes pref-swing { from { transform: rotate(-5deg) } to { transform: rotate(6deg) } }
+@keyframes pref-rise { from { opacity: 0; transform: translateY(28px) } }
+@keyframes pref-pop { from { opacity: 0; transform: rotate(-24deg) scale(.64) } }
+
+@media (max-width: 760px) {
+  .preferences[data-season=winter] {
+    .pref-start {
+      grid-template-columns: 46% 54%;
+      grid-template-rows: auto 1fr auto;
+      padding-top: 12px;
+    }
+    .pref-start .brand { grid-column: 1/-1; font-size: 19px; margin-bottom: 8px }
+    .pref-garland { display: none }
+    .pref-welcome { align-self: center; padding: 0 0 14px 16px; margin: 0; z-index: 1 }
+    .pref-start .pref-welcome h2 { font-size: clamp(20px,6.15vw,32px); line-height: 1.02 }
+    .pref-street { min-height: 0; aspect-ratio: 1.8 }
+    .pref-woods { mask: linear-gradient(90deg, transparent, black 20%) }
+    .pref-surprise { top: -19%; left: 11%; width: 16% }
+    .pref-snowbank { height: 14%; left: auto; right: 0; width: min(94vw, 500px) }
+    .pref-portrait { bottom: -4% }
+    .pref-start > p {
+      grid-column: 1/-1; padding: 4px 16px 0;
+      font-size: 13px; text-wrap: balance;
+    }
+    .pref-form { padding: 16px; gap: 16px }
+    .pref-heading { top: 8px; right: 9px }
+    .pref-heading .plain { min-height: 40px }
+    .pref-form legend { font-size: 17px; margin-bottom: 9px }
+    .pref-choices { gap: 9px }
+    .pref-choices button { min-height: 79px; font-size: 14px; gap: 2px; border-radius: 13px }
+
+    .pref-choices.categories { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 10px 7px }
+    .pref-choices.categories button {
+      grid-column: span 2; min-height: 60px; padding: 4px 0; font-size: 13px;
+    }
+    .pref-choices.categories button:nth-child(n+4) { grid-column: span 3; flex-direction: row; gap: 8px; min-height: 46px }
+
+    .pref-choices button > .pref-check { width: 16px; height: 16px; padding: 2px }
+    .pref-save { min-height: 48px; font-size: 16px }
+    .pref-actions { gap: 7px }
+  }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .preferences[data-season=winter] {
+    .pref-form { padding: 9px 12px 7px; gap: 9px }
+    .pref-start .brand { font-size: 17px; padding-inline: 14px; margin-bottom: 12px }
+    .pref-start > p { font-size: 12px; padding-top: 6px }
+    .pref-welcome { padding-left: 12px }
+    .pref-street { width: min(100%, 164px); justify-self: end }
+    .pref-portrait { max-width: 98px }
+    .pref-choices button { min-height: 64px }
+
+    .pref-choices.categories button { min-height: 51px }
+    .pref-choices.categories button:nth-child(n+4) { min-height: 44px }
+
+    .pref-form legend { font-size: 15px; margin-bottom: 7px }
+    .pref-actions { gap: 4px }
+    .pref-actions .plain { min-height: 38px }
+    .pref-save { min-height: 44px; padding-block: 8px }
+    .pref-used { min-height: 38px }
+  }
+}
+@media (forced-colors: active) {
+  .preferences[data-season=winter] .pref-used input { appearance: auto; width: 22px; height: 22px; padding: 0 }
+  .preferences[data-season=winter] .pref-used input::before { display: none }
+  .preferences button[aria-pressed=true] { border: 2px solid Highlight }
+}
+.preferences[data-paused=true], .preferences[data-paused=true]::backdrop,
+.preferences[data-paused=true] *, .preferences[data-paused=true] *::before {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .preferences, .preferences::backdrop, .preferences *, .preferences *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

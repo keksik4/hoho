@@ -17,16 +17,21 @@ test('wolna prośba nie akceptuje kwoty dodanej przez model', async t => {
   const user = registry.open().session;
   const agent = shop(registry, async () => ({ action: 'buy', productId: 'headphones', amountPLN: '400',
     deliveryDays: 1, recommendation: 'proceed', concerns: [] }));
+  const before = agent.snapshot(user).wallet;
   const ask = (message: string) => agent.ask(user, { message, intent: { kind: 'assist' } });
   assert.equal((await ask('Kup słuchawki do 200 zł')).evidence.reason, 'CLARIFY');
   for (const other of ['słuchawki 400 EUR', 'słuchawki ABC400', 'słuchawki za -400 zł',
     'słuchawki 400 dni', 'słuchawki za €400', 'słuchawki za 400,50 zł']) {
     assert.equal((await ask(other)).evidence.reason, 'CLARIFY', other);
   }
-  const proposal = (await ask('Znajdź słuchawki do 400 zł na jutro')).proposal;
-  assert.equal(proposal?.priceGrosz, 38_900);
-  assert.equal(proposal?.deal?.merchant, 'Metro');
-  assert.equal(agent.snapshot(user).wallet.balanceGrosz, 60_000);
+  const result = await ask('Znajdź słuchawki do 400 zł na jutro');
+  assert.equal(result.proposal, undefined);
+  assert.equal(result.evidence.reason, 'CATALOG_MATCH');
+  assert.equal(result.catalog?.limitGrosz, 40_000);
+  assert.ok(result.catalog?.items.every(p => p.offers.some(o => o.priceGrosz <= 40_000)));
+  assert.ok(result.signals.some(s => s.includes('Termin dostawy')));
+  assert.deepEqual(agent.snapshot(user).wallet, before);
+  assert.deepEqual(agent.snapshot(user).receipts, []);
 });
 
 test('adresat i oznaczenie karty nie mogą pochodzić wyłącznie od modelu', async t => {
@@ -44,7 +49,7 @@ test('adresat i oznaczenie karty nie mogą pochodzić wyłącznie od modelu', as
   assert.equal((await ask('Daj Oli kartę G200 wartą 50 zł')).proposal, undefined);
   const gift = await ask('Oddaj kartę 50 zł Oli, drugą zostaw u mnie.');
   assert.equal(agent.resolve(user, gift.proposal!.id, 'confirm').evidence.reason, 'TRANSFERRED');
-  assert.deepEqual(agent.snapshot(user).wallet.items.map(i => i.id), ['G200']);
+  assert.deepEqual(agent.snapshot(user).wallet.items.map(i => i.id), ['G200', 'G080', 'G030', 'G040']);
   const ola = registry.switchTo(user, 'ola').session;
   assert.deepEqual(agent.snapshot(ola).wallet.items.map(i => [i.id, i.version]), [['G050', 2]]);
 });
@@ -72,7 +77,7 @@ test('próg wartości wybiera tylko kartę właściciela, a nie zamówienie lub 
   assert.deepEqual(result.proposal?.intent, { kind: 'transfer', recipient: 'ola', itemId: 'G200' });
   assert.equal(agent.resolve(user, result.proposal!.id, 'confirm').decision, 'allow');
   assert.equal((await ask()).evidence.reason, 'CLARIFY');
-  assert.deepEqual(agent.snapshot(user).wallet.items.map(i => i.id), ['G050']);
+  assert.deepEqual(agent.snapshot(user).wallet.items.map(i => i.id), ['G050', 'G080', 'G030', 'G040']);
 });
 
 test('obca wiadomość bez dokumentu nie otrzymuje potwierdzenia pod innym numerem', async t => {

@@ -1,0 +1,62 @@
+.offer-screening, .offer-report > section { --verdict: var(--pine, #136448) }
+.offer-screening[data-status=review], .offer-report > [data-status=review] { --verdict: #8d510e }
+.offer-screening[data-status=blocked], .offer-report > :is([data-status=blocked],.offer-example) {
+  --verdict: var(--cranberry, #a32837);
+}
+button.offer-screening {
+  justify-self: start;
+  justify-content: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  gap: 5px;
+  border-radius: 6px;
+  color: var(--verdict);
+  font-size: 13px;
+  font-weight: 690;
+  line-height: 1.24;
+  text-align: left;
+  text-wrap: balance;
+}
+.offer-screening svg { width: 16px; height: 16px; stroke-width: 2.2 }
+.offer-screening:is(:hover,:focus-visible) span { text-decoration: underline; text-underline-offset: .22em }
+dialog:has(> .offer-report) { width: min(94vw, 556px); padding: clamp(16px, 4vw, 25px); text-align: left }
+.offer-report { display: grid; margin-top: 16px; gap: 17px; font-size: 15px; line-height: 1.4 }
+.offer-report > section { display: grid; gap: 8px; min-width: 0 }
+.offer-report > section h3 { font: 680 18px/1.18 var(--display); color: var(--verdict); letter-spacing: -.025em }
+.offer-report h3 svg { width: 20px; height: 20px }
+.offer-report p { color: var(--body) }
+.offer-report summary { color: var(--verdict); font-size: 14px; font-weight: 675; padding: 6px 0 }
+.offer-report .checks { gap: 0; margin-top: 0 }
+.offer-report .check {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.12fr);
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 7px 0;
+  background: none;
+  border-radius: 0;
+}
+.offer-report .check + .check { border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent) }
+.offer-report .check dt { align-items: flex-start; line-height: 1.35 }
+.offer-report .check dt svg { margin-top: 1px }
+.offer-report .check dd { margin: 0; font-size: 14px; font-weight: 540 }
+.offer-report .check b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.offer-example {
+  padding: 15px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--verdict) 5%, white);
+}
+.offer-example blockquote { margin: 1px 0; font-weight: 620; overflow-wrap: anywhere }
+.offer-example p { font-size: 14px }
+@media (max-width: 480px) {
+  .offer-report .check { grid-template-columns: minmax(0, 1fr) }
+  .offer-report .check dd { margin-left: 23px }
+  .offer-example { padding: 13px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .offer-screening svg { transition: transform .32s var(--spring) }
+  .app:not(.paused) .offer-screening:is(:hover,:focus-visible) svg { transform: rotate(-10deg) scale(1.1) }
+  .app:not(.paused) .offer-example { animation: appear .32s .09s var(--ease) backwards }
+}

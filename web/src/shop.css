@@ -1,0 +1,259 @@
+/* The assistant, the product and the payment share the same page. */
+.app .surface, .app .surface:focus-within, .app .wallet-shell, .app .scene-box {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.app .surface, .app[data-inside=true] .surface, .app[data-example=home][data-result] .surface {
+  padding: 0;
+  border-radius: 0;
+}
+.app .wallet-title { padding-inline: 0; padding-block: 0 }
+.app .wallet-pocket, .app .wallet[data-compact=true] .wallet-pocket { padding-inline: 0; padding-bottom: 0 }
+.app .wallet[data-compact=true] .wallet-title { padding: 0 }
+.app .scene-box { max-width: none }
+.app .wallet-history { padding-inline: 4px; background: transparent }
+.task-field { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--gap) }
+.app .entry > .task-field > .request-actions > .action:only-child { width: 100% }
+.app:not([data-inside=true]) .workspace .surface { grid-template-rows: 1fr; min-width: 0 }
+.app:not([data-inside=true]) .trade > .task, .app:not([data-inside=true]) .trade > .consent { align-content: center }
+.app .wallet-detail { gap: 12px }
+.app[data-example=home][data-view=task] .desk:not(:has(.wallet)) { grid-template-columns: minmax(0,1fr) }
+.app[data-example=home][data-view=task] .desk:not(:has(.wallet)) .support { display: none }
+.app[data-example=home][data-view=task]:not([data-inside=true]) main { max-width: 930px }
+.app[data-example=home][data-view=task] .street-view { mask-image: radial-gradient(ellipse 52% 66% at center, black 68%, transparent) }
+
+/* On entry the snowy street extends across the window, below one central prompt. */
+.app[data-view=front][data-inside=false] { padding-bottom: 0 }
+.app[data-view=front][data-inside=false][data-example=home][data-step=assist]:not([data-result]) main { margin-top: 0 }
+.app[data-view=front][data-inside=false] .user-view {
+  min-height: calc(100svh - var(--bar));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: clamp(32px,7.3svh,98px);
+}
+.app[data-view=front][data-inside=false] :is(.welcome,.desk) { display: contents }
+.app[data-view=front][data-inside=false] .support { display: none }
+.app[data-view=front][data-inside=false] .workspace {
+  width: min(815px,100%); max-width: none; order: 2; z-index: 1;
+  margin-top: clamp(29px,5.6svh,58px);
+}
+.app[data-view=front][data-inside=false] .hello { order: 1; text-align: center; place-items: center; gap: 8px; max-width: 100%; padding: 0 }
+.app[data-view=front][data-inside=false] .hello h1 { font-size: clamp(42px,5.55cqi,79px); line-height: 1.05; letter-spacing: -.055em }
+.app[data-view=front][data-inside=false] .hello p { max-width: none; font-size: 15px }
+.hello .winter-title:has(+ .start-hint) { padding-bottom: .23em }
+.hello .start-hint { text-wrap: balance }
+@media (max-width: 879px) {
+  .app[data-view=front], .app[data-view=events] { --bar: 99px }
+}
+@media (max-height: 640px) {
+  .app[data-view=front][data-inside=false] .user-view { padding-top: 15px }
+  .app[data-view=front][data-inside=false] .workspace { margin-top: 16px }
+  .app[data-view=front][data-inside=false] .street-view { flex-basis: 135px }
+}
+.app[data-view=front][data-inside=false][data-step=assist]:not([data-result]) .surface { min-height: 0 }
+.app[data-view=front][data-inside=false] .street-view {
+  order: 3; width: 100vw; flex: 1 0 clamp(184px,29svh,380px); align-self: center;
+  max-height: 47svh; border-radius: 0; margin-top: auto;
+  mask-image: linear-gradient(transparent 0, #0002 8%, #000b 21%, black 31%);
+}
+.app[data-view=front] .street-view .agent-journey { position: absolute; inset: 0; border-radius: 0 }
+.app[data-view=front] .street-view .thought { top: 21%; height: 17% }
+.app[data-view=front][data-inside=false] .trade > .prompt { gap: clamp(16px,3.8svh,28px) }
+.app[data-inside=true][data-example=home][data-step=assist]:not([data-result]) main { margin-top: 18px }
+.app[data-inside=true] .monitor-body { max-height: calc(100svh - var(--bar) - 48px) }
+.app .desk { align-items: stretch }
+.app[data-inside=true] .desk { gap: 0 }
+.app .support:empty { display: none }
+
+.query-field {
+  min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px 18px; align-items: center;
+  border: 1px solid var(--line); padding: 18px 19px 16px;
+  background: white; border-radius: 25px; box-shadow: 0 16px 46px -20px #44171420, 0 2px 6px #44171408;
+  transition: box-shadow .22s, border-color .2s, transform .34s var(--spring);
+}
+.query-field:focus-within { border-color: color-mix(in srgb,var(--blue) 46%,#fff); box-shadow: 0 7px 26px -8px color-mix(in srgb,var(--blue) 15%,transparent); transform: translateY(-2px) }
+.query-field > .composer, .query-field > .people-limit { grid-column: 1 / -1 }
+.prompt .query-field .composer { padding: 2px 4px; background: none }
+.prompt .query-field .composer textarea { min-height: 2.45em; font-size: clamp(17px,1.8cqi,22px) }
+.who-line, .chosen-people, .who-avatars, .who-picker { display: flex; align-items: center }
+.who-line { justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.who-picker { position: relative; margin-left: auto; border-radius: 99px }
+.who-picker .family-plus { margin: 0; min-height: 43px; padding: 5px 10px; background: #edf2ff; transition: background .22s, transform .38s var(--spring) }
+.who-picker[data-selected=false] .family-plus { padding-left: 82px }
+.who-picker[data-selected=false] .family-plus::before { content: attr(data-label); font-weight: 660; font-size: 15px; padding: 0 8px 0 4px }
+.who-picker .family-plus:hover { background: #e4ecff }
+.who-avatars { position: absolute; left: 9px; pointer-events: none; isolation: isolate; z-index: 1 }
+.who-avatars > span { display: block; width: 31px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px #fff; transition: transform .38s var(--spring) }
+.who-avatars > span + span { margin-left: -10px }
+.who-picker:hover .who-avatars > span { transform: translateY(-4px) rotate(-8deg) }
+.who-picker:hover .who-avatars > span:nth-child(2) { transform: translateY(-8px); transition-delay: .04s }
+.who-picker:hover .who-avatars > span:nth-child(3) { transform: translateY(-4px) rotate(8deg); transition-delay: .08s }
+.chosen-people { gap: 6px; flex-wrap: wrap }
+.chosen-person { max-width: 100%; border: 1px solid var(--line); padding: 5px 10px; border-radius: 30px; background: white; font-size: 14px; min-height: 34px }
+.chosen-person span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 18ch }
+.chosen-person svg { width: 15px }
+.people-limit { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px }
+.who-line .return-search { font-size: 14px }
+.query-field .meter { margin-block: 11px }
+
+.app .trade > .prompt .request-actions .action { width: auto; min-width: 139px; padding-inline: 21px; --diam: 46px; gap: 13px; font-size: 16px; border-radius: 99px }
+.app .prompt .catalog { border: 0; margin: 0 auto; padding: 0; gap: clamp(8px,2.1cqi,30px); width: fit-content; max-width: 100%; align-items: center }
+.app .prompt .catalog-item {
+  display: flex; flex-direction: row; min-width: 0; background: none; flex: 0 1 auto; color: var(--body);
+  padding: 5px 8px; border: 0; font-size: 15px; gap: 8px; font-weight: 580;
+}
+.app .prompt .catalog-item:hover { color: var(--blue) }
+.app .prompt .catalog-item svg { width: 20px; height: 20px; stroke-width: 1.7; color: var(--blue); transition: transform .3s var(--spring) }
+.app .prompt .catalog-item:hover svg { transform: translateY(-3px) }
+@container (max-width: 625px) {
+  .app .prompt .catalog-item { flex-direction: column; font-size: 13px; padding: 2px 3px; gap: 4px }
+}
+.who-line .filter-button { border: 0; background: none; gap: 6px; min-height: 39px; color: var(--body) }
+.who-line .filter-button svg { width: 20px; height: 20px }
+.who-line .filter-button:is(:hover,[data-filtered=true]) { background: var(--paper); color: var(--blue) }
+.who-picker[data-selected=false] .family-plus { border-color: transparent; padding-left: 82px }
+.app .query-field:has(.people-limit) { gap: 8px 17px }
+.app .who-line .family-plus { white-space: nowrap }
+.app .who-picker .family-plus svg { width: 18px; height: 18px }
+
+.journey-guest {
+  position: absolute; bottom: 7%; right: 9%; height: 72%; aspect-ratio: 1;
+  display: block; pointer-events: none;
+  animation: appear .5s var(--spring) backwards;
+}
+[data-view=front] .journey-guest { left: 55%; right: auto; height: 55%; bottom: 13% }
+.journey-guest.guest-ola { height: 48%; right: 3%; bottom: 8% }
+.chosen-person .person-photo { width: 29px; height: 29px; display: block; border-radius: 50%; overflow: hidden; margin-left: -5px; background: var(--paper) }
+.store-preview svg.lucide-external-link, .wallet-panel svg.lucide-external-link { display: none }
+
+/* Let a purchase be the page. A different visual stays on the left through consent. */
+.app[data-view=product][data-inside=false] main { width: min(1190px,91vw); margin-top: clamp(20px,4svh,60px) }
+.app[data-view=product][data-inside=false] .desk {
+  grid-template-columns: minmax(0, .94fr) minmax(0,1.06fr);
+  column-gap: clamp(34px,5.2cqi,83px); align-items: center;
+  min-height: calc(100svh - var(--bar) - 2 * clamp(20px,4svh,60px));
+}
+.app[data-view=product][data-inside=false] .workspace { grid-area: 1 / 2; display: block }
+.app[data-view=product][data-inside=false] .support { grid-area: 1 / 1; align-content: center; grid-template-rows: auto auto; gap: 18px }
+.app[data-view=product] .wallet-title { display: none }
+.app[data-view=product] .wallet { max-width: 450px; width: 94%; margin-inline: auto }
+.app[data-view=product] .wallet .wallet-pocket { padding: 0 }
+.app[data-view=product] .wallet .wallet-pocket:has(.wallet-orders) .wallet-gifts { display: none }
+.app[data-view=product] .support:has(.wallet-orders) .wallet .wallet-gifts:has([data-match]) { display: grid }
+.app .store-photo { margin: 0; min-width: 0; display: grid; justify-items: center; gap: 12px }
+.store-photo .photo-open { width: 100%; height: var(--stage-size,48svh); background: white; padding: clamp(12px,2.1cqi,26px); border-radius: 26px; position: relative; cursor: zoom-in; min-height: 182px }
+.store-photo img { width: 100%; height: 100%; object-fit: contain }
+.store-photo .photo-open img { transition: transform .6s var(--spring); animation: appear .45s var(--ease) backwards }
+.store-photo .photo-open:hover img { transform: scale(1.035) }
+.store-photo .photo-open svg { position: absolute; right: 3%; bottom: 4%; color: var(--body) }
+.store-photo dialog { width: min(94vw,800px) }
+.store-photo dialog img { height: min(65svh,650px) }
+.store-photo figcaption { color: var(--body); font-size: 14px }
+.store-photo figcaption a { color: inherit; text-underline-offset: 3px }
+.photo-unavailable { color: var(--body); align-content: center; min-height: 190px }
+.photo-unavailable svg { width: 28px; height: 28px }
+.app .user-view :is(.catalog-photo,.gift-thumbnail,.reference-photo) { background: white }
+.app .user-view :is(.catalog-photo,.gift-thumbnail,.reference-photo) img { mix-blend-mode: normal }
+.app[data-view=product] .support { --stage-size: clamp(210px,50svh,545px) }
+.app[data-view=product] .support:has(.delivery-scene) { --stage-size: min(49vw,33svh); gap: 12px; grid-template-rows: auto auto }
+.delivery-scene { height: min(39vw,24svh,226px); border-radius: 22px; overflow: hidden }
+.app[data-inside=false][data-view=results] main { width: min(1120px,91vw); margin-top: clamp(16px,3svh,54px) }
+.app[data-view=results] .desk { grid-template-columns: minmax(0,1fr) }
+.app[data-view=results] .street-view { mask-image: radial-gradient(ellipse 54% 66% at center, black 68%, transparent); height: clamp(110px,21svh,215px) }
+.app[data-inside=false][data-view=results] .welcome { grid-template-columns: 1fr 1.08fr; gap: 10px; min-height: 0; margin-bottom: 16px }
+.app[data-inside=false][data-view=results] .hello h1 { font-size: clamp(29px,4.1cqi,54px) }
+.app[data-inside=false][data-view=results] .results-heading { margin-top: -48px; align-self: end; justify-content: start }
+.app[data-inside=false][data-view=results] .results-heading h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+.app .workspace .trade .verification { align-content: space-between }
+.app[data-example=transfer] .support { align-content: center }
+.app .workspace .entry .task-title { min-height: 0 }
+.app[data-example=home] .entry .task-title:has(h2:only-child) { display: none }
+@media (min-width: 880px) {
+  .app[data-example=transfer][data-inside=false] .desk, .app[data-example=verify][data-inside=false] .desk { align-items: stretch; min-height: min(76svh,690px) }
+  .app[data-example=verify] .support { grid-template-rows: minmax(0,1fr) auto auto; align-items: stretch }
+  .app[data-example=verify] .support .scene-box { height: 100%; max-height: 42svh }
+  .app[data-inside=false] .scene-box { border-radius: 22px }
+  .app[data-example=transfer] .scene-box { width: 100%; height: clamp(196px,38svh,350px); mask-image: radial-gradient(ellipse 57% 64% at center,black 70%,transparent) }
+  .app[data-example=home][data-inside=false][data-step=assist][data-view=product] main { margin-top: clamp(20px,4svh,54px) }
+}
+@media (min-width: 880px) and (max-height:690px) {
+  .app[data-view=front][data-inside=false] .user-view { padding-top: 4.3svh }
+  .app[data-view=front][data-inside=false] .workspace { margin-top: 26px }
+  .app[data-view=front][data-inside=false] .trade > .prompt { gap: 12px }
+  .app[data-view=front][data-inside=false] .hello h1 { font-size: clamp(38px,5cqi,58px) }
+  .app[data-view=product][data-inside=false] main { margin-top: 12px }
+  .app[data-view=product][data-inside=false] .desk { min-height: calc(100svh - var(--bar) - 24px); gap: 26px }
+  .app[data-view=product] .support { --stage-size: 43svh }
+  .app[data-view=product] .support:has(.wallet-orders) { --stage-size: 36svh }
+}
+@container view (max-width: 800px) {
+  .app[data-view=product][data-inside=false] .desk { grid-template-columns: minmax(0,1fr); align-content: start; gap: 12px }
+  .app[data-view=product][data-inside=false] .workspace { grid-area: 2/1 }
+  .app[data-view=product][data-inside=false] .support { grid-area: 1/1; gap: 8px }
+  .app[data-view=product] .support { --stage-size: min(61vw,32svh) }
+  .app[data-view=product] .support:has(.product-stage,.store-photo) .wallet:not(:has(.wallet-orders)) { display: none }
+  .app[data-example=home] .desk .workspace { max-width: 100% }
+  .app[data-inside=true] .desk { gap: 8px }
+}
+@container view (max-width:620px) {
+  .query-field { gap: 8px; padding: 15px 12px; border-radius: 22px }
+  .app .trade > .prompt .request-actions .action { min-width: 110px; padding-inline: 12px; gap: 6px }
+  .app .trade > .prompt .query-field[data-personal=true] .request-actions .action { font-size: 14px; min-width: 100px }
+  .who-line .filter-button { font-size: 13px }
+  .app[data-view=results][data-inside=false] .welcome { grid-template-columns: 1fr; gap: 0 }
+  .app[data-view=results][data-inside=false] .hello h1 { font-size: 28px }
+  .app[data-view=results][data-inside=false] .street-view { grid-row: 1; height: 100px; margin-bottom: 11px }
+  .app[data-view=results][data-inside=false] .results-heading { margin-top: -12px; justify-content: center }
+}
+@container view (max-width:490px) {
+  .app[data-view=front][data-inside=false] .user-view { padding-top: clamp(24px,6svh,54px) }
+  .app[data-view=front][data-inside=false] .hello h1 { font-size: clamp(35px,10.8cqi,48px); text-wrap: balance; max-width: 14ch }
+  .app[data-view=front][data-inside=false] .workspace { margin-top: 25px }
+  .app[data-view=front][data-inside=false] .street-view { flex-basis: clamp(162px,26svh,282px) }
+  .app[data-view=front][data-inside=false] .trade > .prompt { gap: 14px }
+  .app .query-field { grid-template-columns: minmax(0,1fr); padding: 12px }
+  .app .trade > .prompt .request-actions .action { width: 100%; --diam: 43px }
+  .app .prompt .catalog { width: 100%; gap: 4px }
+  .app .prompt .catalog-item { font-size: clamp(10.5px,3.15cqi,14px) }
+
+}
+@container view (max-width:540px) {
+  .app .prompt .query-field { padding: 8px; gap: 4px }
+  .who-picker[data-selected=false] .family-plus { padding-left: 63px }
+  .who-avatars > span { width: 24px }
+  .who-avatars > span + span { margin-left: -8px }
+  .who-line { gap: 3px }
+  .who-line .filter-button { font-size: 13px; padding: 4px 8px }
+  .who-picker[data-selected=false] .family-plus::before { font-size: 14px; padding-inline: 3px }
+  .app .prompt .catalog { gap: 4px }
+  .app .prompt .catalog-item { min-height: 49px; font-size: 11px }
+}
+@container view (max-width:363px) {
+  .who-line .filter-button { width: 38px; gap: 0; font-size: 0 }
+  .who-line .return-search { font-size: 0; gap: 0; min-width: 36px }
+  .who-line .return-search svg { width: 21px }
+  .who-line .filter-button[data-filtered=true] { border-color: currentColor }
+  .app .prompt .catalog-item { font-size: 10.5px }
+}
+
+.app[data-view=negotiation] .user-view .desk { display: block }
+.app[data-view=negotiation] .user-view .support { display: none }
+.app[data-view=negotiation] .user-view .surface { border: 0; padding: 0; box-shadow: none }
+.app[data-view=negotiation] main { margin-top: clamp(14px, 3svh, 36px) }
+.examples .example-gift { justify-self: center; color: var(--blue); font-size: 15px }
+.examples .example-gift svg:last-child { width: 14px; fill: currentColor }
+
+/* Make room for the first-run guide within the same viewport as the town. */
+.app[data-view=front][data-inside=false] .user-view:has(.gift-coach) {
+  padding-top: clamp(14px,calc(10svh - 44px),72px);
+}
+.app[data-view=front][data-inside=false] .workspace:has(.gift-coach) { margin-top: clamp(12px,2.5svh,32px) }
+.app[data-view=front][data-inside=false] .user-view:has(.gift-coach) .street-view {
+  flex: 1 0 0px; min-height: clamp(110px,calc(42svh - 212px),220px);
+}
+@media (max-height: 680px) {
+  .app[data-view=front][data-inside=false] .workspace:has(.gift-coach) .trade > .prompt { gap: 6px }
+}

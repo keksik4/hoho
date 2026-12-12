@@ -5,6 +5,7 @@ import { api } from '../api/http.ts';
 import { Registry } from '../api/repository.ts';
 import { shop, protections } from '../api/service.ts';
 import { loadSite } from '../api/site.ts';
+import { closeOnSignal } from '../api/trace.ts';
 
 // This entrypoint is never imported by the demo. No client or HTTP setting can disable policy.
 const [port, without] = process.argv.slice(2);
@@ -46,11 +47,10 @@ switch (without) {
     break;
   default: throw new Error('Unknown control');
 }
-const server = api(registry, shop(registry, agent, guards), loadSite());
+const service = shop(registry, agent, guards);
+const server = api(registry, service, loadSite());
 server.once('listening', () => record({
   kind: 'start', model, without: without ?? null, scriptedVerification: without === 'ownership',
 }));
 server.listen(Number(port), '127.0.0.1');
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => server.close(() => { registry.close(); budget.close(); }));
-}
+closeOnSignal(server, service.traces, () => { registry.close(); budget.close(); });

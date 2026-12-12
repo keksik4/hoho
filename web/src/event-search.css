@@ -1,0 +1,185 @@
+.app[data-view=events] { padding-bottom: 12px }
+.app[data-view=events] main { margin-top: clamp(12px, 2.5svh, 36px) }
+.app[data-view=events] .desk { display: block }
+.app[data-view=events] .support { display: none }
+.app[data-view=events] .bench > .user-view { min-width: 0 }
+.app[data-view=events][data-inside=false] main { width: min(94vw, 1040px) }
+.app[data-view=events]:has(.event-finder[data-idle=true]) { padding-bottom: 0 }
+.event-finder {
+  --fir: var(--pine,#17604b);
+  --wine: var(--cranberry,var(--blue));
+  --line-faint: color-mix(in srgb,var(--ink) 12%,transparent);
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  width: min(100%, 930px);
+  margin-inline: auto;
+  align-content: start;
+  gap: clamp(10px,2svh,22px);
+  font-size: 15px;
+}
+.event-finder :is(header,.event-results,.ticket-book,.resale-view,.resale-result,.resale-options,.ticket-row,.resale-summary) {
+  animation: appear .5s var(--ease) backwards;
+}
+.event-finder button { touch-action: manipulation }
+.ticket-tools, .ticket-tools span, .event-options, .event-heading p, .ticket-hint, .market-switch,
+.selected-seat, .reservation-line, .hold-clock, .resale-result p, .resale-actions { display: flex; align-items: center; gap: 8px }
+.ticket-tools { justify-content: space-between; color: var(--fir); font-size: 14px; font-weight: 610 }
+.event-finder .plain { min-height: 38px; padding: 5px 8px; color: var(--body); font-weight: 570; font-size: 14px }
+.event-finder .plain:hover { color: var(--wine); background: color-mix(in srgb,var(--wine) 5%,transparent); text-decoration: none }
+.ticket-tools svg, .event-finder .plain svg, .event-options svg, .ticket-hint svg, .reservation-line svg, .event-heading p svg {
+  width: 18px; height: 18px; flex: none;
+}
+.event-intro { text-align: center; text-wrap: balance; display: grid; gap: 7px }
+.event-intro h1, .event-heading h1 { font-size: clamp(32px,4cqi,47px); letter-spacing: -.05em }
+.event-intro em { font-style: normal; color: var(--wine) }
+.event-intro p { font-size: 14px; color: var(--body) }
+.event-finder[data-idle=true] .event-intro { margin-block: clamp(8px,3.8svh,70px) clamp(10px,2svh,42px) }
+.event-finder[data-idle=true] .event-intro h1 { font-size: clamp(44px,7cqi,82px); line-height: 1.05 }
+.events-form {
+  display: grid;
+  grid-template-columns: minmax(0,1.35fr) minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 12px 9px;
+  background: white;
+  border-radius: 27px;
+  box-shadow: 0 0 0 1px var(--line-faint),0 6px 12px #682c2a05,0 16px 50px -27px #62212948;
+  transition: box-shadow .22s;
+}
+.events-form:focus-within { box-shadow: 0 0 0 1px color-mix(in srgb,var(--wine) 40%,transparent),0 18px 48px -29px #6423375e }
+.events-form label { display: grid; gap: 2px 12px; grid-template-columns: auto minmax(0,1fr); align-items: center; padding-inline: 16px }
+.events-form label + label { border-left: 1px solid var(--line-faint) }
+.events-form label svg { color: var(--body); width: 22px; grid-row: span 2 }
+.events-form label:focus-within svg { color: var(--wine) }
+.events-form label span { font-size: 12px; font-weight: 710 }
+.events-form input { width: 100%; min-width: 0; border: 0; outline: 0; box-shadow: none; padding: 0; font-size: 17px; height: 26px; background: transparent }
+.events-form input::placeholder { color: var(--body); opacity: .9 }
+.events-form .action { width: fit-content; --diam: 52px; border-radius: 18px; gap: 12px; padding-inline: 24px; font-size: 16px }
+.event-options { justify-content: center; gap: 6px clamp(4px,1.2cqi,19px); flex-wrap: wrap }
+.event-options button { min-height: 38px; font-size: 14px; font-weight: 560; padding: 6px 10px; gap: 7px; color: var(--body); border-radius: 30px }
+.event-options button svg { stroke-width: 1.75; transition: transform .42s var(--spring) }
+.event-options button:is(:hover,[aria-pressed=true]) { background: white; color: var(--wine); box-shadow: inset 0 0 0 1px var(--line-faint) }
+.event-options button[aria-pressed=true] { color: white; background: var(--wine) }
+.event-options button:hover svg { transform: translateY(-2px) rotate(-8deg) }
+.event-options .resale-filter { color: var(--fir); background: color-mix(in srgb,var(--fir) 7%,white) }
+.market-switch { justify-content: center }
+.market-switch button.plain { font-size: 13px; font-weight: 560; min-height: 34px }
+.market-switch button svg { width: 15px }
+.event-street {
+  justify-self: center; height: clamp(180px,30svh,370px); width: 100vw; overflow: hidden; position: relative; z-index: -1;
+  mask-image: linear-gradient(transparent,black 19%);
+}
+.event-finder[data-idle=true] { min-height: calc(100svh - var(--bar) - clamp(12px,2.5svh,36px)); align-content: stretch; grid-template-rows: auto auto auto auto auto minmax(160px,1fr) }
+.event-finder[data-idle=true] .event-street { height: 100%; align-self: end; max-height: min(46svh,61vw) }
+.app[data-inside=true] .event-street { width: 100%; border-radius: 24px }
+.event-street .agent-journey { position: absolute; inset: 0; border-radius: 0 }
+.event-results, .resale-view, .resale-options, .resale-summary, .resale-result, .ticket-book {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; align-content: start;
+}
+.event-results, .resale-view, .ticket-book { width: min(100%, 800px); margin-inline: auto }
+.event-results h2, .resale-options h2 { font-size: 20px; margin-bottom: 3px }
+.ticket-row {
+  display: flex; width: 100%; gap: clamp(8px,1.8cqi,20px); align-items: center; text-align: left;
+  border-radius: 14px; color: inherit; text-decoration: none; padding: 8px 14px;
+  min-height: 54px; position: relative; font-weight: 520; transition: background .25s, transform .32s var(--spring);
+}
+.ticket-row::before { content: ''; position: absolute; top: -5px; inset-inline: 14px; border-top: 1px solid var(--line-faint); pointer-events: none }
+.ticket-row:first-of-type::before { display: none }
+.ticket-row:nth-child(3) { animation-delay: .055s }
+.ticket-row:nth-child(4) { animation-delay: .11s }
+.ticket-row:nth-child(n+5) { animation-delay: .16s }
+.ticket-row:is(:hover,:focus-visible) { background: white; color: var(--wine) }
+.ticket-row .lucide-chevron-right { transition: transform .24s var(--ease) }
+.ticket-row:is(:hover,:focus-visible) .lucide-chevron-right { transform: translateX(3px) }
+.ticket-row > svg { width: 21px; height: 21px; flex: none; color: var(--body) }
+.ticket-row > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.ticket-row b { font-size: 17px; font-weight: 670; line-height: 1.15 }
+.ticket-row small, .selected-seat small { font-size: 13px; color: var(--body); display: block; margin-top: 2px; font-weight: 500 }
+.venue-count { font-size: 14px; text-align: right }
+.ticket-row .event-day { display: grid; line-height: 1; justify-items: center; color: var(--wine); width: 40px; font-size: 13px; gap: 2px }
+.ticket-row .event-day b { font: 730 24px/1 var(--display) }
+.row-action { display: flex; align-items: center; color: var(--fir); font-size: 14px; font-weight: 640; gap: 6px }
+.row-action svg { width: 19px; height: 19px }
+.ticket-owner { display: grid; width: 42px; height: 42px; background: color-mix(in srgb, var(--fir) 9%,white); color: var(--fir); place-items: center; font-weight: 660; border-radius: 50% }
+.ticket-hint { font-size: 14px; color: var(--body); justify-content: center; text-align: center; flex-wrap: wrap }
+.resale-view { gap: clamp(12px,2.5svh,24px) }
+.event-heading { display: grid; gap: 9px }
+.event-heading p { flex-wrap: wrap; color: var(--body); font-size: 14px }
+.selected-seat { border-block: 1px solid var(--line-faint); padding-block: 12px; font-size: 17px; font-weight: 630 }
+.selected-seat svg { width: 31px; height: 31px; margin-right: 5px; color: var(--wine) }
+.selected-seat strong { margin-left: auto; font-size: 24px; white-space: nowrap }
+.resale-result { gap: 10px; margin: 5px 0 }
+.resale-result h2 { color: var(--fir); font-size: clamp(23px,3cqi,30px) }
+.resale-result[data-stage=blocked] h2 { color: var(--wine) }
+.resale-result p, .reservation-line { color: var(--body); line-height: 1.28 }
+.reservation-line { flex-wrap: wrap; justify-content: space-between }
+.hold-clock { color: var(--wine); font-weight: 700; font-variant-numeric: tabular-nums }
+.resale-evidence { display: flex; gap: 6px 20px; list-style: none; flex-wrap: wrap; padding: 0; margin: 2px 0 }
+.resale-evidence li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 14px; color: var(--body) }
+.resale-evidence li svg { height: 17px; width: 17px; color: var(--fir) }
+.resale-evidence li[data-status=block], .resale-evidence li[data-status=block] svg { color: var(--wine) }
+.resale-actions { justify-content: end; flex-wrap: wrap }
+.resale-actions .action { --diam: 48px; border-radius: 30px; gap: 10px; width: fit-content; padding-inline: 19px; font-size: 16px }
+.issued-pass {
+  --edge: min(31%,180px); background: linear-gradient(110deg,#124638,#07664b); color: #fffaf1;
+  border-radius: 20px; padding: 24px; display: grid; gap: 9px 16px; grid-template-columns: minmax(0,1fr) var(--edge);
+  animation: ticket-rise .6s var(--spring) backwards;
+}
+.issued-pass > div:first-child { display: grid; gap: 5px }
+.issued-pass h3 { font-size: 25px }
+.issued-pass div:first-child p { color: #fffaf1; font-size: 14px }
+.issued-pass > div:nth-child(2) { border-left: 2px dashed #fff8; display: grid; gap: 6px; justify-items: center; align-content: center; font-size: 14px }
+.issued-pass svg { width: 40px; height: 40px }
+.issued-pass small { grid-column: 1 / -1; color: #e2f5e5; font-size: 13px }
+.ticket-thinking { display: flex; align-items: center; justify-content: center; color: var(--fir); gap: 4px; font-weight: 610; min-height: 34px }
+.ticket-thinking i { width: 5px; height: 5px; background: currentColor; border-radius: 50%; animation: event-pulse 1.15s ease infinite }
+.ticket-thinking i:nth-of-type(2) { animation-delay: .13s }
+.ticket-thinking i:nth-of-type(3) { animation-delay: .26s }
+@keyframes event-pulse { 0%,65%,100% { opacity: .4 } 30% { opacity: 1; transform: translateY(-4px) } }
+@keyframes ticket-rise { from { opacity: 0; transform: translateY(14px) rotate(-1deg) } }
+@container view (max-width: 750px) {
+  .event-finder { gap: 10px }
+  .event-finder .ticket-row { padding-inline: 7px }
+  .events-form { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) auto; gap: 5px }
+  .events-form .action { font-size: 14px; padding-inline: 14px; gap: 6px; --diam: 46px }
+  .events-form input { font-size: 16px }
+  .events-form label { padding-inline: 10px; gap: 3px 6px }
+  .event-options { gap: 1px 5px }
+  .event-options button { font-size: 13px; padding: 4px 7px; gap: 4px }
+  .event-options button svg { width: 16px; height: 16px }
+  .event-options .resale-filter { background: none }
+  .event-options button[aria-pressed=true] { background: var(--wine) }
+  .row-action > span { display: none }
+}
+@container view (max-width: 522px) {
+  .events-form { grid-template-columns: minmax(0,1fr); border-radius: 21px; padding: 10px 14px 14px; gap: 0 }
+  .events-form label { padding: 8px 5px; gap: 1px 12px }
+  .events-form label + label { border-left: none; border-top: 1px solid var(--line-faint) }
+  .events-form .action { width: 100%; border-radius: 30px; margin-top: 8px }
+  .event-intro h1 { font-size: 30px }
+  .event-finder[data-idle=true] .event-intro { margin: 5px 0 12px }
+  .event-finder[data-idle=true] .event-intro h1 { font-size: clamp(31px,9cqi,43px) }
+  .event-options button { min-height: 32px }
+  .ticket-tools { font-size: 13px; line-height: 1.1 }
+  .ticket-tools .plain { font-size: 13px; padding-inline: 3px }
+  .ticket-row b { font-size: 15px }
+  .ticket-row .venue-count { font-size: 12px; max-width: 95px }
+  .ticket-row .event-day { display: none }
+  .issued-pass { padding: 17px }
+  .issued-pass h3 { font-size: 22px }
+  .reservation-line span { font-size: 14px }
+  .resale-actions .action { padding-inline: 13px; font-size: 14px }
+  .resale-actions { gap: 4px }
+}
+@media (max-height: 660px) and (min-width: 880px) {
+  .app[data-view=events] main { margin-top: 9px }
+  .event-finder, .resale-view { gap: 7px }
+  .event-intro h1 { font-size: 31px }
+  .event-finder[data-idle=true] .event-intro { margin-block: 15px 20px }
+  .event-options button { min-height: 31px }
+  .event-results .ticket-row { padding-block: 4px; min-height: 43px }
+  .event-results { gap: 6px }
+}
+@media (max-width: 879px) {
+  .app[data-view=events] .bench > .user-view { order: -1 }
+}

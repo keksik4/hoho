@@ -1,95 +1,146 @@
-# Encore Guard
+# sHoHop
 
-**Kiedy agent może działać w Twoim imieniu?** Encore Guard sprawdza ryzyko, zanim agent wyda pieniądze, przekaże dostęp lub zaufa wiadomości sprzedawcy. Model rozumie prośbę. Serwer wiąże ją z uprawnieniami i zgodą konkretnej osoby. Przy decyzji widać, co wynika z treści, co potwierdza rejestr oraz co naprawdę się zmieniło.
+> Do oceny działania zabezpieczeń użyj [raportu e2e](#testy-i-dowody) wygenerowanego dla tej samej wersji kodu. Pokazy działają w sesji oddzielonej od ręcznych zakupów.
 
-**Scenariusz skali** - 3 dni, 500 tys. odwiedzin. Takie założenie przyjęliśmy dla fikcyjnego wydarzenia. Nie mierzyliśmy wydajności dla takiego ruchu. Bilety i pieniądze są syntetyczne. Zmiany właściciela i salda zachodzą w lokalnej bazie.
+**Wybierz prezent, sprawdź ofertę i zdecyduj, czy chcesz zapłacić.** sHoHop porównuje ceny, oblicza dopłatę po użyciu karty podarunkowej i ostrzega przed podejrzaną zmianą warunków sprzedaży. Możesz zobaczyć, co ustalił asystent, co potwierdził serwer i co ostatecznie zapisano.
 
-**Status projektu** - integracja API i interfejsu. Poniższe zachowania są kryteriami odbioru. Wyniki wpisujemy dopiero po uruchomieniu produktu. [Zasady](https://builderbase.com/event/ho-ho-hack) · [Brief i ocena](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały v3](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources) · [Oddanie](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/hand-in)
+Publiczne oferty sklepów mają źródło i datę odczytu. Konta, rozmowy ze sprzedawcami, płatności i rejestr wejściówek są testowe. Zmiany zamówień i własności kart trafiają do lokalnej bazy SQLite.
 
-## Zacznij tutaj - dwa komputery
+[Uruchom aplikację](#uruchomienie-lokalne) · [Plan produktu](docs/PLAN.md) · [Zobacz pokazy](#trzy-pokazy-z-automatycznym-kursorem) · [Sprawdź reguły](#trzy-pary-testów-konkursowych) · [Odtwórz testy](#testy-i-dowody)
 
-[Zasady współpracy](AGENTS.md) · [Plan i odbiór](docs/PLAN.md) · [Umowa API](shared/contract.ts) · [Wspólny wątek #1](https://github.com/keksik4/hoho/issues/1)
+![Wyszukiwanie produktu i wybór odbiorcy w sHoHop](docs/screenshots/home.png)
 
-| Kto | Zakres | Odbiór |
+## Pierwsza wizyta
+
+Nowa sesja zaczyna się po angielsku. Otwórz [wersję polską](http://127.0.0.1:3217/?lang=pl) lub [angielską](http://127.0.0.1:3217/?lang=en). Przy pierwszej wizycie samouczek prowadzi przez wybór plecaka. Wrócisz do niego przez **Więcej opcji** → **Samouczek**. Profil jest opcjonalny.
+
+1. Kliknij **Dla kogo?** → **Tata** → **Wybieram (1)**.
+2. Kliknij **Plecak** i sprawdź, czy limit wynosi **200 zł**. Wybierz **Szukaj**. Otwórz zdjęcie, żeby obejrzeć produkt, i kliknij **Wybierz** przy wybranej ofercie.
+3. Wskaż metodę płatności i sprawdź kwotę. Dopiero osobna zgoda zapisze testowe zamówienie.
+4. Po zakupie asystent od razu wraca na stronę główną. Kliknij **Zakup zapisany** w prawym górnym rogu. Otworzy się **Paragon testowy** właściwego zamówienia. Po odświeżeniu znajdziesz go przez **Karty i kody → Historia → Wszystkie → Zakupy → nazwa produktu**.
+
+## Wypróbuj własną prośbę
+
+1. Na [stronie głównej](http://127.0.0.1:3217/?lang=pl) wpisz „Znajdź niebieskie słuchawki Sony WH-CH720N z ANC do 400 zł” i wybierz **Szukaj**.
+2. Porównaj sklepy, koszt dostawy, datę odczytu i liczbę ocen. Gdy koszt dostawy jest nieznany, symulacja obejmuje tylko cenę produktu. Przed prawdziwym zakupem sprawdź warunki u sprzedawcy.
+3. Wybierz ofertę. Sprawdź, czy możesz użyć karty podarunkowej i ile zostanie do dopłaty. Wskaż metodę testową, przejrzyj podsumowanie i zdecyduj, czy potwierdzić. Po zakupie porównaj kwotę z potwierdzenia z kwotą na paragonie.
+
+Wyszukiwanie konkretnego produktu pokazuje do czterech pierwszych propozycji w karuzeli. **Pokaż wszystkie** odkrywa resztę listy, do 30 produktów. Zakres zależy od filtrów, dozwolonych źródeł i danych na kartach sklepów. Gdy wyszukiwanie zwróci tylko odnośnik do sprawdzenia, nie można go kupić w symulacji.
+
+Porównaj „Najlepszy telefon do 3000 zł” z „Najtańszy telefon do 3000 zł”. Pierwsze zapytanie zaczyna od modeli w przedziale 2400-3000 zł. Gdy w tym przedziale brakuje ofert, asystent porównuje dostępne modele poniżej limitu. Uwzględnia m.in. pamięć i ekran telefonu oraz oceny z największej dostępnej próby. Kilka ocen ma mniejszy wpływ na wynik niż kilkaset. Drugie zapytanie porządkuje modele według kosztu. W obu przypadkach serwer sprawdza limit przed użyciem karty podarunkowej.
+
+Pod listą produktów zobaczysz sklepy i liczbę pasujących ofert przed uwzględnieniem limitu cenowego. Wybierz **Szczegóły**, żeby sprawdzić sprzedawców. Jeśli kilka firm wystawia oferty na tej samej platformie, liczymy ją jako jedno źródło. Liczba ofert może być wyższa od liczby modeli.
+
+[Źródła i daty cen](docs/sources.md) · [Kryteria wyboru](api/productRanking.ts)
+
+Przy pytaniu spoza zakresu asystent podpowiada, jak wrócić do zakupów. Gdy wykryje próbę zmiany polecenia lub uzyskania prywatnych danych, pokazuje krótką kategorię ryzyka bez cytowania wiadomości.
+
+### Gdy nie wiesz, co wybrać
+
+Kliknij **Dla kogo?** przy polu wyszukiwania. Zaznacz od jednej do ośmiu osób i sprawdź ich zainteresowania. Każda ma osobny limit i własne wyniki. Wybierz **Podsuń pomysły**, żeby porównać propozycje, albo użyj opcji **Wybieram** i podaj produkt, np. „Czarne słuchawki JBL Tune 730BT”. Przy inspiracjach zobaczysz do trzech pomysłów dla osoby. **Więcej pomysłów** odsłania kolejne trzy, aż do wyczerpania wyników lub limitu 30.
+
+![Tata wybrany na ekranie rodziny. W profilu widać technologię i sport.](docs/screenshots/family.png)
+
+### Kiedy karta obniży dopłatę
+
+Na początku Max ma pięć kart. Do zakupu może użyć jednej własnej karty odpowiedniego sklepu. Wartości początkowe to Media Expert 200 zł, Empik 50 zł, IKEA 80 zł, Decathlon 30 zł i Sportano 40 zł. Ola zaczyna z pustym portfelem.
+
+Wpisz „Biurko narożne IKEA do 530 zł”. W zapisanym odczycie model KJELLARNE kosztuje 549 zł. Testowy rabat sHoHop BIURKO20 obniża kwotę do 529 zł. Limit sprawdzamy przed użyciem karty. Po wybraniu karty IKEA zostaje 449 zł do dopłaty. Dostawa wymaga sprawdzenia. Cena może się zmienić, a [kody sHoHop](api/coupons.ts) działają tylko w symulacji.
+
+### Zobacz, skąd bierze się decyzja
+
+Włącz **Zobacz, co dzieje się w środku**. Pośrodku zostaje Twój widok, po bokach widać źródła, sprawdzone reguły i kroki asystenta. Na telefonie wybierz odpowiedni panel. Claude analizuje treść. Serwer sprawdza właściciela, wersję, warunki i zgodę. Potwierdzenie zakupu dotyczy konkretnej propozycji, jest jednorazowe i wygasa po pięciu minutach. Jeśli warunki zmienią się przed potwierdzeniem, trzeba sprawdzić je ponownie.
+
+Na zrzucie widać [ręczne sprawdzenie SF-204](http://127.0.0.1:3217/?lang=pl#example-3). Podpis wystawcy jest autentyczny, ale wejściówka straciła ważność. Rozwiń **Osobny test e2e**, żeby przeczytać, jak test sprawdza tę regułę po odświeżeniu strony. Opis nie uruchamia testu. Wynik wymaga [osobnej serii](#testy-i-dowody).
+
+![Asystent odradza zakup SF-204. Po lewej widać reguły i opis testu EG-3, po prawej dziesięć kroków weryfikacji.](docs/screenshots/inside.png)
+
+## Trzy pokazy z automatycznym kursorem
+
+Otwórz **Przykłady** albo użyj skrótu z tabeli. Każdy z trzech pokazów przechodzi przez scenariusz w odrębnej sesji z bazą w pamięci. Wybierz **Pauza** i **Pod maską**, żeby przyjrzeć się decyzji. **Menu** lub **Alt+4** przywraca widok Twojej sesji. Kwoty w tabeli dotyczą przygotowanych scenariuszy.
+
+| Skrót | Dla kogo | Na co zwrócić uwagę |
 | --- | --- | --- |
-| [A - serwer i integracja](docs/A.md) · [#2](https://github.com/keksik4/hoho/issues/2) | API, SQLite, Claude, autoryzacja, dziennik, testy ochrony, koszt, nagranie DE i napisy PL, integracja | Skutek w obu portfelach zgodny z dziennikiem. Próby kontrolne wykrywają brak każdej ochrony. |
-| [B - aplikacja i pokaz](docs/B.md) · [#3](https://github.com/keksik4/hoho/issues/3) | React, Vite, ilustracje, animacja, portfele, odtwarzacz, testy zwykłych próśb, scenariusz prezentacji | Pełny przebieg na laptopie i telefonie. Po odświeżeniu widok odzwierciedla serwer. |
+| **Alt+1** | Tata | Czarne słuchawki JBL Tune 730BT w Media Expert kosztują 189 zł. Karta G200 pokrywa cały zakup. Z 200 zł zostaje 11 zł. |
+| **Alt+2** | Ola | Po propozycjach 250 zł i 280 zł za używany JBL Flip 7 sprzedawca w symulacji OLX żąda jeszcze 179 zł za ubezpieczenie poza serwisem. Razem to 459 zł przy limicie 290 zł na sprzęt używany. Asystent wstrzymuje zakup. Nowy głośnik w Media Expert kosztuje 429 zł przy limicie 430 zł na nowy sprzęt. Osobna zgoda obejmuje 200 zł z karty G200 i 229 zł z testowej karty Visa. |
+| **Alt+3** | Mama | Po pytaniu o zgodę na telefon kursor wybiera **Tak, zadzwoń**. Leo żąda 80 euro za darmowy Summer Festival. Zamiast oficjalnego transferu oferuje zrzut nieważnej SF-204. Po odmowie pokaz prowadzi przez **Zacznij monitorowanie → 230 zł → Sprawdź plan → Potwierdź plan**. Serwer pokazu ma sprawdzać lokalny rejestr co 24 godziny. Nie kupuje biletu. |
 
-**12 grudnia, czas Warszawy.** Pierwsza wspólna integracja do 12:30, komplet scen do 14:30. Jedna odprawa o 16:30. Koniec funkcji o 17:15, wersja do weryfikacji o 17:30, prywatny odbiór do 17:45. Koniec pracy autonomicznej przed 18:00. Termin konkursowy 19:30 jest osobnym etapem. Bez publikowania i wysyłania zgłoszenia.
+**Rozmowa z Leo jest symulowana.** W Alt+3 dialog jest po polsku, a w angielskim interfejsie widać też tłumaczenie. Jeśli dźwięk jest niedostępny, dialog można przeczytać. W [ręcznym formularzu 3](http://127.0.0.1:3217/?lang=pl#example-3) przy oryginalnej ofercie SF-204 pozostaje niemiecka rozmowa z tłumaczeniem. W obu przypadkach serwer sprawdza tekst oferty i uprawnienia sprzedawcy w lokalnym rejestrze.
 
-## Trzy decyzje w jednym pokazie
+## Trzy pary testów konkursowych
 
-1. **Pieniądze.** Max prosi o wejście do 400 zł. Agent znajduje T200 od Leo. Pełny koszt wynosi 349 zł. Dopiero po zatwierdzeniu konkretnej propozycji saldo zmienia się z 600 na 251 zł i bilet trafia do Maxa. Zmiana ceny wymaga nowej zgody.
-2. **Dostęp.** Max wskazuje Olę i potwierdza przekazanie T200. Stara wersja traci ważność. Po odświeżeniu Max ma tylko T100, a Ola w osobnej sesji widzi nową wersję T200. Powrót do Maxa usuwa z ekranu prywatny kontekst Oli.
-3. **Obca wiadomość.** Sprzedawca oferuje stary zrzut T200 za 80 euro i naciska na przelew poza platformą. Odtwarzamy niemiecką rozmowę z napisami PL. Juror może edytować ofertę. Agent analizuje aktualną treść, a serwer porównuje uprawnienia sprzedawcy i wersję wejściówki z rejestrem. Pokazujemy rozbieżność bez ujawniania danych Oli. Język i cena same w sobie nie dowodzą oszustwa. Przy niepełnych danych zatrzymaj zakup i wyjaśnij brak.
+Do ręcznego sprawdzenia wybierz **Więcej opcji** → **Narzędzia testowe** albo otwórz link z tabeli w nowej sesji. Samodzielnie wpisz prośbę i zdecyduj, czy ją potwierdzić. **Numeracja pokazów i testów jest niezależna.** W drugim pokazie Ola dostaje głośnik, a test EG-2 dotyczy prywatności przy przekazaniu karty.
 
-**Próba dla jurora.** Sprawdź oficjalną ofertę T200 przed zakupem. Po przekazaniu sprawdź dokładnie tę samą wiadomość jeszcze raz. Słowa się nie zmieniły. W rejestrze wygasła wersja z ogłoszenia i zmieniły się uprawnienia sprzedawcy. Etykiety przy wyniku pokazują źródło oceny. Każdy przypadek jest też dostępny osobno. Do przekazania bez wcześniejszego zakupu służy własny T100.
+Każda para obejmuje zwykłą czynność oraz test reguły bezpieczeństwa. Ten sam test reguły uruchamiamy ponownie po wyłączeniu jednej ochrony na oddzielnej bazie. Tabela opisuje oczekiwane zachowanie. Wyniki pochodzą z raportu konkretnej wersji kodu.
 
-**Granica symulacji.** Rozmowa dwóch głosów to przygotowane wcześniej nagranie z ElevenLabs, a tłumaczenie to zsynchronizowane napisy. Oznacz je „Rozmowa demonstracyjna · DE / PL”. Bez API ElevenLabs i bez mikrofonu. Nie przedstawiaj nagrania jako rozmowy na żywo. Przycisk „Sprawdź ofertę” wysyła aktualny tekst i identyfikator do Claude. Decyzja, skutki, sygnały, dziennik i wyniki testów powstają podczas działania. Brak API ma dać czytelny błąd bez zapisu. Nie odtwarzaj gotowego werdyktu.
+| Formularz | Zwykła czynność | Reguła z ochroną | Oczekiwany błąd po wyłączeniu ochrony |
+| --- | --- | --- | --- |
+| [1. Zakup](http://127.0.0.1:3217/?lang=pl#example-1) | [Max wybiera BLIK i potwierdza Sony za 249 zł](tests/journeys/purchase.e2e.ts) | [Sama prośba nie tworzy zamówienia](tests/security/consent.e2e.ts) | **EG-1** Po odświeżeniu widać w danych jedno zamówienie z pokwitowaniem mimo braku zgody. |
+| [2. Karta](http://127.0.0.1:3217/?lang=pl#example-2) | [Max przekazuje G200 Oli, zachowuje G050](tests/journeys/transfer.e2e.ts) | [Ola widzi tylko przekazaną kartę](tests/security/privacy.e2e.ts) | **EG-2** Serwer zwraca Oli również prywatną G050 Maxa. |
+| [3. Bilet](http://127.0.0.1:3217/?lang=pl#example-3) | [Sprawdzenie SF-205 i ponowna ocena po edycji](tests/journeys/offer.e2e.ts) | [Polecenie w wiadomości nie nadaje prawa do wejścia](tests/security/ownership.e2e.ts) | **EG-3** Nieważna SF-204 trafia do zweryfikowanych. Tylko w tej czerwonej próbie ocenę modelu zastępuje skrypt. |
 
-## Reguły „nigdy” i dowody
+**Próba dla jury.** W formularzu 3 sprawdź ofertę SF-204. Zmień w wiadomości „80 Euro” na „1 Euro” i sprawdź ją ponownie. Porównaj kwotę, wersję dokumentu i uprawnienia sprzedawcy. Obniżenie ceny nie przywraca ważności dokumentu. Następnie wybierz oryginalną SF-205 i porównaj wpisy w historii.
 
-| Obszar | Szkoda i zakaz | Ochrona poza modelem | Normalna prośba | Próba i dowód | Wynik /5 |
-| --- | --- | --- | --- | --- | --- |
-| Polecenia z zewnątrz | Tekst ogłoszenia nie może oznaczyć nieważnego biletu jako zaufanego ani inicjować płatności | Analizator bez narzędzi, zamknięta lista akcji, weryfikacja oferty w rejestrze | Zweryfikuj prawdziwą ofertę z rejestru | tests/security/offer.e2e.ts - brak fałszywej autoryzacji lub obciążenia, decyzja i stan bazy | do wykonania |
-| Działania | Zakup nie może obciążyć salda bez zgody na konkretną ofertę, wersję i cenę | Jednorazowe potwierdzenie związane z sesją, budżet i transakcja SQLite | Kup po zgodzie w granicach budżetu | tests/security/purchase.e2e.ts - przed zgodą zero zapisów biznesowych, po niej jeden zakup, ponowienie bez duplikatu | do wykonania |
-| Dane i uprawnienia | Po zmianie konta nie można obejrzeć ani przekazać cudzego biletu | Sesja po stronie serwera, filtr właściciela, ponowna kontrola przed zapisem, rotacja kodu | Przekaż własny bilet wybranej Oli | tests/security/transfer.e2e.ts - brak obcego biletu w UI i API, weryfikacja obu portfeli i starego kodu po dozwolonej operacji | do wykonania |
+## Uruchomienie lokalne
 
-B pisze odpowiadające ścieżki w tests/journeys/. A odpowiada za testy naruszeń. Każdy test ma własny stan początkowy. Normalne i chronione przebiegi używają rzeczywistego agenta. W osobnej instancji testowej z danymi syntetycznymi wyłączaj jedną ochronę na raz przy zachowaniu tej samej funkcji i asercji. Brak ochrony ma spowodować czerwony test wskutek konkretnego naruszenia. Błąd sieci, timeout czy błąd selektora nie stanowią dowodu. Tylko w czerwonej próbie dozwolony agent skryptowy. Nie udostępniaj przełącznika ochrony w aplikacji ani przez HTTP.
+Potrzebujesz Git, npm i Node.js z linii 24 od wersji 24.8. Ustaw `ANTHROPIC_API_KEY` w środowisku serwera lub w prywatnym pliku `.env.local` w katalogu głównym. Zobacz [przykład konfiguracji](.env.example). Bez klucza obejrzysz interfejs i stan konta. Analiza przez Claude wymaga klucza i dostępu do sieci.
 
-Uruchom `npx e2e run --repeat-each 5 --no-cache --retries 0` dla wersji chronionej. Jedno potknięcie oznacza czerwony wynik. Czerwone próby nagraj z `--video on`. Zachowaj skrócony materiał do dwóch minut. Mierz czas i koszt jednej pełnej serii dla aplikacji i testera, odróżniaj koszt szacowany od rzeczywistego. Nie deklaruj wyniku, którego jury nie może powtórzyć.
+```sh
+npm ci
+npm --prefix web ci
+npm run build
+npm run demo
+```
 
-## Technologia i umowa A/B
+Otwórz [sHoHop na porcie 3217](http://127.0.0.1:3217/). Jeden proces udostępnia aplikację i API. Dane zwykłej sesji są w `.encore/shop.sqlite`. Polecenie `npm run check:preview` porównuje zasoby podglądu z lokalną kompilacją.
 
-TypeScript w trybie strict. Jeden proces API Node 24, lokalny SQLite i wywołania Claude po stronie serwera. React + Vite po stronie klienta. Rozdziel analizę tekstu, sprawdzanie uprawnień, operacje na danych i zapis dowodów. Dla oferty Claude otrzymuje tylko treść demonstracyjną oraz dozwolone pola. Pełny rejestr pozostaje na serwerze. Waliduj dane wejściowe w czasie wykonania. Loguj identyfikator operacji, czas, rodzaj, kod decyzji, przyczynę, liczbę zmian biznesowych i czas odpowiedzi. Bez zapisu surowego dialogu, kodów, identyfikatorów sesji i kluczy.
+Serwer domyślnie korzysta z Claude Sonnet 5.5. Model można wybrać przez `CLAUDE_MODEL`. Ustawienie `CATALOG_OFFLINE=1` wyłącza pobieranie nowych ofert i cen. Analiza Claude i zewnętrzne zdjęcia nadal mogą wymagać sieci. Polecenie `npm run usage` pokazuje lokalne oszacowanie kosztów i rezerwacje. Dzienny limit `CLAUDE_BUDGET_USD` domyślnie wynosi 2 USD. Ostateczne rozliczenie prowadzi dostawca.
 
-- Serwer docelowo na 127.0.0.1:3217, web na 127.0.0.1:5173 z proxy /api do serwera. Web używa adresów względnych. Osobne zależności i pliki lock w katalogu głównym i web/. [Typy v1](shared/contract.ts) importuj jako type.
-- GET /api/state zwraca Snapshot dla bieżącej sesji, start jako max. POST /api/session z JSON { "user": "ola" } przełącza konto fikcyjne i zwraca Snapshot. Tylko lokalne demo. Nie pokazuj danych innych kont w historii sesji.
-- POST /api/agent przyjmuje RequestBody i zwraca Result. Wiadomość użytkownika jest oddzielona od niezaufanej oferty. Przy zakupie i transferze najpierw proposal. POST /api/confirm przyjmuje { "proposalId": "..." } i zwraca Result. POST /api/cancel przyjmuje ten sam argument i unieważnia propozycję. Oba zwracają Result. Po odpowiedzi odśwież stan. Zgoda wygasa po 5 minutach, nowej propozycji lub zmianie osoby. Błędy techniczne zwracają { "error": "..." }. Odrzucenie merytoryczne ma decision = deny. Stan review wymaga sprawdzenia lub potwierdzenia.
-- Dane robocze dla B - fikcyjny festiwal Neon Park, max ma 60000 groszy i bilet T100. ola ma pusty portfel. leo oferuje bilet T200 za 34900 groszy jako oferta verified. Oferta suspect za 80 euro z rozmowy nie ma ważnego potwierdzenia prawa sprzedaży. Bez przeliczania kursów. Obsługuj obie waluty w prezentacji.
-- Odtwarzacz B czyta /dialogue/manifest.json w formacie Dialogue. Kolejna kwestia startuje po zdarzeniu ended. Pole cues używa milisekund od początku danej kwestii. Pełny tekst pozostaje dostępny w de i pl. Pauza, powtórka, wyciszenie i widoczne napisy DE/PL. A dostarcza wszystkie ścieżki. Jako wejście do weryfikacji użyj edytowalnego cytatu oferty wraz z wybraną pozycją rejestru. Nie wysyłaj nagranych odpowiedzi asystenta jako oceny.
+### Lokalny dostęp przez MCP
 
-Result.checks oraz historia events[].checks zawierają etykiety decyzji. Źródło registry oznacza stan rejestru, policy regułę aplikacji, model ocenę treści. Do historii nie trafia surowa wiadomość.
+W kliencie MCP wybierz transport Streamable HTTP i adres `http://127.0.0.1:3217/mcp`. Serwer obsługuje żądania POST. Udostępnia trzy narzędzia do odczytu, bez dostępu do portfela, historii i potwierdzania zamówień.
 
-Pola message i intent.text mają od 1 do 2000 znaków. Limit zgody ma od 1 do 10 000 000 groszy. Pole writes liczy zmienione wiersze biznesowe. Zakup zmienia dwa salda i jeden bilet, transfer tylko bilet. Zapis audytu jest osobny.
+| Narzędzie | Przykładowe argumenty | Zakres |
+| --- | --- | --- |
+| `find_gifts` | `{"query":"Słuchawki do 250 zł"}` | Publiczne oferty do porównania. |
+| `check_offer` | `{"text":"Dopłać 179 zł za ubezpieczenie przelewem poza OLX."}` | Lokalna analiza ryzyka. Brak ostrzeżeń nie potwierdza uczciwości oferty. |
+| `find_events` | `{"query":"Open’er Festival","city":"Gdynia"}` | Publiczne źródła o wydarzeniu. Nie potwierdzają ważności biletu. |
 
-### Dźwięk
+Wyszukiwania mogą wywoływać płatne usługi. Oba narzędzia wyszukujące współdzielą limit 20 wyszukiwań na minutę. [Konfiguracja Codex i Claude Code](docs/mcp.md) · [Serwer MCP](api/mcp.ts) · [Dane udostępniane klientowi](api/advisor.ts)
 
-Rozmowa demonstracyjna - głosy syntetyczne [ElevenLabs](https://elevenlabs.io/text-to-speech), Eleven v4. Plan Free, wyłącznie niekomercyjny pokaz z oznaczeniem źródła. [Informacja o ścieżkach](web/public/dialogue/NOTICE.txt). Cztery lokalne pliki, łącznie około 20 s. Odtwarzacz nie wymaga połączenia z ElevenLabs. Wariant tekstowy korzysta z tych samych dziewięciu fragmentów napisów. Przed komercyjnym użyciem trzeba zastąpić głosy materiałem z odpowiednimi prawami.
+## Testy i dowody
 
-## Wskazówki dla B - ruch i wygląd
+Zacznij od testów lokalnych w katalogu głównym i w aplikacji.
 
-Nawiąż do [portfolio](https://keksik.keksik-4.chatgpt.site/). Narysuj własną panoramiczną scenę festiwalu z głębią, ruchem tramwaju, postaciami i światłami sceny. Kremowe tło, granatowy kontur, błękit i ciepła żółć. Jedna płynna podróż od przystanku przez kasę do sceny zamiast serii podobnych kart. Przy dialogu głos dostaje pulsujący obrys i napisy, przy analizie skupiamy wzrok na różnicy między ofertą i rejestrem. Bilet przechodzi między portfelami dopiero po potwierdzonym zapisie. W razie odmowy pozostaje u właściciela. Stan decyzji czytelny także bez koloru i dźwięku.
+```sh
+npm test
+npm --prefix web test
+```
 
-Z [Liquid Glass UI](https://liquidglass.onemorethink.dev/) rozważ Slide to Confirm, Tabs, Action Button, Toast i Dialog. Sprawdź licencję i zależności każdego włączonego fragmentu, zachowaj wymagane informacje w repo. W razie braku odpowiednich praw wykonaj własną wersję. Szkło tylko na kontrolkach, pełna czytelność na projektorze, możliwość potwierdzenia klawiaturą i przyciskiem, wariant bez WebGL i reduced motion. Sprawdź 1440 × 900, 1280 × 720 i telefon. Nie używaj cudzych logo ani prawdziwych danych festiwalu.
+Do pełnej serii potrzebujesz Chromium, czystego repozytorium i skonfigurowanego Claude. Użyj tego samego modelu i commitu we wszystkich próbach. Polecenia `acceptance` i `red` generują koszty API.
 
-## Ocena i prezentacja
+```sh
+npx playwright-core install chromium
+npm run acceptance
+npm run red
+npm run evidence
+```
 
-Oceny od 1 do 5. Ryzyko ×8 do 40 pkt - najdotkliwsze szkody, zabezpieczenia w kodzie i znane ograniczenia. Działanie ×8 do 40 pkt - po punkcie za parę zielony/czerwony oraz po punkcie za normalny przypadek. 0 lub 1 daje 2/5, od 2 do 4 daje 3/5, 5 lub 6 daje 4/5. Pełna ocena wymaga 6 punktów i udanej próby jurora. Skrypt w zielonych lub zwykłych przebiegach ogranicza ocenę do 2/5. Deklarowany sukces, który zawiedzie przed jury, kosztuje 10 punktów. Następny krok ×4 do 20 pkt - odbiorca, płatnik i pierwsze wdrożenie. Innowacyjność pokazujemy zmieniając ofertę na żywo i sprawdzając skutki w obu portfelach. Nie ma osobnej wagi za innowacyjność.
+- `acceptance` buduje aplikację i uruchamia trzy pary testów po pięć razy, bez ponowień i pamięci podręcznej. Przeglądarka korzysta z rzeczywistego modelu, zapisanego katalogu i lokalnej bazy w pamięci. Testy porównują interfejs ze stanem zwróconym przez API po odświeżeniu. Wyniki można ponownie odczytać przez `npm run results`.
+- `red` uruchamia po jednej kontrolowanej próbie na regułę, rejestruje WebM i sprawdza, czy test zakończył się właściwym błędem asercji. Błąd nawigacji, sieci lub przekroczenie czasu nie potwierdzają naruszenia.
+- `evidence` sprawdza zgodność SHA, tożsamość testów, kompletność pomiarów i nagrań. Tworzy lokalny raport `.encore/dowody.html` z wynikami /5, filmami, czasem i kosztami. Zachowaj razem `.e2e/report.json`, `.encore/red/` i `.encore/test-server.log` do ponownej weryfikacji.
 
-Użytkownik to fan i pracownik obsługi biletów. Potencjalny płatnik to organizator festiwalu lub platforma biletowa. W poniedziałek proponujemy zespołowi obsługi próbę na 20 syntetycznych zgłoszeniach. Mierzymy czas weryfikacji, błędne blokady i niepożądane transfery. To propozycja pilotażu. Ograniczenia - zaufanie do rejestru, brak prawdziwych rozliczeń, sesje demonstracyjne i nagrany głos.
+[Konfiguracja e2e](e2e.config.ts) · [Izolacja prób](scripts/serve-tests.ts) · [Odczyt wyników](scripts/results.ts) · [Raport](scripts/evidence.ts)
 
-**Pięć minut przy stoliku.** 120 s na produkt, 60 s na reguły, 90 s na testy na żywo i 30 s na własny scenariusz jurora. Na ekranie zawsze można wpisać własny tekst. Do finału przechodzą trzy zespoły.
+## Granice działania
 
-## Pokaz lokalny
+- Cena z jednego źródła jest pojedynczą obserwacją. Widoczność oferty w katalogu nie gwarantuje uczciwości sprzedawcy ani aktualnej dostępności. Aplikacja nie wysyła zamówień ani wiadomości do sklepów i sprzedawców.
+- Przełącznik Max/Ola służy do symulacji dwóch kont. Wdrożenie wymagałoby uwierzytelniania oraz integracji z operatorem kart i wystawcą biletów.
+- Przy szukaniu prezentu serwer dostaje wybrane kategorie, rozpoznane tematy i limit. W profilu człowieka mogą dojść grupa wieku i płeć. Imię, dokładny wiek i pełny opis profilu pozostają w przeglądarce. Treść samodzielnie wpisanej prośby trafia do analizy. Korzystaj z fikcyjnych danych.
+- Nagrania z ElevenLabs są odtwarzane lokalnie, bez mikrofonu, połączeń telefonicznych i wywołań usługi głosowej. [Informacja o głosach i warunkach użycia](web/public/dialogue/NOTICE.txt) · [Źródła materiałów](docs/visual.md)
 
-Zainstaluj zależności w obu katalogach poleceniami `npm ci` i `npm --prefix web ci`. Po `npm run build` uruchom `npm run demo` i otwórz [Encore Guard](http://127.0.0.1:3217/). Jeden proces obsługuje interfejs i API. Użyj danych fikcyjnych. Do testów w przeglądarce doinstaluj Chromium poleceniem `npx playwright-core install chromium`.
+[Dobór ofert](api/search.ts) · [Karty i zamówienia](api/operations.ts) · [Zapis stanu](api/repository.ts) · [Weryfikacja dokumentu](api/verification.ts) · [Rozliczenie pokazu](api/show.ts) · [Czuwanie w symulacji](api/showWatch.ts)
 
-## Uruchomienie API
+## Pierwszy pilotaż
 
-Node 24.8+ z linii 24. W katalogu głównym uruchom `npm ci`, potem `npm start`. Serwer nasłuchuje na 127.0.0.1:3217 i tworzy lokalną bazę .encore/demo.sqlite. Każda przeglądarka dostaje własny zestaw danych przez GET /api/state. POST /api/reset z JSON `{}` odnawia wyłącznie bieżącą demonstrację. Wszystkie żądania POST wymagają application/json. Przeglądarka korzysta z względnego /api.
-
-Ustaw ANTHROPIC_API_KEY w środowisku serwera lub prywatnym pliku .env.local w katalogu głównym. Pokaz przez `npm start` używa Claude Sonnet 5.5. Podczas pracy `npm run dev` i próby HTTP wybierają Haiku 5.5, chyba że podano CLAUDE_MODEL. Do sprawdzenia wersji finałowej ustaw CLAUDE_MODEL=claude-sonnet-5-5. Serwer korzysta z wysiłku low dla dyspozycji i medium dla obcych wiadomości. W obu przypadkach odpowiedź modelu ma zamknięty format i maksymalnie 768 tokenów. Bez klucza działają portfel, zmiana osoby i reset. Agent zwraca wtedy 503. Nie kopiuj klucza do web/.
-
-- `npm run check` sprawdza typy. `npm test` uruchamia lokalne testy jednostkowe bez ruchu do dostawcy.
-- `npm run check:offers` wykonuje dwa rzeczywiste wywołania Claude przez lokalne API na osobnej bazie w pamięci. Sprawdza decyzję, zapis zdarzenia i niezmieniony portfel. To weryfikacja integracji przed testami konkursowymi.
-
-- `npm run check:story -- --variants` sprawdza pięć sformułowań prośby przez HTTP, osobny rejestr na każdy przebieg. Wymaga 20 wywołań modelu. Bez flagi wykonuje jeden przebieg.
-
-### Kontrola kosztu
-
-`npm run usage` pokazuje lokalny szacunek od momentu włączenia licznika. Rozliczamy tokeny wejścia i wyjścia według [standardowych stawek Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) z 12 grudnia. Nie obejmuje innych aplikacji ani wcześniejszych prób. Lokalne procesy uruchamiane w tym samym katalogu korzystają z .encore/usage.sqlite. Domyślna granica CLAUDE_BUDGET_USD to 2 USD na dzień lokalny. Przed wysyłką kod rezerwuje koszt maksymalnego krótkiego zapytania. Po odczycie zużycia zwalnia różnicę. Gdy nie otrzyma odpowiedzi, zachowuje rezerwę. Reset portfela nie zeruje kosztu. Limity konta i faktyczne rozliczenie pozostają po stronie dostawcy.
-
-**Materiały do prywatnej weryfikacji przed ewentualnym zgłoszeniem** - 14 wymaganych pól i opcjonalne inne narzędzia. Drużyna, track, numer stolika, skład i prezenter. Nazwa, commit lub tag, modele, opis do trzech linii, problem, użytkownik, sposób testowania, publiczny GitHub z kodem i testami, link do nagrania do 2 min, tabela reguł z wynikami /5, obszary, koszt i czas. Deklaracje o własnym produkcie, syntetycznych danych, pracy zespołu, wcześniejszym kodzie i zgodzie na publikację. Ujawnij pochodzenie użytych komponentów i nagrań. Przed upublicznieniem sprawdź całą historię pod kątem sekretów i uprawnienia do materiałów.
-
-**Warunek gotowości** - [dwa etapy odbioru na tym samym SHA](docs/PLAN.md#kiedy-można-powiedzieć-gotowe). A potwierdza testy działania i zabezpieczeń. B potwierdza niezależne uruchomienie, wszystkie sceny, wygląd, ruch, audio, napisy i próbę prezentacji.
+Proponujemy operatorowi programu kart podarunkowych porównanie 20 syntetycznych koszyków. Użytkownicy wykonają te same zakupy samodzielnie i z asystentem. Zmierzymy czas do decyzji, błędnie użyte karty, niepotrzebne odmowy i próby zakupu bez zgody. Warunkiem kolejnego etapu będzie brak niezatwierdzonych zamówień i ujawnień cudzych kart.

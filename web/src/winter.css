@@ -1,0 +1,53 @@
+:root[data-season=winter] {
+  --ink: #321e24;
+  --body: #685255;
+  --line: #e7d8d1;
+  --paper: #fffaf4;
+  --blue: #b31f3d;
+  --pine: #075941;
+  --cranberry: #b31f3d;
+  --shadow: 0 8px 26px -16px #38130b29;
+}
+[data-season=winter] .winter-title { color: var(--pine); font-weight: 760 }
+.winter-title em { position: relative; color: var(--cranberry); font-style: normal; white-space: nowrap }
+.winter-title svg { position: absolute; width: 96%; height: .33em; left: 1%; top: 96%; color: #eba83f }
+.winter-title path { stroke-dasharray: 460; animation: underline .88s .3s var(--ease) backwards }
+@keyframes underline { from { stroke-dashoffset: 460 } }
+[data-season=winter] .action {
+  --primary: #bf1b39; border: 0; border-radius: 17px;
+  box-shadow: inset 0 1px 0 #ffffff28, 0 5px 16px -6px #9d143c55;
+}
+[data-season=winter] .action:enabled:hover { box-shadow: 0 7px 21px -8px #81133466 }
+[data-season=winter] .action:enabled:active { box-shadow: none; transform: scale(.978) }
+[data-season=winter] .action[data-state=pending] { background-image: linear-gradient(100deg,#a91431 20%,#ce3550 50%,#a91431 75%) }
+[data-season=winter] .show, [data-season=winter] .small { color: var(--pine); background: #e6f3eb; border-color: transparent }
+[data-season=winter] .small:hover:enabled, [data-season=winter] .show:hover:enabled { color: #fff; background: var(--pine) }
+[data-season=winter] .who-picker .family-plus { color: var(--pine); background: #e6f4ea; border: 0 }
+[data-season=winter] .who-picker .family-plus:hover { background: #d3efde; border-color: var(--pine) }
+[data-season=winter] .prompt .composer textarea::placeholder { color: #806764 }
+[data-season=winter] .wallet-history { color: var(--pine); background: none }
+[data-season=winter] .app::before { background: #f3ece0 }
+[data-season=winter] :is(.payment-options button, .deal:not([data-picked=true]), .composer) { border-color: var(--line) }
+[data-season=winter] :is(.payment-options button, .payment-summary dl, .use-credit, .payment-record, .catalog-idea, .neutral, .busy) { background: #fffcf8 }
+[data-season=winter] .payment-options button:hover { border-color: #b31f3d9c; background: #fff2ef; box-shadow: 0 3px 8px #68203116 }
+[data-season=winter] .consent .signal { color: var(--pine); border: 0; padding-left: 0 }
+[data-season=winter] .catalog-meter span { background: var(--cranberry) }
+[data-season=winter] .catalog-meter { background: #ebded2 }
+[data-season=winter] .catalog-description li::marker { color: var(--pine) }
+[data-season=winter] :is(.catalog-page,.catalog-sources,.catalog-more):hover { background: #fff0ef }
+[data-season=winter] dialog::backdrop { background: #261b2870 }
+[data-season=winter] .meter { background-image: linear-gradient(90deg, #93142e, #d52d44); --rail: #ebdfd9 }
+[data-season=winter] .meter::-webkit-slider-thumb { box-shadow: 0 0 0 1px #b45b63, 0 3px 10px #6c182934 }
+[data-season=winter] :is(.adjust,.select select,.wallet-orders button) { background: #fff8f1; border-color: var(--line) }
+[data-season=winter] .label, [data-season=winter] .wallet-orders svg { color: var(--pine) }
+[data-season=winter] .confirm-actions .small { color: #fff; background: var(--pine); border-color: #064432 }
+[data-season=winter] ::selection { color: #5b152a; background: #f7d8d8 }
+[data-season=winter] :focus-visible { outline-color: #a51431 }
+[data-season=winter] .composer textarea:focus-visible { outline: none }
+[data-season=winter] :is(.catalog-choose,.catalog-recipient,.catalog-more,.catalog-source a,.example-icon,.catalog-zoom) { color: var(--cranberry) }
+[data-season=winter] :is(.catalog-choose,.example-icon,.catalog-zoom) { background: #fff1ef; border-color: #efc8bf }
+[data-season=winter] .catalog-choose:enabled:hover { background: var(--cranberry); color: white }
+[data-season=winter] :is(.catalog-product,.catalog-nav,.catalog-nav button,.example-choice,.gift-thumbnail,.source-list,.progress-log,.monitor-result) { border-color: var(--line) }
+[data-season=winter] :is(.catalog-product:hover,.catalog-product:focus-within,.example-choice:hover) { border-color: var(--cranberry); box-shadow: inset 0 0 0 1px #b31f3d16 }
+[data-season=winter] :is(.catalog-photo,.gift-thumbnail,.gift-comparison,.deal:not([data-picked=true]),.example-choice .example:hover,.supplier:not([data-selected=true])) { background: #fff9f3; border-color: var(--line) }
+[data-season=winter] .monitor { color: var(--ink) }

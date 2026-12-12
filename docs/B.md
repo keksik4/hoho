@@ -1,32 +1,43 @@
-# B - interfejs, zwykłe ścieżki i próba prezentacji
+# sHoHop | Karta stanowiska B
 
-[Plan obowiązujący obie sesje](PLAN.md) · [Zadanie #3](https://github.com/keksik4/hoho/issues/3) · [Wątek #1](https://github.com/keksik4/hoho/issues/1)
+[Zasady](../AGENTS.md) · [Plan odbioru](PLAN.md) · [Zadanie B](https://github.com/keksik4/hoho/issues/3) · [Ustalenia w #1](https://github.com/keksik4/hoho/issues/1) · [Instrukcja pokazu i reset](demo.md)
 
-Rozpocznij po sygnale użytkownika na B. A prowadzi integrację, odpowiada za serwer, kontrakt, nagrania i decyzje wspólne. Masz samodzielnie doprowadzić web/ i tests/journeys/ do odbioru. Nie czekaj na kopiowanie wiadomości przez użytkownika.
+## Zakres
 
-## Jak odnawiać kontekst
+Zacznij na sygnał użytkownika. Sprawdź czas Warszawy, klon i origin. Pobierz `origin/main` bez nadpisywania zmian. Przeczytaj README, plan, kartę, `shared/contract.ts` i komentarze w #1. Potwierdź tam start. Przy wznowieniu, zmianie etapu i po scaleniu sprawdź ustalenia, PR i kontrakt. Podaj SHA, wynik, blokady i następny krok. Bez cyklicznego odpytywania.
 
-Przy starcie, wznowieniu sesji, zmianie etapu i po scaleniu pobierz origin/main, przeczytaj „Bieżące ustalenia” oraz ostatnie komentarze w #1, sprawdź swój PR i zmiany w dokumentacji oraz shared/contract.ts. Po utracie kontekstu wróć też do AGENTS.md i pełnego planu. Odpowiedz na nowe ustalenie A w #1 przez ACK, podaj aktualny SHA i następny krok. Nie zakładaj, że pamięć czatów jest współdzielona. Bez cyklicznego sprawdzania.
+Na `feat/demo` odpowiadasz za `web/` poza `web/public/dialogue/`, testy w `tests/journeys/`, instrukcję pokazu i [źródła wizualne](visual.md). Używaj React, Vite i TypeScript strict. A prowadzi integrację, zmiany kontraktu, kontrole serwera i nagrania. Nie scalaj własnego PR.
 
-Po przekazaniu etapu zostaw w opisie PR krótki zapis do wznowienia pracy - baza, wykonany zakres, sprawdzony wynik, ostatnia decyzja A, otwarta zależność i następne zadanie. Gdy polecenie jest sprzeczne z celem użytkownika lub bezpieczeństwem, zgłoś to A, a pozostałe prace prowadź dalej.
+## Zwykła aplikacja
 
-## 1. Integracja do 12:30
+Domyślnie EN, z przełączeniem na PL. Sprawdź własne zapytanie, wybór kilku osób przy choince i limit na osobę. Edytowalne profile bliskich i zwierząt obejmują wiek, płeć, opis i zainteresowania. Pozostają lokalne dla konta i karty przeglądarki. Dodanie osoby nie nadaje jej praw do kart podarunkowych.
 
-- Sprawdź dostęp do repozytorium i uzupełnij brakujące narzędzia ze standardowych źródeł. Pracuj na feat/demo, w web/ użyj React, Vite i TypeScript strict z własnym plikiem lock. Użyj proxy i typów z README. Jeśli potrzebujesz Claude lokalnie, uruchom serwer A z własną lokalną konfiguracją serwerową. Żadnego klucza w paczce klienta.
-- Zbuduj pierwsze działające połączenie dla edytowalnej oferty. Do czasu dostępności API wolno użyć jawnie oznaczonego podglądu danych fikcyjnych. Wyłącz go w ścieżce odbiorowej. Przy edycji wyczyść starą ocenę. Ignoruj spóźnioną odpowiedź dla poprzedniego tekstu. Pokaż oczekiwanie, sygnały, decyzję, brak danych oraz awarię z możliwością powtórzenia. Nie generuj werdyktu w interfejsie.
-- Podaj A w PR kroki uruchomienia i weryfikacji. Pierwsza integracja dotyczy analizy tekstu. Kolejność występu pozostaje zgodna z README.
+Przy ofertach pokazuj źródło, datę odczytu, wariant, stan, cenę, dostawę i braki danych. Odróżniaj zdjęcie sklepu lub producenta od modelu 3D. Kursor ilustruje dane ofert i zdarzenia serwera. Zakupy i negocjacje są lokalną symulacją. „Karty i kody” zawierają portfel, historię oraz sześć reguł rabatowych sHoHop z [wspólnego zestawu](../shared/coupons.ts). O zastosowaniu zniżki decyduje API.
 
-## 2. Pełny pokaz do 14:30
+### Trzy testy e2e
 
-1. **Kasa.** Max wybiera limit i widzi kwotę z opłatami. Pokaż osobne zatwierdzenie oraz anulowanie. Po potwierdzonym zakupie animuj przejście T200 do portfela i zmianę salda. Przy zmianie ceny wymagaj nowej propozycji.
-2. **Przekazanie.** Pokaż odbiorcę, skutek i cofnięcie przed potwierdzeniem. Po odpowiedzi z serwera pokaż nowy stan obu portfeli w oddzielnych sesjach. Usuń poprzednie dane po zmianie osoby. Sprawdź odświeżenie. Wróć do Maxa przed finałem.
-3. **Finał z ElevenLabs.** Odtwórz lokalne pliki A z /dialogue/manifest.json. Napisy DE i PL zmieniają się razem z kwestią. Zapewnij pauzę, wznowienie, wyciszenie, powtórkę i wariant tekstowy. Jawnie oznacz nagranie demonstracyjne. Na końcu udostępnij edytowalny cytat sprzedawcy i sprawdzenie na żywo. Wyróżnij konkretną rozbieżność rejestru bez danych Oli. Nie wywołuj ElevenLabs, nie twórz głosów ani kluczy.
+Każdy zaczynaj w świeżej sesji Maxa pod `/?lang=pl#example-N`. Po odświeżeniu porównaj widok, stan serwera i historię.
 
-Przeprowadź widza przez autorską panoramę festiwalu w stylu [portfolio](https://keksik.keksik-4.chatgpt.site/). Tramwaj, kasa i scena łączą trzy momenty. Działania i rozmowa mają czytelne reakcje. Przyciski i napisy pozostają czytelne na projektorze. Zasady ruchu i [Liquid Glass](https://liquidglass.onemorethink.dev/) są w README. W docs/visual.md zapisz adres, licencję i zakres faktycznie użytych elementów. Nowe inspiracje z X oceniaj pod kątem użyteczności i praw. Brakujące elementy wykonaj samodzielnie.
+1. [Zakup](../tests/journeys/purchase.e2e.ts) — porównaj niebieskie Sony WH-CH720N w co najmniej czterech sklepach. Oferta testowa RTV EURO AGD wynosi 249 zł z dostawą. Po wyborze BLIK i osobnej zgodzie oczekuj jednego Z001, paragonu i niezmienionych kart.
+2. [Przekazanie](../tests/journeys/transfer.e2e.ts) — po zgodzie Ola otrzymuje G200 w wersji 2. Max zachowuje G050. Sprawdź oba konta i brak cudzych kart.
+3. [Weryfikacja](../tests/journeys/offer.e2e.ts) — podpisana SF-205 przechodzi kontrolę rejestru. Edycja usuwa werdykt. Zmieniona treść wymaga ponownego sprawdzenia bez nowego zatwierdzenia.
 
-## 3. Weryfikacja i odbiór
+## Trzy niezależne historie dla jury
 
-- Przygotuj w tests/journeys/ oddzielne testy zakupu po zgodzie, przekazania własnego biletu i potwierdzenia aktualnej oferty na świeżym stanie. Użyj izolacji uzgodnionej z A. Sprawdź rzeczywiste skutki po odświeżeniu i wynik przy zmienionym tekście. Nie zapisuj na stałe oczekiwanych odpowiedzi modelu. Przekaż A wyniki wraz z SHA.
-- Sprawdź 1440 × 900, 1280 × 720 i telefon, nawigację klawiaturą, ograniczony ruch, wyciszony dźwięk, długie polskie i niemieckie napisy, błędy konsoli i brakujące zasoby. Decyzja i następny krok muszą być czytelne bez dźwięku i koloru.
-- W docs/demo.md opisz kolejność kliknięć, stan startowy i reset. Przećwicz 120 s produktu, 60 s reguł, 90 s testów na żywo, 30 s dla jurora. Przygotuj skrót finałowy na 3 min. Pokaż szkodę, działający produkt i propozycję pierwszego pilotażu, bez deklarowania wdrożenia u prawdziwego partnera.
-- O 16:30 przeczytaj odprawę w #1. Podaj wyniki, blokady oraz plan ich usunięcia. Do 17:15 zamknij zakres i przekaż PR do integracji. O 17:30 pobierz wskazany przez A SHA main, sprawdź instrukcję startu, pełny pokaz i reset. Do 17:45 zapisz wynik w #1. Nie scalaj własnych PR. Zakończ pracę autonomiczną przed 18:00. Bez publikacji i zgłoszenia.
+Każda ma osobny stan. Zwykły portfel pozostaje bez zmian. **Alt+4** wraca do menu. Jeśli odpowiedź serwera odbiega od scenariusza, zatrzymaj pokaz.
+
+- **Alt+1 · Tata.** Biegacz lubi muzykę. Limit 200 zł z dostawą. Sprawdź JBL Tune 730BT za 189 zł w Media Expert. Po wyborze G200 i zgodzie pozostaje 11 zł na karcie.
+- **Alt+2 · Ola.** JBL Flip 7. Po negocjacjach na OLX odrzuć dopłatę 179 zł poza serwisem. Łącznie 459 zł wobec 429 zł za nowy głośnik. Sprawdź wybór G200 i zatwierdzenie dopłaty Visa 229 zł.
+- **Alt+3 · Mama.** Po zgodzie na rozmowę odtwórz siedem polskich kwestii Guide–Leo. Odrzuć ofertę SF-204 po sprawdzeniu rejestru. Potwierdź codzienną obserwację jednego zweryfikowanego biletu do 230 zł. Finał to oczekiwanie, bez zakupu ani płatności.
+
+Polski dialog w Alt+3 korzysta wyłącznie z MP3 ElevenLabs przygotowanych przez A w przeglądarce albo z samych napisów. Bez TTS i głosowego API. Ręczna weryfikacja zachowuje oryginalną rozmowę DE i zsynchronizowane napisy DE/PL.
+
+## Odbiór · 12 grudnia 2026, Warszawa
+
+Używaj fikcyjnych danych i izolowanej bazy. Wyklucz rzeczywiste operacje. Klucze pozostają na serwerze. Rozlicz płatne wywołania. Przed wysłaniem sprawdź zakres, `git diff --cached --check`, typy i testy. Raportuj tylko sprawdzone wyniki, bez sekretów i surowych raportów.
+
+- **16:30** — odprawa w #1, próby, blokady i koszty.
+- **17:15** — zamknięcie funkcji. Pozostają poprawki usterek, dowody i próba pokazu.
+- **17:30** — pobierz stabilny SHA prywatnego `main` wskazany przez A. Sprawdź testy i oddzielne kontrole negatywne A.
+- **17:45** — na tym samym SHA zgłoś w #1 wynik i ograniczenia. Sprawdź start, pokaz, reset, 1280 × 720, telefon, klawiaturę, ograniczenie ruchu, audio, napisy i film offline. Po zmianie powtórz dotknięte próby.
+- **Przed 18:00** — zakończ autonomiczne zmiany. Odbiór prywatny, bez publikacji, zmiany widoczności i zgłoszenia na BuilderBase.

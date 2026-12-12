@@ -42,13 +42,13 @@ test('Weryfikacja · podpisana SF-205 jest ważna, zmieniona treść wymaga spra
     source: 'policy', status: 'warn', value: 'Zmieniona',
   });
   const fresh = await readAfterReload(browser);
-  await screen.getByTestId('balance').waitFor();
+  await screen.getByTestId('cards').waitFor();
 
   expect(next.id).not.toBe(original.id);
   expect(fresh.events).toEqual([next, original]);
   expect(fresh.approvedOfferIds).toEqual([listing.id]);
   expect(fresh.wallet).toEqual(start.wallet);
-  await expect(screen.getByTestId('balance')).toHaveText('600 zł');
+  expect(fresh.receipts).toEqual(start.receipts);
   await screen.getByRole('button', 'Historia operacji').click();
   const history = screen.getByRole('dialog', 'Historia operacji');
   await expect(history.getByRole('listitem')).toHaveCount(2);

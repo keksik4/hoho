@@ -39,7 +39,12 @@ test('SSE pokazuje kolejność i skutek, nie przekazuje sekretów ani działań 
   const answer = await (await post('agent', input)).json() as Result;
   const proposalId = answer.proposal!.id;
   assert.equal((await post('market', { proposalId })).status, 200);
-  assert.equal((await post('confirm', { proposalId })).status, 200);
+  const rejected = await post('confirm', { proposalId, method: 'visa' });
+  assert.equal(rejected.status, 200);
+  const result = await rejected.json() as Result;
+  assert.equal(result.evidence.reason, 'TERMS_CHANGED');
+  assert.equal(result.evidence.writes, 0);
+  assert.equal(result.receipt, undefined);
   assert.equal((await post('session', { user: 'ola' })).status, 200);
   const raw = await body;
   assert.ok(!raw.includes(token) && !raw.includes(proposalId));
@@ -49,7 +54,13 @@ test('SSE pokazuje kolejność i skutek, nie przekazuje sekretów ani działań 
   assert.equal(runs.size, 3);
   assert.deepEqual(steps.filter(s => s.phase === 'start').map(s => s.action), ['buy', 'market', 'confirm']);
   assert.deepEqual(steps.filter(s => s.phase === 'finish').map(s => s.status), ['warn', 'warn', 'block']);
-  assert.deepEqual(steps.filter(s => s.source === 'store' && s.action === 'buy').map(s => s.label), ['Fala', 'Piksel', 'Metro']);
+  const prices = steps.filter(s => s.source === 'store' && s.action === 'buy');
+  assert.deepEqual(prices.map(s => [s.label, s.value.replace(/\s+/gu, ' '), s.status]), [
+    ['RTV EURO AGD', '249 zł · darmowa dostawa', 'pass'],
+    ['Komputronik', '289 zł · darmowa dostawa', 'warn'],
+    ['Sony Centre', '299 zł · darmowa dostawa', 'warn'],
+    ['MediaMarkt', '299,99 zł · darmowa dostawa', 'warn'],
+  ]);
   for (const events of runs.values()) assert.deepEqual(events.map(s => s.seq), events.map((_, i) => i + 1));
   assert.equal((await fetch(base + '/api/trace', { headers: { cookie } })).status, 204);
 });

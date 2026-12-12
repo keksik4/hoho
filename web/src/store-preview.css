@@ -1,0 +1,236 @@
+.store-preview {
+  container: store-preview / inline-size;
+  --sp-accent: var(--pine, var(--blue));
+  --sp-muted: color-mix(in srgb, var(--sp-accent) 7%, #fff);
+  --sp-tabs: 33px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.25;
+}
+.sp-head, .sp-head > div, .sp-host, .sp-address, .sp-lights, .sp-listing b, .sp-rating strong, .sp-caption {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sp-head { justify-content: space-between; min-height: 30px; margin-bottom: 4px }
+.sp-head strong { font-size: clamp(12px, 5.2cqi, 15px); letter-spacing: -.015em }
+.sp-head > div { gap: 1px; color: var(--body); font-size: 12px; font-variant-numeric: tabular-nums }
+.sp-head button { border-radius: 50%; width: 28px; min-height: 28px; padding: 0; flex: none }
+.sp-head button:is(:hover, :focus-visible) { color: var(--sp-accent); background: var(--sp-muted) }
+.sp-head button svg { width: 16px; height: 16px }
+.store-preview-browser {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #fff;
+  box-shadow: 0 7px 20px -15px #3b18152e;
+}
+.store-preview-browser :focus-visible { outline-offset: -3px }
+.sp-address { padding: 6px 8px; gap: 9px; color: var(--ink); text-decoration: none; background: var(--sp-muted) }
+.sp-host {
+  --store-size: 15px;
+  flex: 1;
+  min-width: 0;
+  background: #fff;
+  border-radius: 7px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 630;
+  transition: color .2s, box-shadow .2s;
+}
+.sp-host > span:last-of-type, .sp-caption > span, .sp-listing > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-host > svg { width: 14px; height: 14px; flex: none; margin-left: auto }
+.sp-address:hover .sp-host { color: var(--blue); box-shadow: inset 0 0 0 1px currentColor }
+.sp-lights { gap: 3px }
+.sp-lights i { width: 6px; height: 6px; background: #dc635f; border-radius: 50% }
+.sp-lights i:nth-child(2) { background: #ebb955 }
+.sp-lights i:last-child { background: #4aa482 }
+.sp-body { position: relative }
+.sp-screen {
+  display: grid;
+  position: relative;
+  grid-template-columns: 39% minmax(0, 1fr);
+  align-items: center;
+  column-gap: 9px;
+  padding: 9px;
+  height: clamp(132px, 51cqi, 141px);
+}
+.sp-photo {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  color: var(--body);
+  text-align: center;
+  font-size: 11px;
+}
+.sp-photo img { width: 100%; height: 100%; min-height: 0; object-fit: contain; mix-blend-mode: multiply }
+.sp-listing {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  font-weight: inherit;
+  gap: 5px;
+  border-radius: 0;
+}
+.sp-listing::after { content: ''; position: absolute; inset: 0 }
+.sp-listing > span { color: var(--body); font-size: 12px }
+.sp-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: clamp(13px, 5cqi, 15px);
+  line-height: 1.16;
+  font-weight: 680;
+}
+.sp-listing .sp-title { -webkit-line-clamp: 3 }
+.sp-listing b {
+  justify-content: space-between;
+  color: var(--sp-accent);
+  white-space: nowrap;
+  font-weight: 740;
+  font-size: clamp(16px, 6.7cqi, 20px);
+  letter-spacing: -.03em;
+}
+.sp-listing b svg { width: 16px; height: 16px; transition: transform .24s var(--spring) }
+.sp-listing:is(:hover, :focus-visible) b svg { transform: translateX(2px) }
+.store-preview:not([data-page=listing]) .sp-screen {
+  grid-template-columns: 39px minmax(0, 1fr);
+  grid-template-rows: 39px minmax(0, 1fr);
+  row-gap: 6px;
+  padding-block: 7px;
+  font-size: 12px;
+}
+.store-preview:not([data-page=listing]) .sp-photo span { font-size: 10px; line-height: 1.05 }
+.sp-details, .sp-reviews, .sp-missing {
+  grid-column: 1 / -1;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.sp-details { display: grid; align-content: start; gap: 4px }
+.sp-details dl { margin: 0; display: grid; gap: 2px }
+.sp-details dl div { display: flex; justify-content: space-between; gap: 4px }
+.sp-details dd { margin: 0; font-weight: 680 }
+.sp-details dt, .sp-details p, .sp-rating span, .sp-missing { color: var(--body) }
+.sp-details p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.sp-rating { display: grid; gap: 1px }
+.sp-rating strong { font-size: 14px; font-weight: 710 }
+.sp-rating strong span { font-size: 12px; font-weight: 540 }
+.sp-rating svg { width: 15px; height: 15px; color: #a76a12; fill: #ffc551 }
+.sp-reviews {
+  position: relative;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line) transparent;
+}
+.sp-reviews p { line-height: 1.24; border-left: 2px solid #309075; padding-left: 6px }
+.sp-reviews p + p { margin-top: 5px }
+.sp-reviews p.sp-con { border-color: #dd9820 }
+.sp-pages { display: grid; grid-template-columns: 29% 40% 31%; border-top: 1px solid var(--line) }
+.sp-pages button {
+  min-width: 0;
+  min-height: var(--sp-tabs);
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--body);
+}
+.sp-pages button:is([aria-pressed=true], :hover, :focus-visible) { background: var(--sp-muted); color: var(--sp-accent) }
+.sp-pages button[aria-pressed=true] { box-shadow: inset 0 -2px var(--sp-accent); font-weight: 720 }
+.sp-caption { margin: 5px 1px 0; min-height: 15px; justify-content: space-between; font-size: 11px; color: var(--body) }
+.sp-caption time { white-space: nowrap }
+@container store-preview (max-width: 226px) {
+  .sp-lights { display: none }
+  .sp-screen { column-gap: 6px; padding-inline: 7px }
+  .sp-listing b svg { display: none }
+  .sp-pages button { font-size: 11px }
+}
+@container store-preview (max-width: 186px) {
+  .sp-head { flex-wrap: wrap }
+}
+
+/* The pointer animation and pane change share one clock. Its tip lands on
+   the listing first, then on the reviews tab. No synthetic browser clicks. */
+.store-preview-cursor { display: none }
+@media (prefers-reduced-motion: no-preference) {
+  .sp-screen > :not(.sp-photo), .sp-photo img { animation: sp-reveal .38s var(--ease) backwards }
+  .store-preview-cursor {
+    --sp-duration: 2.6s;
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    pointer-events: none;
+    width: 23px;
+    height: 23px;
+    transform-origin: 3px 3px;
+    animation: sp-visit var(--sp-duration) cubic-bezier(.36,.03,.24,1) both;
+  }
+  .store-preview-cursor svg { display: block; width: 100%; height: 100%; fill: var(--sp-accent); color: white; stroke-width: 1.9; filter: drop-shadow(0 1px 2px #15162575) }
+  .store-preview-cursor i {
+    position: absolute;
+    top: -12px;
+    left: -12px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--sp-accent) 17%, transparent);
+    border: 2px solid var(--sp-accent);
+    animation: sp-click var(--sp-duration) linear both;
+  }
+  [data-page=details] .store-preview-cursor { --sp-duration: 3.2s; animation-name: sp-inspect }
+  [data-page=reviews] .store-preview-cursor,
+  [data-page=details][data-rating=false] .store-preview-cursor { --sp-duration: 4.2s; animation-name: sp-read }
+  [data-page=reviews] .store-preview-cursor i,
+  [data-page=details][data-rating=false] .store-preview-cursor i { display: none }
+  .store-preview:is([data-paused=true], :focus-within) :is(.store-preview-cursor, .store-preview-cursor i) {
+    animation-play-state: paused;
+  }
+}
+@media (hover: hover) {
+  .store-preview:hover :is(.store-preview-cursor, .store-preview-cursor i) { animation-play-state: paused; visibility: hidden }
+}
+@keyframes sp-reveal {
+  from { opacity: 0; transform: translateY(4px) }
+}
+@keyframes sp-visit {
+  0% { opacity: 0; left: 80%; top: 5% }
+  16% { opacity: 1; left: 69%; top: 16% }
+  50% { left: 26%; top: 37% }
+  82%, 100% { left: 58%; top: 48% }
+  88% { transform: scale(.74) }
+  97% { transform: scale(1) }
+}
+@keyframes sp-inspect {
+  0% { left: 58%; top: 48% }
+  25% { left: 72%; top: 34% }
+  51% { left: 62%; top: 57% }
+  82%, 100% { left: 83%; top: calc(100% - 24px) }
+  88% { transform: scale(.74) }
+  97% { transform: scale(1) }
+}
+@keyframes sp-read {
+  0% { left: 83%; top: calc(100% - 24px) }
+  28% { left: 23%; top: 43%; opacity: 1 }
+  58%, 100% { left: 80%; top: 60%; opacity: 0 }
+}
+@keyframes sp-click {
+  0%, 84% { opacity: 0; transform: scale(.3) }
+  89% { opacity: .8; transform: scale(.75) }
+  100% { opacity: 0; transform: scale(1.45) }
+}

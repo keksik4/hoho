@@ -1,5 +1,5 @@
 {
-  "name": "encore-guard",
+  "name": "safe-shohop",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,18 +10,21 @@
     "build": "npm run check && npm --prefix web run build",
     "demo": "node --env-file-if-exists=.env.local api/main.ts --web",
     "acceptance": "npm run build && e2e run --repeat-each 5 --no-cache --retries 0 && node scripts/results.ts",
-    "live": "e2e run tests/security --no-cache --retries 0",
+    "live": "e2e run tests/security --no-cache --retries 0 --output .encore/live",
+    "evidence": "node scripts/evidence.ts",
     "red": "node scripts/red.ts",
     "results": "node scripts/results.ts",
     "dev": "node --watch --env-file-if-exists=.env.local api/main.ts --development",
     "start": "node --env-file-if-exists=.env.local api/main.ts",
     "check": "tsc --noEmit",
+    "check:preview": "node scripts/check-preview.ts",
     "test": "node --test tests/unit/*.test.ts",
     "check:offers": "node --env-file-if-exists=.env.local scripts/check-offers.ts",
     "check:story": "node --env-file-if-exists=.env.local scripts/check-story.ts",
     "usage": "node --env-file-if-exists=.env.local scripts/usage.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

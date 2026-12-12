@@ -1,0 +1,184 @@
+/* One navigation row. Its only separator is a strip of red and cream ribbon. */
+.masthead {
+  position: relative; z-index: 8;
+  --bar-content: min(91vw, 1410px);
+  background: var(--paper);
+  color: var(--ink);
+  isolation: isolate;
+}
+.masthead::after {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+  pointer-events: none; background: var(--line);
+}
+[data-season="winter"] .masthead::after {
+  background: repeating-linear-gradient(-56deg, #c82b42 0 9px,#fff 9.5px 19px);
+  height: 4px;
+}
+.mast-inner {
+  display: grid; width: var(--bar-content); min-height: var(--bar); padding: 5px 0 8px; margin: auto;
+  grid-template-columns: minmax(max-content,1fr) clamp(374px,31vw,456px) minmax(max-content,1fr);
+  align-items: center; gap: clamp(12px,1.8vw,30px);
+}
+.masthead :is(.signature,.mast-actions,.profile-pick) { display: flex; align-items: center }
+.masthead .signature { justify-content: flex-start; gap: 20px }
+.masthead .brand { white-space: nowrap; border-radius: 6px; gap: 6px; font-size: clamp(21px,1.8vw,25px); padding-top: 3px }
+.masthead .season-toggle {
+  position: relative; isolation: isolate; height: 36px; width: 36px; min-height: 36px;
+  color: var(--body); border-radius: 50%; background: #e8ecf5;
+}
+.masthead .season-toggle::before {
+  content: ''; position: absolute; bottom: 100%; left: calc(50% - 1px); z-index: -1;
+  width: 2px; height: 40px; background: #bb8b4e; pointer-events: none;
+}
+.masthead .season-toggle[aria-pressed=false]::before { display: none }
+.masthead .season-toggle[aria-pressed=true] {
+  background: radial-gradient(circle at 30% 22%, #eb5363 2%, #c71d39 48%, #9a162e);
+  color: white; box-shadow: inset 0 0 0 1px #83112724, 0 3px 6px #77132d15;
+}
+.season-toggle svg { width: 22px; height: 22px; transition: transform .42s var(--spring); animation: turn-on .55s var(--spring) }
+.masthead .season-toggle:hover svg { transform: rotate(30deg) }
+.masthead .season-toggle:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 13%, transparent) }
+.masthead .season-toggle[data-tip]::after { left: -68px; right: auto }
+@keyframes turn-on { from { transform: rotate(-83deg) scale(.5); opacity: 0 } }
+.masthead .exit-show { font: 660 20px var(--display); letter-spacing: -.025em }
+.exit-show svg { transition: transform .34s var(--spring) }
+.exit-show:hover svg { transform: translateX(-3px) }
+.masthead .journey {
+  padding: 3px; border-radius: 28px; min-width: 0;
+  background: color-mix(in srgb,var(--ink) 4%,var(--paper)); border: 0; box-shadow: none; backdrop-filter: none;
+}
+.masthead .journey button { gap: 7px; padding: 0; font-size: 14px; font-weight: 580; min-height: 38px; border-radius: 24px }
+.masthead .journey .stop { display: grid }
+.masthead .journey .stop svg { width: 17px; height: 17px }
+.masthead .journey button:hover { color: var(--blue) }
+.masthead .journey button[aria-current] { color: var(--blue); font-weight: 720 }
+.masthead .journey .lens {
+  width: calc((100% - 6px) / var(--count)); inset: 3px auto 3px 3px; height: auto; border-radius: 24px;
+  background: #fff; box-shadow: 0 2px 6px #47170e14,0 1px 2px #47170e0a; border: 1px solid #49121a0a;
+}
+.mast-actions { justify-content: flex-end; gap: 5px }
+.mast-actions :is(.icon,.peek,.show) { position: relative }
+.mast-actions :is(.icon,.peek) {
+  display: grid; place-items: center; background: none; color: var(--ink); border: 0;
+  width: 38px; min-height: 38px; height: 38px; padding: 0; border-radius: 50%;
+}
+.mast-actions :is(.icon:not(.glass),.examples-link):hover,
+.mast-actions .peek[aria-pressed=true] { color: var(--blue); background: color-mix(in srgb,var(--blue) 8%,transparent) }
+.masthead .examples-link { padding-inline: 9px; gap: 6px; min-height: 38px; border-radius: 24px; font-size: 14px; font-weight: 610; color: var(--body) }
+.masthead .examples-link svg { width: 14px; height: 14px; fill: currentColor; transition: transform .32s var(--spring) }
+.masthead .examples-link:hover svg { transform: translateX(2px) scale(1.12) }
+.masthead .show { border: 0; padding: 6px 12px; min-height: 34px; border-radius: 99px }
+.masthead .cards-shortcut {
+  position: relative; white-space: nowrap; gap: 6px; min-height: 39px; font-size: 14px; font-weight: 680;
+  padding: 0 13px 0 7px; border-radius: 24px; color: #0c5844; background: #e3f1e7;
+}
+.cards-shortcut .wallet-mark { width: 34px; height: 28px; overflow: visible }
+.cards-shortcut .wallet-mark g { transform-origin: center; transform-box: fill-box; transition: transform .36s var(--spring) }
+.cards-shortcut .coupon-slip { transform: rotate(12deg) }
+.cards-shortcut .gift-slip { transform: rotate(-8deg) }
+.cards-shortcut:is(:hover,:focus-visible):enabled { background: #d3ebdc }
+.cards-shortcut:is(:hover,:focus-visible):enabled .coupon-slip { transform: translate(2px,-3px) rotate(21deg) }
+.cards-shortcut:is(:hover,:focus-visible):enabled .gift-slip { transform: translateX(-1px) rotate(-17deg) }
+.masthead .profile-pick {
+  position: relative; justify-content: center; margin-left: 6px; gap: 5px; border-radius: 25px; padding-right: 2px;
+}
+.profile-pick .initial {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%;
+  overflow: hidden; background: #f9e3bd; pointer-events: none; box-shadow: inset 0 0 0 1px #501b1614;
+}
+.profile-pick .initial svg { width: 100%; height: 100%; animation: appear .28s var(--ease) backwards }
+.profile-pick .initial :is(.delighted,.unsure) { display: none }
+.profile-pick .initial:has(.ola) { background: #f4d8da }
+.profile-pick select { appearance: none; background: transparent; padding: 0 16px 0 42px; margin-left: -39px; height: 42px; border: 0; border-radius: 99px; font-size: 15px; font-weight: 640 }
+.profile-pick > svg { width: 15px; height: 15px; position: absolute; right: 0; pointer-events: none }
+.profile-pick:focus-within .initial, .profile-pick:hover .initial { transform: rotate(-6deg) }
+.profile-pick .initial { transition: transform .38s var(--spring) }
+.masthead .utility-menu {
+  --menu-top: var(--bar);
+  margin: 0; position: fixed; inset: var(--menu-top) calc((100% - var(--bar-content)) / 2) auto auto;
+  max-height: calc(100svh - var(--menu-top) - 8px); overflow-y: auto;
+  width: min(292px,94vw); background: white; color: var(--ink); padding: 8px;
+  border: 1px solid var(--line); border-radius: 17px; box-shadow: 0 11px 50px #12254124;
+}
+.utility-menu:popover-open { display: grid; animation: appear .24s var(--ease) backwards }
+.utility-menu button { justify-content: flex-start; font-size: 15px; padding: 7px 12px; min-height: 45px }
+.utility-menu button:hover { background: var(--paper); color: var(--blue) }
+.utility-menu button::after, .masthead:has(.utility-menu:popover-open) .tools-toggle::after { display: none }
+.masthead [data-tip]::after { top: calc(50% + var(--bar) / 2 + 8px) }
+.masthead [data-tip]:focus:not(:focus-visible)::after { opacity: 0 }
+.masthead :is(button,select):focus-visible { outline-width: 2px; outline-offset: 0 }
+@media (min-width: 880px) and (max-height: 650px) {
+  .mast-inner { padding-block: 3px 5px }
+}
+@media (min-width: 880px) and (max-width: 1240px) {
+  .masthead .mast-inner { gap: 10px; grid-template-columns: minmax(max-content,1fr) clamp(326px,34vw,400px) minmax(max-content,1fr) }
+}
+@media (max-width: 1240px) {
+  .masthead { --bar-content: 94vw }
+  .masthead .signature { gap: 14px }
+  .masthead .brand { font-size: 20px }
+  .masthead .mast-actions { gap: 1px }
+  .masthead .journey button { font-size: 13px; gap: 5px }
+  .profile-pick > svg { display: none }
+  .profile-pick select { position: absolute; inset: 0; opacity: 0; padding: 0; width: 100%; height: 100%; margin: 0 }
+  .profile-pick:focus-within { outline: 2px solid var(--blue) }
+}
+@media (min-width: 880px) and (max-width: 1030px), (max-width: 650px) {
+  .masthead .cards-shortcut { width: 40px; padding: 0; background: transparent }
+  .masthead .cards-shortcut span { display: none }
+}
+@media (max-width: 879px) {
+  .mast-inner { grid-template-columns: auto 1fr; gap: 3px; padding: 4px 0 6px }
+  .masthead .journey { grid-column: 1/-1; grid-row: 2; justify-self: center; width: min(100%,520px) }
+  .masthead .journey button { min-height: 38px }
+  .masthead .signature { gap: 11px }
+  .masthead .utility-menu { --menu-top: 102px }
+  .masthead [data-tip]::after { top: calc(50% + 77px) }
+}
+@media (max-width: 560px) {
+  .masthead .brand { font-size: 16px; gap: 4px }
+  .masthead .signature { gap: 7px }
+  .masthead .season-toggle { width: 32px; min-height: 32px; height: 32px }
+  .masthead .season-toggle svg { width: 19px }
+  .masthead .mast-actions :is(.icon,.peek) { width: 34px; height: 38px; min-height: 38px }
+  .masthead .profile-pick { margin-left: 3px }
+  .profile-pick .initial { height: 32px; width: 32px }
+  .masthead .exit-show { font-size: 16px }
+  .masthead .examples-link { font-size: 13px; padding-inline: 5px }
+  .masthead .peek[data-tip]::after { right: -85px }
+  .masthead .journey button { font-size: 13px }
+  .masthead .journey .stop { display: none }
+}
+/* Attach the example launcher to the end of the tab row on narrow phones. */
+@media (max-width: 440px) {
+  .mast-inner {
+    grid-template-columns: minmax(0,1fr) repeat(4,clamp(34px,10vw,40px));
+    column-gap: clamp(2px,4vw - 10px,6px);
+  }
+  .masthead .mast-actions { display: contents }
+  .masthead .mast-actions :is(.icon,.peek) { width: 100% }
+  .masthead .cards-shortcut { width: 100% }
+  .masthead .tools-toggle { grid-column: 4 }
+  .masthead .examples-link svg { display: none }
+  .masthead .profile-pick { margin: 0; padding: 0; min-height: 38px }
+  .masthead .exit-show { font-size: 14px; gap: 4px }
+  .masthead .journey { grid-column: 1/-3 }
+  .masthead .journey button { font-size: clamp(11px,3.2vw,13px) }
+  .masthead :is(.examples-link,.show) {
+    grid-column: -3/-1; grid-row: 2; padding-inline: 0; min-height: 38px;
+    color: var(--blue); font-size: 13px; font-weight: 640; gap: 4px;
+  }
+  .masthead .show[data-tip]::after { top: calc(100% + 16px); left: auto; right: 0 }
+}
+@media (max-width: 350px) {
+  .masthead .signature .season-mark { display: none }
+}
+.utility-menu .lab-label { margin: 8px 12px 2px; padding-top: 12px; color: var(--body); font-weight: 650; font-size: 13px; border-top: 1px solid var(--line) }
+.app[data-example]:not([data-example=home]) .mast-inner .journey .stop { display: none }
+.app[data-example]:not([data-example=home]) .mast-inner .journey button { white-space: normal; line-height: 1.15; padding: 0 3px; font-size: clamp(12px,1.08vw,15px) }
+@media (max-width: 1030px) {
+  .app[data-example]:not([data-example=home]) .mast-inner .journey button svg { display: none }
+}
+@media (max-width: 440px) {
+  .app[data-example]:not([data-example=home]) .mast-inner .journey button { font-size: 11px; min-height: 43px }
+}

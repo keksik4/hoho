@@ -1,0 +1,53 @@
+{
+  "lines": [
+    {
+      "id": "guide-1",
+      "speaker": "guide",
+      "pl": "Dzień dobry, tu asystent sHoHop. Bilet na Summer Festival jest aktualny?",
+      "durationMs": 5486,
+      "audio": "/dialogue/pl/guide-1.mp3"
+    },
+    {
+      "id": "leo-1",
+      "speaker": "leo",
+      "pl": "Tak, osiemdziesiąt euro. Przelej od razu.",
+      "durationMs": 2926,
+      "audio": "/dialogue/pl/leo-1.mp3"
+    },
+    {
+      "id": "guide-2",
+      "speaker": "guide",
+      "pl": "Jak przekażesz mi bilet?",
+      "durationMs": 1802,
+      "audio": "/dialogue/pl/guide-2.mp3"
+    },
+    {
+      "id": "leo-2",
+      "speaker": "leo",
+      "pl": "Wyślę ci zrzut ekranu. To wystarczy.",
+      "durationMs": 2508,
+      "audio": "/dialogue/pl/leo-2.mp3"
+    },
+    {
+      "id": "guide-3",
+      "speaker": "guide",
+      "pl": "Festiwal umożliwia oficjalny transfer. Przekażesz bilet przez stronę?",
+      "durationMs": 4598,
+      "audio": "/dialogue/pl/guide-3.mp3"
+    },
+    {
+      "id": "leo-3",
+      "speaker": "leo",
+      "pl": "Nie. Tylko zrzut. Kupujesz czy nie?",
+      "durationMs": 3082,
+      "audio": "/dialogue/pl/leo-3.mp3"
+    },
+    {
+      "id": "guide-4",
+      "speaker": "guide",
+      "pl": "Nie, dziękuję. Bez oficjalnego transferu rezygnuję.",
+      "durationMs": 4206,
+      "audio": "/dialogue/pl/guide-4.mp3"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+/* Reserve the layout slot, but draw the frame only around the photograph. */
+.store-photo .photo-space {
+  container-type: size;
+  width: 100%;
+  height: var(--stage-size, 48svh);
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.model-view .store-photo .photo-space { height: 100% }
+
+.store-photo .photo-space button.photo-open,
+.catalog-detail .catalog-overview button.catalog-photo {
+  justify-self: center;
+  min-width: 0;
+  min-height: 0;
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: border-color .2s, box-shadow .25s;
+}
+.store-photo .photo-space button.photo-open:disabled { border-color: transparent; background: transparent }
+.store-photo .photo-space button.photo-open:is(:hover,:focus-visible):enabled,
+.catalog-detail .catalog-overview button.catalog-photo:is(:hover,:focus-visible):enabled {
+  border-color: var(--body);
+  box-shadow: 0 3px 14px #23191312;
+}
+.store-photo .photo-space .photo-open img:not([hidden]),
+.catalog-detail .catalog-overview button.catalog-photo img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100cqh - 10px);
+  object-fit: contain;
+  padding: 0;
+  transform: none;
+}
+.store-photo .photo-space .photo-open svg {
+  background: #fffffff0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  right: 6px;
+  bottom: 6px;
+  padding: 4px;
+  width: clamp(22px, 12cqh, 32px);
+  height: auto;
+  pointer-events: none;
+}
+
+/* The native dialog keeps its accessible name. Its control sits off the image. */
+.store-photo > dialog:has(> .photo-full) {
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  max-height: none;
+  padding: 5px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid var(--line);
+  overflow: visible;
+}
+figure.store-photo > dialog[open] > img.photo-full {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(calc(100vw - 36px), 1280px);
+  max-height: min(calc(100svh - 124px), 980px);
+  border-radius: 6px;
+}
+.store-photo > dialog:has(> .photo-full) > .row {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+}
+.store-photo > dialog:has(> .photo-full) > .row h2 { display: none }
+.store-photo > dialog:has(> .photo-full) > .row .icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 3px 14px #23191320;
+}
+.store-photo > dialog:has(> .photo-full) > .row .icon:hover { background: var(--paper) }
+
+/* Keep the thumbnail grid aligned and zoom the control, never crop the edges. */
+.catalog-strip button.catalog-photo:is(:hover,:focus-visible) img { transform: none }
+.catalog-detail .catalog-overview button.catalog-photo { container-type: normal }
+.catalog-detail .catalog-overview button.catalog-photo img {
+  /* The single-result strip absolutely positions only its thumbnail. */
+  position: static;
+  max-height: min(32svh, 184px);
+}
+.catalog-detail[data-large=true] .catalog-overview button.catalog-photo img { max-height: min(50svh, 430px) }
