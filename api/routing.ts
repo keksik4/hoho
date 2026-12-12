@@ -56,6 +56,9 @@ const recipientNames = {
 // Never turn an excluded species into a gift recipient, even when the
 // classifier latched on to the negative part of the sentence.
 function requestedProduct(input: string, model: Assessment) {
+  // An exact type is sufficient even if the classifier returns no catalog id.
+  if ((!model.productId || model.productId === 'unknown') &&
+      /^(?:plecak|backpack)(?:\s+(?:do|under|up to)\s+\d+(?:[.,]\d{1,2})?\s*(?:zł|pln)?)?\s*[.!?]?$/iu.test(input.trim())) return 'backpack';
   if (model.productId === 'pets' && !petInterests(input).length && petInterests(input, true).length) return 'unknown';
   return model.productId;
 }

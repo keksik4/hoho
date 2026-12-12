@@ -3,9 +3,31 @@ import type { TraceStep } from '../../shared/trace.ts'
 import { deliveryUnknown } from '../../shared/shipping.ts'
 import { paymentNames } from './checkout.ts'
 import { pln } from './logic.ts'
+import { inspectorText } from './inspectorText.ts'
 
 export type Step = Pick<TraceStep, 'label' | 'value' | 'status'> & { source?: TraceStep['source'] }
 const priority = { active: 0, pass: 1, warn: 2, block: 3 }
+
+// The session stream has no recipient IDs. With parallel requests only the
+// selected recipient's own HTTP response can establish their timeline.
+export function visibleTrace(entries: TraceStep[], activeRecipients?: number): TraceStep[] {
+  if (activeRecipients === undefined) return entries
+  return activeRecipients === 1 && entries[0]?.action === 'assist' ? entries : []
+}
+
+// Localise only at render time. Raw Polish labels still control filtering,
+// redaction, payment deduplication and the guided show's state transitions.
+export function displayStep(step: Step) {
+  const { label, value, source } = step
+  const sourceValue = label === 'Wariant' || label === 'Szukasz' || label === 'Odbiorca' || label === 'Zamówienie'
+  return {
+    ...step,
+    label: source === 'store' ? label : inspectorText(label),
+    value: sourceValue ? value : label.startsWith('Opinie · ')
+      ? value.split(/(?<=\.) /u).map(inspectorText).join(' ')
+      : inspectorText(value),
+  }
+}
 
 function checksOf(result?: Result) {
   return result?.checks?.length ? result.checks : result?.evidence.checks ?? []

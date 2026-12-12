@@ -4,8 +4,10 @@ import type { CatalogItem, Item, Offer, Product, Snapshot } from '../../shared/s
 import type { OfferSafety } from '../../shared/safety.ts'
 import type { Mode } from './logic.ts'
 import { pln } from './logic.ts'
-import { previewItem, protection, responseSteps, securityChecks, settleSteps, traceSteps, type Step } from './inspectorSteps.ts'
-import type { NegotiationProgress } from './negotiationState.ts'
+import { displayStep, previewItem, protection, responseSteps, securityChecks, settleSteps, traceSteps, visibleTrace, type Step } from './inspectorSteps.ts'
+import { marketMessage, type NegotiationProgress } from './negotiationState.ts'
+import { t, serverText } from './i18n.ts'
+import { inspectorText } from './inspectorText.ts'
 import type { Operation } from './useOperation.ts'
 import type { Trace } from './useTrace.ts'
 import { StorePreview } from './StorePreview.tsx'
@@ -38,12 +40,16 @@ const listen = (query: MediaQueryList) => (fn: () => void) => {
 }
 const subscribe = listen(motion)
 const onResize = listen(narrow)
-const sources = { request: 'Prośba', model: 'AI', registry: 'Rejestr', store: 'Sklep', policy: 'Zasady', wallet: 'Portfel' }
+const sources = () => ({
+  request: t('Prośba', 'Request'), model: 'AI', registry: t('Rejestr', 'Registry'),
+  store: t('Sklep', 'Store'), policy: t('Zasady', 'Policy'), wallet: t('Portfel', 'Wallet'),
+})
 const icons = { active: LoaderCircle, pass: Check, warn: CircleAlert, block: X }
-const statuses = { active: 'Sprawdzam', pass: 'Potwierdzono', warn: 'Uwaga', block: 'Zatrzymano' }
 
 function Marker({ status }: Pick<Step, 'status'>) {
   const Icon = icons[status]
+  const statuses = { active: t('Sprawdzam', 'Checking'), pass: t('Potwierdzono', 'Verified'),
+    warn: t('Uwaga', 'Caution'), block: t('Zatrzymano', 'Blocked') }
   return <span className="step-marker" key={status} data-marker={status}><Icon aria-hidden /><span className="sr-only">{statuses[status]}. </span></span>
 }
 
@@ -54,23 +60,27 @@ function Thinking() {
 function Evidence({ checks }: { checks: Step[] }) {
   if (!checks.length) return null
   return <ul className="guard-list">
-    {checks.map(({ label, value, status }, i) => <li key={label + i} data-status={status}>
-      <Marker status={status} />
-      <div><b>{label}</b>{value && <span>{value}</span>}</div>
-    </li>)}
+    {checks.map((step, i) => {
+      const { label, value, status } = displayStep(step)
+      return <li key={step.label + i} data-status={status}>
+        <Marker status={status} />
+        <div><b>{label}</b>{value && <span>{value}</span>}</div>
+      </li>
+    })}
   </ul>
 }
 
 function Summary({ item }: { item: Step }) {
   const Icon = item.status === 'block' ? ShieldX : item.status === 'warn' ? CircleAlert : ShieldCheck
+  const { label, value } = displayStep(item)
   return <div className="guard-summary" data-status={item.status} role="status">
-    <Icon aria-hidden /><div><strong>{item.label}</strong>{item.value && <p>{item.value}</p>}</div>
+    <Icon aria-hidden /><div><strong>{label}</strong>{value && <p>{value}</p>}</div>
   </div>
 }
 
 function Waiting({ busy, text }: { busy?: boolean; text: string }) {
   return <p className="monitor-wait" role="status">{busy && <LoaderCircle aria-hidden />}
-    <span>{text}{busy && <Thinking />}</span>
+    <span>{inspectorText(text)}{busy && <Thinking />}</span>
   </p>
 }
 
@@ -89,6 +99,7 @@ function Timeline({ items, paused, complete, live, failed }: {
   const shown = instant ? items.length : Math.min(items.length, limit)
   const advancing = shown < items.length
   const latest = items[shown - 1]
+  const sourceNames = sources()
   useEffect(() => {
     if (!advancing) return
     const interval = replay ? 670 : Math.min(360, Math.max(100, 2350 / items.length))
@@ -105,39 +116,44 @@ function Timeline({ items, paused, complete, live, failed }: {
   }, [shown, instant, latest?.label, latest?.value])
   return <div className="progress-log" data-instant={instant}>
     <div className="trace-controls row">
-      {live ? <span className="monitor-live">W toku<Thinking /></span>
-        : <span>Krok {shown} z {items.length}{advancing && <Thinking />}</span>}
+      {live ? <span className="monitor-live">{t('W toku', 'In progress')}<Thinking /></span>
+        : <span>{t('Krok', 'Step')} {shown} {t('z', 'of')} {items.length}{advancing && <Thinking />}</span>}
       {!reduced && !paused && (advancing ? (
-        <button onClick={() => setSkip(true)} type="button"><ListChecks />Pokaż całość</button>
+        <button onClick={() => setSkip(true)} type="button"><ListChecks />{t('Pokaż całość', 'Show all')}</button>
       ) : complete && items.length > 1 && (
-        <button onClick={() => { setLimit(1); setReplay(true); setSkip(false) }} type="button"><RotateCcw />Odtwórz</button>
+        <button onClick={() => { setLimit(1); setReplay(true); setSkip(false) }} type="button"><RotateCcw />{t('Odtwórz', 'Replay')}</button>
       ))}
     </div>
-    <ol className="stream" ref={box} tabIndex={0} aria-live="polite" aria-label="Przebieg zadania"
+    <ol className="stream" ref={box} tabIndex={0} aria-live="polite" aria-label={t('Przebieg zadania', 'Task progress')}
       onScroll={event => { event.currentTarget.dataset.scrolled = String(event.currentTarget.scrollTop > 5) }}>
-      {settleSteps(items, complete, failed).slice(0, shown).map(({ label, status, value, source }, i) =>
-        <li key={label + i} data-status={status} data-source={source} aria-current={i === shown - 1 ? 'step' : undefined}>
+      {settleSteps(items, complete, failed).slice(0, shown).map((step, i) => {
+        const { label, status, value, source } = displayStep(step)
+        return <li key={step.label + i} data-status={status} data-source={source} aria-current={i === shown - 1 ? 'step' : undefined}>
           <Marker status={status} />
-          <div><div className="step-name"><b>{label}</b>{source && <small>{sources[source]}</small>}</div>
+          <div><div className="step-name"><b>{label}</b>{source && <small>{sourceNames[source]}</small>}</div>
             {value && <p>{value}</p>}
           </div>
-        </li>)}
+        </li>
+      })}
     </ol>
   </div>
 }
 
+function currentTrace(trace: Trace, family: Operation['family']) {
+  return visibleTrace(trace.entries, family.active ? family.slots.length : undefined)
+}
+
 function Assistant({ operation, trace, paused }: Props) {
   const { phase, result, error, family } = operation
-  // Concurrent gift requests share a connection. Only the active person's
-  // individual response can provide their checks and timeline.
-  const entries = family.active ? [] : trace.entries
+  const entries = currentTrace(trace, family)
   const last = entries.at(-1)
   if (last) return <Timeline key={last.runId} items={traceSteps(entries, result)} paused={paused}
     complete={last.phase === 'finish' || !!result && !phase} failed={!!error}
     live={trace.connected && !!phase && last.phase !== 'finish'} />
-  if (phase) return <Waiting busy text={family.active ? 'Szukam pomysłów dla tej osoby' : 'Czekam na wynik'} />
+  if (phase) return <Waiting busy text={family.active ? t('Szukam pomysłów dla tej osoby', 'Finding gift ideas for them') : t('Czekam na wynik', 'Waiting for results')} />
   if (result) return <Timeline key={result.evidence.id} items={responseSteps(result)} paused={paused} complete />
-  return <Waiting text={error ? 'Nie udało się dokończyć zadania.' : 'Wyślij prośbę, żeby zobaczyć kolejne kroki.'} />
+  return <Waiting text={error ? t('Nie udało się dokończyć zadania.', 'Could not complete the task.')
+    : t('Wyślij prośbę, żeby zobaczyć kolejne kroki.', 'Send a request to see each step.')} />
 }
 
 function SafetyDetail({ title, note, safety, simulated, reading }: {
@@ -148,10 +164,10 @@ function SafetyDetail({ title, note, safety, simulated, reading }: {
     onToggle={event => reading(!!event.currentTarget.parentElement?.querySelector('details[open]'))}>
     <summary>
       <Marker status={status} />
-      <div>{simulated && <small>Symulacja ogłoszenia</small>}<b>{title}</b><span>{note}</span></div>
+      <div>{simulated && <small>{t('Symulacja ogłoszenia', 'Simulated listing')}</small>}<b>{title}</b><span>{inspectorText(note)}</span></div>
       <ChevronDown aria-hidden />
     </summary>
-    {safety.summary !== note && <p>{safety.summary}</p>}
+    {safety.summary !== note && <p>{inspectorText(safety.summary)}</p>}
     <Evidence checks={safety.checks} />
   </details>
 }
@@ -162,10 +178,10 @@ function ListingChecks({ item, index, reading }: { item: CatalogItem; index: num
   const simulated = control?.simulated && control.productId === item.id && control.title === item.title
   const reasons = simulated ? control.safety.checks.filter(c => c.status === 'block' && c.source === 'policy') : []
   return <>
-    {simulated && <SafetyDetail simulated reading={reading} title={'Odrzucono · ' + pln(control.priceGrosz).replace(' ', '\u00a0')}
-      note={reasons.map(c => c.label === 'Poufny kod' ? 'Prośba o kod' : c.label).join(' · ') || control.safety.summary} safety={control.safety} />}
+    {simulated && <SafetyDetail simulated reading={reading} title={t('Odrzucono · ', 'Rejected · ') + pln(control.priceGrosz).replace(' ', '\u00a0')}
+      note={reasons.map(c => c.label === 'Poufny kod' ? t('Prośba o kod', 'Code requested') : inspectorText(c.label)).join(' · ') || control.safety.summary} safety={control.safety} />}
     {offer?.safety && <SafetyDetail key={offer.url} safety={offer.safety} reading={reading}
-      title={(simulated && offer.safety.status !== 'blocked' ? 'Alternatywa · ' : '') + offer.store}
+      title={(simulated && offer.safety.status !== 'blocked' ? t('Alternatywa · ', 'Alternative · ') : '') + offer.store}
       note={offer.safety.summary} />}
   </>
 }
@@ -182,8 +198,9 @@ function Sources({ step, operation, offer, gift, paused, trace, storeIndex, show
   const item = currentItem(operation)
   const ticket = result?.offer ?? (step === 'verify' && !family.active ? offer : undefined)
   const privateProfile = family.active?.request.intent.kind === 'assist' && family.active.request.intent.inspiration
-  const model = !family.active && trace.entries.some(s => s.source === 'model' && s.value === 'Bez dostępu do portfela')
-  const note = privateProfile ? 'Imię i opis pozostają na tym urządzeniu.' : model ? 'AI nie ma dostępu do portfela.' : ''
+  const model = currentTrace(trace, family).some(s => s.source === 'model' && s.value === 'Bez dostępu do portfela')
+  const note = privateProfile ? t('Imię i opis pozostają na tym urządzeniu.', 'Names and descriptions stay on this device.')
+    : model ? t('AI nie ma dostępu do portfela.', 'AI has no access to your wallet.') : ''
   const listing = !!item && (!!item.controlAd || !!item.offers[index]?.safety)
   return <>
     {item && storeIndex === undefined && <StorePreview item={item} showLatest={showLatest} paused={paused || reading} onOfferChange={setIndex} />}
@@ -191,19 +208,20 @@ function Sources({ step, operation, offer, gift, paused, trace, storeIndex, show
     {listing && <div className="listing-checks">
       <ListingChecks item={item} index={index} reading={setReading} />
     </div>}
-    {phase ? <Waiting busy text="Sprawdzam warunki" /> : result ? <>
+    {phase ? <Waiting busy text={t('Sprawdzam warunki', 'Checking terms')} /> : result ? <>
       {(!listing || result.evidence.reason !== 'CATALOG_MATCH') && <Summary item={protection(result)} />}
       <Evidence checks={securityChecks(result)} />
-    </> : <Waiting text={error ? 'Brak potwierdzenia wyniku.' : step === 'verify' && !ticket
-      ? 'Wybierz wejściówkę do sprawdzenia.' : 'Tutaj zobaczysz, co zostało sprawdzone.'} />}
+    </> : <Waiting text={error ? t('Brak potwierdzenia wyniku.', 'Result not confirmed.') : step === 'verify' && !ticket
+      ? t('Wybierz wejściówkę do sprawdzenia.', 'Select a ticket to check.')
+      : t('Tutaj zobaczysz, co zostało sprawdzone.', 'You’ll see what was checked here.')} />}
     {note && <p className="monitor-note"><EyeOff aria-hidden />{note}</p>}
     {ticket && <section className="monitor-ticket">
       <h3><Ticket aria-hidden />{ticket.event}</h3>
-      <p>{ticket.day}</p>
-      <span>{ticket.channel === 'external' ? 'Wiadomość prywatna' : 'Oficjalna kasa'}</span>
+      <p>{inspectorText(ticket.day)}</p>
+      <span>{ticket.channel === 'external' ? t('Wiadomość prywatna', 'Private message') : t('Oficjalna kasa', 'Official box office')}</span>
     </section>}
     {step === 'transfer' && gift && !result && !family.active && !error && <section className="monitor-ticket">
-      <h3><Gift aria-hidden />{gift.title}</h3><p>{pln(gift.valueGrosz)}</p>
+      <h3><Gift aria-hidden />{serverText(gift.title)}</h3><p>{pln(gift.valueGrosz)}</p>
     </section>}
   </>
 }
@@ -211,41 +229,41 @@ function Sources({ step, operation, offer, gift, paused, trace, storeIndex, show
 function MarketMonitor({ market }: { market: NonNullable<NegotiationProgress['market']> }) {
   const { messages, markets, seller, risk, stage } = market
   const latest = messages.at(-1)
-  return <section className="market-monitor" aria-label="Porównanie ogłoszeń" data-stage={stage}>
-    <header><strong>{market.title}</strong><small>Symulacja</small></header>
+  return <section className="market-monitor" aria-label={t('Porównanie ogłoszeń', 'Listing comparison')} data-stage={stage}>
+    <header><strong>{market.title}</strong><small>{t('Symulacja', 'Simulation')}</small></header>
     {markets?.map(ad => <div className="market-row" key={ad.channel} data-channel={ad.channel}
       data-selected={ad.channel === 'OLX'} data-blocked={ad.channel === 'OLX' && !!risk}>
       <div><b>{ad.channel}</b><span>{ad.seller}</span></div>
       <strong>{pln(ad.askingGrosz)}</strong>
     </div>)}
     {latest && <div className="market-quote" key={messages.length} data-blocked={!!risk} role="status">
-      <b>{latest.from === 'buyer' ? 'Wysłano na OLX' : seller + ' na OLX'}</b>
-      <p>{latest.text}</p>
+      <b>{latest.from === 'buyer' ? t('Wysłano na OLX', 'Sent on OLX') : seller + t(' na OLX', ' on OLX')}</b>
+      <p>{marketMessage(market, latest)}</p>
     </div>}
-    {risk && <div className="market-total"><span>Razem na OLX</span><strong>{pln(risk.totalGrosz)}</strong>
-      <span>{risk.merchant} · nowy</span><strong>{pln(risk.priceGrosz)}</strong></div>}
+    {risk && <div className="market-total"><span>{t('Razem na OLX', 'OLX total')}</span><strong>{pln(risk.totalGrosz)}</strong>
+      <span>{risk.merchant} · {t('nowy', 'new')}</span><strong>{pln(risk.priceGrosz)}</strong></div>}
   </section>
 }
 
 function LocalProgress({ side, negotiating, negotiation, tickets, paused }: Props) {
   const progress = negotiating ? negotiation : tickets
-  if (!progress) return <Waiting busy text="Czekam na rozpoczęcie negocjacji" />
+  if (!progress) return <Waiting busy text={t('Czekam na rozpoczęcie negocjacji', 'Waiting for negotiations to start')} />
   const { steps, summary, checks, busy } = progress
   return side === 'sources' ? <>
     {progress.market ? <MarketMonitor market={progress.market} />
-      : negotiating && <p className="monitor-note">Symulacja negocjacji</p>}
-    {busy && <Waiting busy text="Sprawdzam warunki" />}
+      : negotiating && <p className="monitor-note">{t('Symulacja negocjacji', 'Simulated negotiation')}</p>}
+    {busy && <Waiting busy text={t('Sprawdzam warunki', 'Checking terms')} />}
     <Evidence checks={checks} />
   </> : <>
-    {summary && (busy ? <Waiting busy text={summary} /> : <p className="monitor-note" role="status">{summary}</p>)}
+    {summary && (busy ? <Waiting busy text={summary} /> : <p className="monitor-note" role="status">{inspectorText(summary)}</p>)}
     {!!steps.length && <Timeline items={steps} paused={paused} complete={!busy} live={busy} />}
   </>
 }
 
-const titles = { sources: 'Bezpieczeństwo', decision: 'Kroki asystenta' }
+const titles = () => ({ sources: t('Bezpieczeństwo', 'Safety checks'), decision: t('Kroki asystenta', 'Assistant steps') })
 function Heading({ left = false }: { left?: boolean }) {
   const Icon = left ? ShieldCheck : Footprints
-  return <h2><Icon aria-hidden />{left ? titles.sources : titles.decision}</h2>
+  return <h2><Icon aria-hidden />{titles()[left ? 'sources' : 'decision']}</h2>
 }
 
 function Panel(props: Props & { id?: string; storeIndex?: number }) {
@@ -256,7 +274,7 @@ function Panel(props: Props & { id?: string; storeIndex?: number }) {
     ? [operation.result?.evidence.id, operation.family.person, operation.focusItem?.id].join('/') : 'assistant'
   const busy = negotiating ? props.negotiation?.busy ?? true : tickets?.busy ?? !!operation.phase
   return <aside id={props.id} className={'monitor ' + side} data-busy={busy} data-paused={props.paused}
-    aria-label={titles[side]} aria-hidden={!active} inert={!active}>
+    aria-label={titles()[side]} aria-hidden={!active} inert={!active}>
     {active && <div className="monitor-body" key={context}>
       {(!left || local) && <Heading left={left} />}
       {local ? <LocalProgress {...props} /> : left ? <Sources {...props} /> : <Assistant {...props} />}
@@ -278,14 +296,14 @@ function MobileInspector(props: Props) {
   const stores = item && item.offers.length
   const busy = local ? progress?.busy ?? true : !!phase
   const count = local ? progress?.steps.length ?? 0 :
-    (!family.active && trace.entries.length) || (result ? responseSteps(result).length : 0)
+    currentTrace(trace, family).length || (result ? responseSteps(result).length : 0)
   // Follow the active task only until the viewer makes a choice.
   const preferred = stores ? 'store' : error ? 'sources' : busy || count ? 'decision' : 'closed'
   const selected = !picked || (picked === 'store' && !stores) ? preferred : picked
-  const safety = busy ? 'Sprawdzam' : local ? 'Kontrole · ' + (progress?.checks.length ?? 0) :
-    result?.evidence.reason === 'CONSENT_REQUIRED' ? 'Twoja decyzja' :
-    error ? 'Brak wyniku' : result ? 'Wynik' : 'Brak danych'
-  const steps = busy ? 'W toku' : count ? 'Kroki · ' + count : 'Czekam'
+  const safety = busy ? t('Sprawdzam', 'Checking') : local ? t('Kontrole · ', 'Checks · ') + (progress?.checks.length ?? 0) :
+    result?.evidence.reason === 'CONSENT_REQUIRED' ? t('Twoja decyzja', 'Your call') :
+    error ? t('Brak wyniku', 'No result') : result ? t('Wynik', 'Result') : t('Brak danych', 'No data')
+  const steps = busy ? t('W toku', 'In progress') : count ? t('Kroki · ', 'Steps · ') + count : t('Czekam', 'Waiting')
 
   function toggle(side: MobilePane, label: string, detail: string) {
     const Icon = side === 'store' ? Store : side === 'sources' ? ShieldCheck : Footprints
@@ -298,12 +316,12 @@ function MobileInspector(props: Props) {
     </button>
   }
   return <div className="mobile-inspector">
-    <div className="monitor-switches" data-store={!!stores} role="group" aria-label="Wnętrze asystenta">
-      {!!stores && toggle('store', 'Sklep', 'Oferty · ' + stores)}
-      {toggle('sources', stores ? 'Ochrona' : 'Bezpieczeństwo', safety)}
-      {toggle('decision', stores ? 'Etapy' : 'Kroki asystenta', steps)}
+    <div className="monitor-switches" data-store={!!stores} role="group" aria-label={t('Wnętrze asystenta', 'Inside the assistant')}>
+      {!!stores && toggle('store', t('Sklep', 'Store'), t('Oferty · ', 'Offers · ') + stores)}
+      {toggle('sources', stores ? t('Ochrona', 'Safety') : titles().sources, safety)}
+      {toggle('decision', stores ? t('Etapy', 'Steps') : titles().decision, steps)}
     </div>
-    {item && !!stores && <aside id={id + 'store'} className="monitor mobile-store" aria-label="Podgląd źródła"
+    {item && !!stores && <aside id={id + 'store'} className="monitor mobile-store" aria-label={t('Podgląd źródła', 'Source preview')}
       aria-hidden={selected !== 'store'} inert={selected !== 'store'}>
       <div className="monitor-body">
         <StorePreview item={item} showLatest={props.showLatest} paused={props.paused || selected !== 'store'} onOfferChange={setStoreIndex} />

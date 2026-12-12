@@ -2,6 +2,7 @@ import type { CatalogItem, CatalogOffer, Intent, Result } from '../shared/shop.t
 import { animalTopics, positiveTopics } from '../shared/giftTopics.ts';
 import { check, money } from './checks.ts';
 import { catalogStores, categories, market, selection, type PriceBook } from './market.ts';
+import { rankForProfile } from './productFit.ts';
 import type { Refresh } from './public-prices.ts';
 import type { SearchIntent } from './routing.ts';
 import { byOfferPrice, mixedShippingNotice, shippingNotice, simulatedTotal as total } from '../shared/shipping.ts';
@@ -112,6 +113,40 @@ const requirements: Partial<Record<SearchIntent['category'], RegExp[]>> = {
   toaster: [/\bopiekacz/, /\bgofrownic/, /\b(?:czter|4 (?:tost|krom|szczelin))/, /\brozmraz/, /\bruszt/],
 };
 const custom = [/\bgrawer/, /\bpersonaliz/, /\bna zamowienie\b/];
+// The category has already been checked. The classifier can repeat its
+// noun inside a model phrase even when it is absent from the item's title.
+// Only strip whole words of this category, never a brand, SKU or variant.
+const categoryNoun: Partial<Record<SearchIntent['category'], RegExp>> = {
+  speaker: /\b(?:glosnik(?:a|i|ow|iem|u)?|speakers?)\b/g,
+  headphones: /\b(?:sluchawk[iae]|sluchawek|headphones?|earphones?)\b/g,
+  backpack: /\b(?:backpacks?|plecak(?:i|a|u|ow|iem)?)\b/g,
+  bike: /\b(?:rower(?:u|y|ow|em)?|bikes?|bicycles?)\b/g,
+  shoes: /\b(?:buty|butow|obuwie|obuwia|shoes?)\b/g,
+  toaster: /\b(?:toster(?:a|y|ow)?|toasters?)\b/g,
+  reader: /\b(?:czytnik(?:a|i|ow)?(?: e ?bookow)?|e ?readers?)\b/g,
+  lamp: /\b(?:lamp(?:k?[aie]|ek)|lamps?)\b/g,
+  phone: /\b(?:telefon(?:u|y|ow)?|smartfon(?:u|y|ow)?|(?:smart)?phones?)\b/g,
+  powerbank: /\bpower ?bank(?:u|i|ow|s)?\b/g,
+  keyboard: /\b(?:klawiatur[aye]|keyboards?)\b/g,
+  mouse: /\b(?:mysz(?:y|k[aei]|ek)?|mouse|mice)\b/g,
+  smartwatch: /\bsmartwatch(?:a|e|y|es)?\b/g,
+  tablet: /\btablet(?:u|y|ow|s)?\b/g,
+  monitor: /\bmonitor(?:a|y|ow|s)?\b/g,
+  laptop: /\blaptop(?:a|y|ow|s)?\b/g,
+  boardgame: /\b(?:gra planszowa|gry planszowe|planszowk[aei]|board ?games?)\b/g,
+  book: /\b(?:ksiazk[aei]|ksiazek|books?)\b/g,
+  mug: /\b(?:kubek|kubk[ai]|mugs?)\b/g,
+  blanket: /\b(?:koc(?:a|e|ow)?|blankets?)\b/g,
+  bottle: /\b(?:butelk[aei]|bottles?)\b/g,
+};
+// Explicit requirements are stricter than a recipient's general interests.
+// The request and the catalogue text have both been normalized.
+const headphoneFeatures: [RegExp, RegExp][] = [
+  [/\b(?:dla graczy|gamingow|do gier)/, /\b(?:dla graczy|gaming)/],
+  [/\bz (?:wbudowanym )?mikrofonem\b/, /\b(?:wbudowany mikrofon|z mikrofonem)\b/],
+  [/\bprzewodow/, /\bprzewodow/],
+  [/\bwodoodporn/, /\bwodoodporn/],
+];
 
 // Match the published fit, sport and main colour. An accent in a colourway
 // (e.g. black uppers with a white logo) does not make a shoe white.
@@ -164,9 +199,12 @@ function toasterFilter(request: string, input: string) {
 }
 
 // The model may suggest a category and literal keywords. It cannot supply prices, IDs or URLs.
-function predicate(request: string, { category, terms }: SearchIntent, input: string) {
+function predicate(request: string, { category, terms }: SearchIntent, input: string, specific: boolean) {
   if (outsideCatalog(request)) return () => false;
   const required = [...custom, ...(requirements[category] ?? [])].filter(pattern => pattern.test(request));
+  if (specific && category === 'headphones') {
+    for (const [phrase, proof] of headphoneFeatures) if (phrase.test(request)) required.push(proof);
+  }
   const adultBike = category === 'bike' && /\bdorosl/.test(request);
   const brand = brands.filter(name => has(request, name));
   const mentioned = titles.filter(p => p.category === category && has(request, p.title));
@@ -179,7 +217,10 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
   const noAnc = withoutAnc.test(request);
   const needsAnc = !noAnc && anc.test(request);
   const wireless = /\b(?:bezprzewodow\w*|bluetooth|wireless)\b/.test(request);
+  const noun = categoryNoun[category];
   const keys = terms.map(normalize).filter(term => term && has(request, term))
+    .map(term => noun ? term.replace(noun, ' ').trim() : term)
+    .filter(term => !wireless || !/^(?:bezprzewodow\w*|wireless)$/.test(term))
     .flatMap(term => toaster ? term.split(' ') : [term])
     .filter(term => !brand.includes(term))
     .filter(term => category !== 'pets' || !(petInterests(term).length ||
@@ -251,13 +292,17 @@ function amount(offer: CatalogOffer) {
 export async function search(
   book: PriceBook, intent: SearchIntent, input: string, options: Options, refresh?: Refresh,
 ): Promise<Match> {
-  const { category, limitGrosz, maxDeliveryDays } = intent;
+  const { category, maxDeliveryDays } = intent;
+  const profile = options.inspiration?.mode === 'product' ? options.inspiration : undefined;
+  const limitGrosz = profile
+    ? Math.min(profile.limitGrosz, intent.limitGrosz ?? profile.limitGrosz)
+    : intent.limitGrosz;
   const { request, stores } = requestedStores(input);
   const targets = category === 'pets' ? petInterests(input) : [];
   if (category === 'pets' && !targets.length && options.inspiration && !options.inspiration.others?.length) {
     targets.push(...options.inspiration.interests.filter(tag => tag === 'pets' || tag === 'cats'));
   }
-  const matches = predicate(request, intent, input);
+  const matches = predicate(request, intent, input, !!profile);
   const valid = eligible(request, stores, options);
   const delivery = requestedDelivery(request);
   const ships = (offer: CatalogOffer) => delivery === 'any' ||
@@ -290,7 +335,8 @@ export async function search(
   // Keep the remaining stores for comparison. Checkout independently checks the selected total.
   const inBudget = ranked.filter(p => limitGrosz === undefined || total(p.offers[0]!) <= limitGrosz);
   const sources = [...counted].map(([store, count]) => ({ store, count }));
-  const shown = inBudget.slice(0, 6);
+  // Personal preferences are evaluated locally, after collecting public price readings.
+  const shown = (profile ? rankForProfile(inBudget, profile, request) : inBudget).slice(0, 6);
   const best = shown[0]?.offers[0];
   const nearest = ranked[0]?.offers[0];
   const reason = best ? 'CATALOG_MATCH' : 'NO_MATCH';
@@ -302,7 +348,8 @@ export async function search(
   if (unavailable) signals.push('Nie udało się odświeżyć cen. Sprawdź datę ostatniego odczytu przy ofercie.');
   if (maxDeliveryDays) signals.push('Termin dostawy wymaga sprawdzenia na stronie sklepu.');
   const unknown = shown.some(p => p.offers.some(o => o.shippingGrosz === undefined));
-  if (nearest && nearest.shippingGrosz === undefined) signals.push(shippingNotice);
+  const lead = best ?? nearest;
+  if (lead && lead.shippingGrosz === undefined) signals.push(shippingNotice);
   else if (unknown) signals.push(mixedShippingNotice);
   if (best && shown[0]!.offers.length > 1 && shown[0]!.offers.every(o => o.shippingGrosz !== undefined)) {
     const delta = total(shown[0]!.offers.at(-1)!) - total(best);
@@ -315,7 +362,9 @@ export async function search(
       : 'Brakuje potwierdzonego kosztu wysyłki. Sprawdź inny sklep lub zapytaj o samą cenę produktu.';
   }
   const explanation = best
-    ? (unknown ? 'Oferta w ' : 'Najtaniej w ') + best.store + ' · ' + amount(best) + '. Wybierz model, aby sprawdzić szczegóły.'
+    ? shown[0]!.suggestion
+      ? shown[0]!.title + ' · ' + amount(best) + '. ' + shown[0]!.suggestion.reason + '.'
+      : (unknown || profile ? 'Oferta w ' : 'Najtaniej w ') + best.store + ' · ' + amount(best) + '. Wybierz model, aby sprawdzić szczegóły.'
     : nearest && limitGrosz !== undefined
       ? ranked[0]!.title + ' w ' + nearest.store + ' kosztuje ' + amount(nearest) +
         '. To o ' + money(total(nearest) - limitGrosz) + ' ponad limit. Zmień limit lub filtry.'
