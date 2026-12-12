@@ -145,7 +145,7 @@ const products: Record<string, () => React.JSX.Element> = {
 }
 
 export function ObjectArt({ type, product = 'headphones' }: { type: Stop; product?: string }) {
-  const Drawing = type === 'verify' ? TicketArt : type === 'transfer' ? Gift : (products[product] ?? Headphones)
+  const Drawing = type === 'verify' ? TicketArt : type === 'transfer' ? Gift : (products[product] ?? Gift)
   return (
     <svg viewBox="0 0 240 220" className="object-art" fill="none" stroke={ink} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <g className="object-float"><Drawing /></g>

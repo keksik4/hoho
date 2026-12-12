@@ -28,7 +28,8 @@ export function Welcome({ guest, winter, draft, mode, operation, user, paused, p
   const Icon = hint?.destination === 'verify' ? Ticket : hint?.destination === 'transfer' ? Gift
     : hint?.destination === 'buy' ? icons[hint.product ?? ''] ?? ShoppingBag : MessageCircleMore
   const hero = winter && destination === 'idle' && !phase && !result && !error
-  const heading = reason === 'CANCELLED' ? 'Anulowano prośbę' : reason === 'PURCHASED' ? 'Zakup gotowy'
+  const heading = guest && submitted?.intent.kind === 'assist' && submitted.intent.inspiration ? 'Pomysły na prezent'
+    : reason === 'CANCELLED' ? 'Anulowano prośbę' : reason === 'PURCHASED' ? 'Zakup gotowy'
     : reason === 'TRANSFERRED' ? 'Karta przekazana' : heads[destination]
   const line = error ? 'Nie udało się dokończyć zadania.' : syncing ? 'Odświeżam karty i zamówienia.'
     : phase === 'confirm' ? 'Sprawdzam zgodę i warunki operacji.'
@@ -46,7 +47,7 @@ export function Welcome({ guest, winter, draft, mode, operation, user, paused, p
         {(phase || error || syncing) && <p key={line} role="status">{line}</p>}
       </div>
       <div className="street-view">
-        <AgentJourney {...trip} winter={winter} phase={phase} decision={result?.decision} reason={reason}
+        <AgentJourney {...trip} hasGuest={!!guest} winter={winter} phase={phase} decision={result?.decision} reason={reason}
           sender={user} paused={paused} interrupted={!!error} />
         {guest && <span className="journey-guest" key={guest.id}>
           <FamilyGuest person={guest.person} name={guest.name} paused={paused} />

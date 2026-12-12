@@ -23,6 +23,7 @@ export type AgentJourneyProps = {
   sender?: Account
   paused?: boolean
   interrupted?: boolean
+  hasGuest?: boolean
   winter?: boolean | 'black'
 }
 
@@ -187,12 +188,12 @@ export function AgentJourney(props: AgentJourneyProps) {
         <g data-stop="">
           {winter && (destination === 'idle' || destination === 'assist') && <>
             <g transform="translate(-174 244) scale(.86)"><HolidayTree /></g>
-            <Family />
+            {!props.hasGuest && <Family />}
           </>}
           {winter && destination === 'buy' ? <WinterShop product={product} black={giftPlan} />
             : winter && destination === 'transfer' ? <WinterFamily sender={sender} />
             : <JourneyStops destination={destination} product={product} sender={sender} />}
-          {destination === 'idle' && <><Pigeon x={winter ? 94 : 135} /><Pigeon x={winter ? 135 : 179} small /></>}
+          {destination === 'idle' && !props.hasGuest && <><Pigeon x={winter ? 94 : 135} /><Pigeon x={winter ? 135 : 179} small /></>}
         </g>
         <g data-walker="">
           <Walker person={sender} winter={giftPlan ? true : winter && 'festive'} />
