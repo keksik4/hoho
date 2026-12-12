@@ -58,7 +58,7 @@ export function interestsIn(message: string, model: Assessment): Inspiration | u
   const limitGrosz = statedLimit(message);
   if (model.action !== 'buy' || model.productId !== 'unknown' || model.recommendation !== 'proceed' ||
       model.concerns.length || !limitGrosz ||
-      !/(prezent|upominek|pod choink|święta|gwiazdk|podarun)/iu.test(message)) return;
+      !/(prezent|upomin(?:ek|k)|pod choink|święta|gwiazdk|podarun)/iu.test(message)) return;
   const animals = petInterests(message);
   if (animals.length) return { interests: animals, limitGrosz };
   const { interests, focus } = readHobbies(message);

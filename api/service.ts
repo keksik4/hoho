@@ -2,11 +2,11 @@ import type { Receipt, Reference, RequestBody, Result } from '../shared/shop.ts'
 import { containsPrivateData } from './privacy.ts';
 import { findings, type Analyzer, type Assessment } from './claude.ts';
 import { check, money } from './checks.ts';
-import type { Discover } from './discovery.ts';
+import { specificRequest, type Discover } from './discovery.ts';
 import { explicitConsent, prepare, resolveProposal, repriceProposal, type Consent } from './operations.ts';
 import { Registry, type Session, type Visibility, isOwner } from './repository.ts';
 import { interestsIn, routeFreeText } from './routing.ts';
-import { search } from './search.ts';
+import { search, storeConflict, storeScope, type Match } from './search.ts';
 import { enrichMatch } from './recommendation.ts';
 import { ideas } from './ideas.ts';
 import type { Refresh } from './public-prices.ts';
@@ -85,9 +85,11 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         const assessment = await analyze(input);
         registry.assertCurrent(actor, revision);
         const gifts = readOnly ? registry.giftRevision(actor) : undefined;
-        const form = options && (options.inspiration ?? interestsIn(input.message, assessment));
         const routed = input.intent.kind === 'assist'
           ? routeFreeText(registry, actor, input.message, assessment, options?.inspiration?.limitGrosz) : input.intent;
+        const scope = routed.kind === 'browse' ? storeScope(input.message, options?.stores) : undefined;
+        const form = options?.inspiration ?? (routed.kind === 'browse' && scope &&
+          !specificRequest(scope.request, routed.terms) ? interestsIn(input.message, assessment) : undefined);
         // A gift recommendation, even from a misclassified input, cannot stage a transfer or a purchase.
         const intent = form && routed.kind === 'browse'
           ? { kind: 'ideas' as const, form: { ...form, limitGrosz: routed.limitGrosz ?? form.limitGrosz } }
@@ -99,15 +101,18 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
           throw new ClientError(400, 'W tym formularzu możesz tylko szukać prezentów.');
         }
         run.step('model', 'Rozpoznano', actions[assessment.action], assessment.recommendation === 'proceed' ? 'pass' : 'warn');
-        const ranking = intent.kind === 'ideas' && options
-          ? await ideas(registry.prices, registry.snapshot(actor).wallet.items, { ...options, inspiration: intent.form }, refresh)
-          : intent.kind === 'search' && options
-            ? await search(registry.prices, intent, input.message, options, refresh)
-            : undefined;
+        let ranking: Match | undefined;
+        if (intent.kind === 'ideas' && options && scope) {
+          ranking = scope.conflict ? storeConflict(intent.form.limitGrosz)
+            : await ideas(registry.prices, registry.snapshot(actor).wallet.items,
+              { ...options, stores: scope.stores, inspiration: intent.form }, refresh);
+        } else if (intent.kind === 'search' && options) {
+          ranking = await search(registry.prices, intent, input.message, options, refresh);
+        }
         let references: Reference[] = [];
-        if (intent.kind === 'browse' && options && discover && ordinaryRequest(input.message, assessment)) {
+        if (intent.kind === 'browse' && scope && !scope.conflict && discover && ordinaryRequest(input.message, assessment)) {
           const { limitGrosz, terms } = intent;
-          const { stores } = options;
+          const { stores } = scope;
           const found = await discover(input.message, { stores, limitGrosz, terms }).catch(() => []);
           references = found.filter(item => item.kind === 'reference' &&
             (!stores?.length || stores.includes(item.store)) &&
