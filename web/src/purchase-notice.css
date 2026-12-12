@@ -1,0 +1,47 @@
+.purchase-note {
+  display: flex;
+  align-items: center;
+  position: relative;
+  z-index: 3;
+  width: fit-content;
+  max-width: min(460px, 91%);
+  margin: 12px max(4.5vw, (100vw - 1410px) / 2) 0 auto;
+  background: #086345;
+  color: #fff;
+  border-radius: 17px;
+  box-shadow: 0 5px 14px #08463122;
+}
+
+.purchase-note button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 11px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.purchase-note button:hover { background: #ffffff19; }
+.purchase-note button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.purchase-note svg { flex: none; }
+.purchase-receipt { min-width: 0; flex: 1; padding: 11px 9px 11px 15px; }
+.purchase-receipt span { flex: 1; overflow-wrap: anywhere; }
+.purchase-receipt strong { display: block; font-size: 15px; line-height: 1.3; }
+.purchase-receipt small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.3; color: #dcffef; }
+.purchase-note .purchase-dismiss { flex: 0 0 44px; padding: 0; margin-right: 3px; }
+.app[data-view="front"][data-inside="false"] .purchase-note + main .user-view {
+  padding-top: clamp(10px, 1.5svh, 20px);
+  min-height: calc(100svh - var(--bar) - 74px);
+}
+@media (max-width: 520px) {
+  .purchase-note { margin: 10px 14px 0; width: auto; max-width: none; }
+  .purchase-note .purchase-receipt { padding-inline: 12px 3px; gap: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .purchase-note { animation: receipt-in .22s ease-out; }
+  @keyframes receipt-in { from { opacity: 0; transform: translateY(-5px); } }
+}

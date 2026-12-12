@@ -5,7 +5,8 @@ import { language, subscribeLanguage, t } from './i18n.ts'
 import { LanguageToggle } from './LanguageToggle.tsx'
 import { useSyncExternalStore, lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, Ellipsis, Snowflake, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, Ticket, WalletCards } from 'lucide-react'
-import type { Snapshot } from '../../shared/shop.ts'
+import type { Receipt, Snapshot } from '../../shared/shop.ts'
+import { PurchaseNotice } from './PurchaseNotice.tsx'
 import { api, describeError, latestRequest } from './api.ts'
 import { GlassTabs, still } from './glass/controls.tsx'
 import { steps, names, pln } from './logic.ts'
@@ -72,7 +73,8 @@ export function App() {
   const offered = useRef(false)
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failure, setFailure] = useState('')
-  const [walletOpen, setWalletOpen] = useState(false)
+  const [walletOpen, setWalletOpen] = useState<boolean | string>(false)
+  const [purchase, setPurchase] = useState<Pick<Receipt, 'orderId' | 'paidAt'>>()
   const [unwrap, setUnwrap] = useState<string>()
   const [reset, setReset] = useState(false)
   const [choosing, setChoosing] = useState(false)
@@ -98,7 +100,8 @@ export function App() {
   const [requests] = useState(latestRequest)
   const consoleRef = useRef<HTMLDivElement>(null)
   const trace = useTrace(snapshot?.wallet.user)
-  const operation = useOperation(snapshot, setSnapshot, trace, change => sync(change))
+  const operation = useOperation(snapshot, setSnapshot, trace, change => sync(change), api,
+    !example && !show && !showId && mode === 'assist' ? returnFromPurchase : undefined)
   const sync = useWalletSync(snapshot, operation, setSnapshot, () => void load(), () => {
     trace.conflict()
   })
@@ -122,6 +125,7 @@ export function App() {
   }
 
   function clearSelection() {
+    setPurchase(undefined)
     setOriginal(true)
     setPeople([])
     setDraft('')
@@ -190,6 +194,13 @@ export function App() {
     setMode(nextMode)
     history.replaceState(null, '', next ? '#example-' + (steps.indexOf(next) + 1) : location.pathname + location.search)
     window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  function returnFromPurchase(paid: Receipt): void {
+    navigate()
+    setInside(false)
+    guide.close()
+    setPurchase({ orderId: paid.orderId, paidAt: paid.paidAt })
   }
 
   function startShow(target: Stop, giftMode = false) {
@@ -279,6 +290,7 @@ export function App() {
   const purchasing = operation.result?.proposal?.intent.kind === 'buy' || operation.result?.evidence.reason === 'PURCHASED'
   const featured = purchasing ? operation.result?.product ?? product : undefined
   const receipt = operation.result?.receipt
+  const latest = purchase && snapshot?.receipts?.find(row => row.orderId === purchase.orderId && row.paidAt === purchase.paidAt)
   const deal = operation.result?.proposal?.deal ?? (receipt && featured?.deals.find(offer =>
     offer.merchant === receipt.merchant && offer.url === receipt.url))
   const photo = featured ? <ProductPhoto product={featured} item={operation.focusItem} deal={deal} /> : undefined
@@ -387,6 +399,8 @@ export function App() {
           </div>
         </div>
       </header>
+      {latest && view === 'front' && !operation.phase && <PurchaseNotice receipt={latest}
+        open={() => setWalletOpen(latest.orderId)} dismiss={() => setPurchase(undefined)} />}
       <main id="content">
         {failure ? <Issue message={failure} retry={() => void load()} /> : !snapshot
           ? <Busy>{t('Odczytuję karty i zamówienia…', 'Loading cards and orders…')}</Busy> : (
@@ -447,7 +461,8 @@ export function App() {
             </>
           )}
       </main>
-      {snapshot && walletOpen && <WalletPanel snapshot={snapshot} close={() => setWalletOpen(false)} update={next => {
+      {snapshot && walletOpen && <WalletPanel snapshot={snapshot} focusOrderId={typeof walletOpen === 'string' ? walletOpen : undefined}
+        close={() => setWalletOpen(false)} update={next => {
         if (next.wallet.user !== snapshot.wallet.user) return
         operation.clear()
         setSnapshot(next)
