@@ -160,7 +160,7 @@ export function Trade(props: Props) {
   }, [quoting, listing])
 
   useEffect(() => {
-    const wallet = document.querySelector<HTMLElement>('.wallet')
+    const wallet = document.querySelector<HTMLElement>('.wallet') ?? document.querySelector<HTMLElement>('.cards-shortcut')
     if (result?.proposal && origin.current && wallet) {
       from.current = (result.proposal.intent.kind === 'buy' ? origin.current : wallet).getBoundingClientRect()
     }
@@ -266,19 +266,25 @@ export function Trade(props: Props) {
             : <Busy>Sprawdzam cenę wybranego prezentu…</Busy>}
           {!phase && !refresh && <button className="plain" type="button" onClick={family.back}><CornerDownLeft /> Wróć do pomysłów</button>}
         </div>
+      ) : purchased && result?.receipt ? (
+        <section className="task success purchase-complete" aria-live="polite" aria-label="Zakup potwierdzony"
+          data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
+          <h2>Zakup potwierdzony</h2>
+          <div data-testid={'item-' + result.receipt.orderId}>
+            <ReceiptCard receipt={result.receipt} />
+          </div>
+          <button type="button" className="small" onClick={() => family.slots.length ? family.back() : navigate()}>
+            <Search aria-hidden /> Szukaj kolejnego prezentu
+          </button>
+        </section>
       ) : done ? (
         <div className="task success" aria-live="polite">
           <Outcome result={result} />
-          {result.receipt && <ReceiptCard receipt={result.receipt} />}
           <div className="actions">
             <button type="button" className="plain" onClick={() => { setSelected([]); change() }}>Nowa prośba</button>
-            {family.slots.length > 0 ? <button className="small" type="button" onClick={family.back}>
-              <CornerDownLeft /> Wróć do pomysłów
-            </button> : purchased ? <button className="small" type="button" onClick={() => navigate(guided ? 'transfer' : undefined, 'transfer')}>
-              Przekaż kartę <ArrowRight />
-            </button> : <button type="button" className="small" onClick={() => switchTo(recipient)}>
+            <button type="button" className="small" onClick={() => switchTo(recipient)}>
               {recipient === 'ola' ? 'Sprawdź portfel Oli' : 'Sprawdź portfel Maxa'} <ArrowRight />
-            </button>}
+            </button>
           </div>
         </div>
       ) : plan && result && !verified && result.decision === 'review' && operation.submitted?.intent.kind === 'assist' ? (

@@ -31,8 +31,6 @@
 [data-season=winter] :is(.payment-options button, .payment-summary dl, .use-credit, .payment-record, .catalog-idea, .neutral, .busy) { background: #fffcf8 }
 [data-season=winter] .payment-options button:hover { border-color: #b31f3d9c; background: #fff2ef; box-shadow: 0 3px 8px #68203116 }
 [data-season=winter] .consent .signal { color: var(--pine); border: 0; padding-left: 0 }
-[data-season=winter] .slide { background: #efe6dc; border-color: #e6d9cd; box-shadow: none }
-[data-season=winter] .slide-thumb { color: var(--pine); box-shadow: 0 1px 5px #4f201b26 }
 [data-season=winter] .catalog-meter span { background: var(--cranberry) }
 [data-season=winter] .catalog-meter { background: #ebded2 }
 [data-season=winter] .catalog-description li::marker { color: var(--pine) }
@@ -40,7 +38,7 @@
 [data-season=winter] dialog::backdrop { background: #261b2870 }
 [data-season=winter] .meter { background-image: linear-gradient(90deg, #93142e, #d52d44); --rail: #ebdfd9 }
 [data-season=winter] .meter::-webkit-slider-thumb { box-shadow: 0 0 0 1px #b45b63, 0 3px 10px #6c182934 }
-[data-season=winter] :is(.adjust,.select:not(.account) select,.admission,.wallet-orders button) { background: #fff8f1; border-color: var(--line) }
+[data-season=winter] :is(.adjust,.select select,.wallet-orders button) { background: #fff8f1; border-color: var(--line) }
 [data-season=winter] .label, [data-season=winter] .wallet-orders svg { color: var(--pine) }
 [data-season=winter] .confirm-actions .small { color: #fff; background: var(--pine); border-color: #064432 }
 [data-season=winter] ::selection { color: #5b152a; background: #f7d8d8 }
@@ -53,4 +51,3 @@
 [data-season=winter] :is(.catalog-product:hover,.catalog-product:focus-within,.example-choice:hover) { border-color: var(--cranberry); box-shadow: inset 0 0 0 1px #b31f3d16 }
 [data-season=winter] :is(.catalog-photo,.gift-thumbnail,.gift-comparison,.deal:not([data-picked=true]),.example-choice .example:hover,.supplier:not([data-selected=true])) { background: #fff9f3; border-color: var(--line) }
 [data-season=winter] .monitor { color: var(--ink) }
-[data-season=winter] .bar .icon.glass { position: relative }

@@ -45,57 +45,6 @@
 [data-glass-letter] { animation: glass-letter .24s var(--ease) both; animation-delay: calc(var(--glass-c,0) * .009s) }
 @keyframes stripe { to { background-position: -240% 0 } }
 
-.slide {
-  --d: 42px;
-  position: relative;
-  height: calc(var(--d) + 10px);
-  background: linear-gradient(180deg,#e1e9fa,#f3f6fc);
-  border: 1px solid #ced9ec;
-  box-shadow: inset 0 2px 6px #0d306515;
-  border-radius: 90px;
-  display: grid;
-  place-items: center;
-  user-select: none;
-}
-.slide-label {
-  position: relative;
-  font-weight: 620;
-  font-size: 16px;
-  padding: 0 56px;
-  line-height: 1.16;
-  text-align: center;
-}
-.slide-ink {
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  bottom: 4px;
-  width: calc(var(--d) + (100% - var(--d) - 8px) * var(--travel));
-  background: #9ee1c1;
-  border-radius: inherit;
-  transition: width .52s var(--spring);
-}
-.slide-thumb {
-  position: absolute;
-  left: calc(4px + (100% - var(--d) - 8px) * var(--travel));
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  width: var(--d);
-  height: var(--d);
-  color: var(--blue); background: linear-gradient(160deg, #fff, #f8fbff);
-  border: 1px solid #fff;
-  box-shadow: inset 0 2px 3px white, inset 0 -2px 3px #7992d566, 0 2px 6px #1f317950;
-  touch-action: none;
-  cursor: grab;
-  transition: left .52s var(--spring), transform .36s var(--spring);
-}
-.slide-thumb svg { animation: hint 2.4s ease-in-out infinite }
-.slide[data-held="true"] .slide-thumb { cursor: grabbing; transform: scale(1.17,1.08); transition: transform .25s var(--spring) }
-.slide[data-held="true"] .slide-ink { transition: none }
-.slide[data-held="true"] svg,.slide[data-end="true"] svg { animation: none }
-@keyframes hint { 10%,30% { transform: translateX(4px) } 0%,20%,40% { transform: none } }
-
 @media (max-width: 600px) {
   .journey button { font-size: 13px; gap: 5px; min-height: 40px }
   .stop svg { width: 16px }

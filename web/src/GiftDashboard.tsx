@@ -37,8 +37,9 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
         <PencilLine aria-hidden /><span>Zmień wybór</span>
       </button>
     </div>
-    <div className="sr-only" role="status" aria-atomic="true">
-      Zakończono {finished} z {slots.length} wyszukiwań.{failed > 0 && ' Nieudane próby: ' + failed + '.'}
+    <div className={finished < slots.length ? 'gift-status' : 'sr-only'} role="status" aria-atomic="true">
+      {finished < slots.length ? <>Jeszcze szukam · {finished} z {slots.length} gotowe</>
+        : <>Zakończono {finished} z {slots.length} wyszukiwań.{failed > 0 && ' Nieudane próby ' + failed + '.'}</>}
     </div>
     {slots.map(({ request, result, error, status }, index) => {
       const current = index === person
@@ -63,7 +64,7 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
           : status === 'ready' && catalog && items?.length ? (
             <CatalogResults catalog={{ ...catalog, items, limitGrosz: limit }} prepare={prepare}
               onFocusItem={current ? operation.focusListing : undefined} people={guest ? [guest.name] : undefined}
-              disabled={!current || operation.refresh} explanation={result?.explanation} />
+              disabled={!current || operation.refresh || finished < slots.length} explanation={result?.explanation} />
           ) : status === 'ready' && result?.references?.length ? <References items={result.references} edit={edit} />
           : <div className="gift-none">
             <SearchX aria-hidden />

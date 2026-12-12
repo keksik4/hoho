@@ -22,7 +22,7 @@ body, h1, h2, h3, p, ul, ol { margin: 0 }
 body { overflow-x: clip }
 button, input, textarea, select { font: inherit; color: inherit }
 button, select, summary { cursor: pointer }
-button, h2, h3, .brand, .controls, .actions, .issue, .busy, .select, .row, .time, .label {
+button, h2, h3, .brand, .actions, .issue, .busy, .select, .row, .time, .label {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -83,34 +83,12 @@ h2 svg, h3 svg { flex: none }
   transition: opacity .55s;
 }
 .app[data-inside=true]::before { opacity: .71 }
-.bar {
-  min-height: var(--bar);
-  display: grid;
-  padding: 8px max(3.2vw,calc((100vw - 1430px) / 2));
-  grid-template-columns: minmax(0,1fr) clamp(390px,34vw,500px) minmax(0,1fr);
-  border-bottom: 1px solid #14274416;
-  align-items: center;
-  background: #fff;
-  position: relative;
-  z-index: 5;
-}
-.bar .brand { justify-self: start }
 .brand { font-size: clamp(22px,1.75vw,27px); font-weight: 720; gap: 8px; white-space: nowrap }
-.brand img { animation: flip-in .7s var(--spring); transition: transform .48s var(--spring) }
-.brand:hover img { transform: rotate(12deg) translateY(-2px) }
 button.brand { font-size: 19px; font-weight: 630; letter-spacing: -.02em }
 button.brand svg { transition: transform .32s var(--spring) }
 button.brand:hover svg { transform: translateX(-4px) }
-.controls { justify-content: flex-end; gap: 7px }
-.app[data-example=home] .bar { grid-template-columns: minmax(0,1fr) auto auto; gap: 15px }
 .examples-link { gap: 5px; font-size: 15px; font-weight: 570; color: var(--body); padding: 0 8px }
-.examples-link svg { width: 15px; height: 15px; transition: transform .4s var(--ease) }
 .examples-link:hover { color: var(--blue); background: #f6f7fc }
-.examples-link:hover svg { transform: translateY(2px) }
-.divider { width: 1px; height: 25px; background: var(--line); margin: 0 7px }
-.bar .icon.glass { background: none; border: 0; box-shadow: none; color: var(--body) }
-.bar .icon.glass:hover, .account:hover { background-color: #edf1fa; color: var(--ink); transform: translateY(-1px) }
-.bar .account { margin-left: 6px; border: 1px solid var(--line); background: white; border-radius: 40px; box-shadow: 0 1px 3px #16234209 }
 .icon { width: 40px; height: 40px; min-height: 40px; flex: none; border-radius: 50% }
 .icon:hover svg { animation: wiggle .55s var(--ease) }
 [data-tip]::after {
@@ -141,27 +119,22 @@ button.brand:hover svg { transform: translateX(-4px) }
 .peek svg { width: 18px; height: 18px; transition: transform .5s var(--spring) }
 .peek:hover { background: #e2e8ff; transform: translateY(-1px) }
 .peek:hover svg { transform: rotateY(-27deg) scale(1.15) }
-.peek span { animation: appear .32s var(--ease) backwards }
 .peek[aria-pressed=true] { color: #fff; background: var(--blue); border-color: #1d40c0 }
 .app[data-example=home] .peek::after { display: none }
 @media (min-width: 1520px) {
-  .bar { grid-template-columns: 1fr 480px 1.55fr }
   .peek::after { display: none }
 }
 @media (max-width: 1519px) {
   .app:not([data-example=home]) .peek { padding-inline: 10px }
-  .app:not([data-example=home]) .peek span { display: none }
 }
 .select { position: relative; border-radius: 12px; min-width: 0; transition: transform .35s var(--spring) }
 .select:focus-within { transform: translateY(-1px) }
 .select svg { position: absolute; right: 12px; pointer-events: none; width: 17px }
-.select svg:first-child { left: 14px; right: auto }
 .select select {
   border-radius: inherit; appearance: none; font-weight: 570; padding: 10px 36px 10px 14px;
   background: #f8f9fc; border: 1px solid #d5dbe7; width: 100%; min-width: 0; min-height: 44px;
 }
 .select select:hover { border-color: #a7b5d8 }
-.account select { background: transparent; padding: 6px 32px 6px 37px; min-height: 39px; border: 0; font-size: 15px }
 
 main { width: var(--content); margin: var(--margin) auto 0 }
 .app[data-inside=true] main { width: min(95vw,1640px); margin-top: 24px }
@@ -208,18 +181,15 @@ main { width: var(--content); margin: var(--margin) auto 0 }
   transition: box-shadow .4s, border-color .4s;
 }
 .surface:focus-within { border-color: #a9bbe9; box-shadow: 0 0 0 3px #2b59d009,0 13px 36px -22px #1645be30 }
-.surface .journey button { padding: 0 3px; font-size: clamp(13px,1.27cqi,16px); gap: 6px }
-.surface .journey .stop svg { width: 18px }
 .trade, .task, .consent, .surface { grid-template-columns: minmax(0,1fr) }
 .trade > *, .task, .consent { animation: appear .4s var(--ease) backwards }
 .task, .consent { display: grid; min-width: 0; gap: var(--gap) }
 .task h2, .consent h2 { font-size: clamp(24px,2.85cqi,34px); text-wrap: balance }
 .label { color: #1948c6; font-size: 15px; font-weight: 650 }
-.private, .agent-running { display: flex; align-items: center; gap: 7px; color: var(--body); font-size: 14px; font-weight: 520 }
+.private { display: flex; align-items: center; gap: 7px; color: var(--body); font-size: 14px; font-weight: 520 }
 .private svg { width: 16px; height: 16px }
 .task-title { display: grid; gap: 7px }
-.task-title p, .summary, .empty p { color: var(--body); text-wrap: pretty; line-height: 1.38 }
-.task-title p { font-size: clamp(15px,1.17vw,17px) }
+.summary { color: var(--body); text-wrap: pretty; line-height: 1.38 }
 .task label:not(.composer), .total > span { font-weight: 590; font-size: 16px; letter-spacing: -.01em }
 .budget { display: grid; gap: 4px }
 .digits, .amount { display: flex; align-items: center; gap: 12px }
@@ -279,8 +249,6 @@ main { width: var(--content); margin: var(--margin) auto 0 }
 .prompt .composer { padding: 5px 3px 0; box-shadow: none; border: 0; transform: none }
 .prompt .composer textarea { font-size: clamp(18px,1.67cqi,21px); line-height: 1.36; min-height: 67px; resize: none; field-sizing: content; max-height: 10em }
 .prompt .composer textarea::placeholder { color: #6a758b }
-.agent-running { color: var(--blue); animation: appear .35s var(--ease) }
-.agent-running svg { animation: wiggle 1.6s infinite }
 .catalog {
   display: flex; justify-content: space-between; gap: 5px; border-top: 1px solid var(--line); padding-top: 13px; margin-top: 4px;
 }
@@ -300,11 +268,8 @@ main { width: var(--content); margin: var(--margin) auto 0 }
   color: var(--ink); background: #fffffff2;
 }
 
-dialog:has(.examples) { width: min(94vw,540px) }
 .examples { margin: 19px 0 0; display: grid; gap: 9px }
 .example { text-align: left; display: grid; grid-template-columns: auto 1fr auto; gap: 15px; padding: 15px 13px; border-radius: 15px; border: 1px solid var(--line); animation: appear .46s .08s var(--ease) backwards }
-.example:nth-child(2) { animation-delay: .14s }
-.example:nth-child(3) { animation-delay: .20s }
 .example-copy { display: grid; gap: 3px; color: var(--body); font-size: 14px; font-weight: 470 }
 .example-copy span:first-child { font-size: 13px; font-weight: 620 }
 .example strong { color: var(--ink); font-size: 19px; font-weight: 640; letter-spacing: -.02em }
@@ -316,8 +281,7 @@ dialog:has(.examples) { width: min(94vw,540px) }
 .example:hover .example-icon svg { transform: scale(1.15) rotate(-8deg) }
 .example > svg { color: var(--body); transition: transform .32s var(--spring) }
 .example:hover > svg { transform: translateX(4px) }
-.back-tools, .show, .example-choice { display: flex; align-items: center }
-.back-tools { gap: 18px }
+.show, .example-choice { display: flex; align-items: center }
 .show { position: relative; font-size: 14px; gap: 6px; padding: 8px 11px; min-height: 36px; border-radius: 10px; background: #edf2ff; color: #233fb9 }
 .show[data-tip]::after { left: 0; right: auto; width: max-content; transform-origin: 12% top }
 .show svg { height: 15px; width: 15px; fill: currentColor; stroke-width: 1.5 }
@@ -333,8 +297,7 @@ dialog:has(.examples) { width: min(94vw,640px) }
 .example-choice .example:hover { transform: none; box-shadow: none; background: #f4f6fb }
 .show-info { margin: 8px 0 2px; color: var(--body); font-size: 14px; line-height: 1.38 }
 @media (max-width: 760px) {
-  .back-tools { gap: 9px }
-  .back-tools .show span, .show kbd { display: none }
+  .show kbd { display: none }
   .example-choice { gap: 0; padding-right: 6px }
   .example-choice .example { grid-template-columns: auto 1fr; gap: 8px; padding: 11px 9px }
   .example > svg { display: none }
@@ -344,9 +307,4 @@ dialog:has(.examples) { width: min(94vw,640px) }
 @media (max-width: 430px) {
   .example-icon { display: none }
   .example-choice .example { display: block }
-  .back-tools .show { padding: 5px 8px }
-}
-@media (max-width: 360px) {
-  .back-tools { gap: 3px }
-  .back-tools .brand { font-size: 0; gap: 0; min-width: 40px }
 }
