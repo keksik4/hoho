@@ -113,7 +113,9 @@ export function isShowResult(value: unknown, action: ShowAction, previous?: Appr
     && r.stage === 'completed' && label(r.orderId)
   return r.stage === 'consent' && label(r.proposalId)
     && (action.kind === 'negotiated' ? action.amountGrosz === 28_000 && r.totalGrosz === action.amountGrosz
-      : action.priceGrosz === 0 && r.totalGrosz === 0)
+      : action.kind === 'replacement' ? action.amountGrosz === 42_900 && r.totalGrosz === action.amountGrosz
+        && r.title === 'JBL Flip 7 · Media Expert'
+        : action.priceGrosz === 0 && r.totalGrosz === 0)
 }
 
 export function finishShow(action: ShowAction, signal: AbortSignal, previous?: Approval) {

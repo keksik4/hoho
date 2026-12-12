@@ -71,6 +71,9 @@ export const giftInterests = ['music', 'reading', 'travel', 'sport', 'gaming', '
 export type GiftInterest = typeof giftInterests[number];
 export type Inspiration = {
   interests: GiftInterest[]; limitGrosz: number; others?: GiftInterest[][] | undefined;
+  mode?: 'product' | 'ideas' | undefined;
+  ageGroup?: 'child' | 'teen' | 'adult' | 'senior' | undefined;
+  gender?: 'female' | 'male' | 'other' | undefined;
   /** Per-person catalogue category IDs. Personal descriptions stay in the browser. */
   focus?: string[][] | undefined;
 };

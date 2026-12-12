@@ -6,8 +6,13 @@ import type { negotiations } from './negotiation.ts';
 import type { Registry, Session } from './repository.ts';
 import { listings, signedByIssuer } from './tickets.ts';
 import { registryChecks } from './verification.ts';
+import { reference } from './market.ts';
 
 const terms = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('replacement'), id: z.uuid(), revision: z.int().positive(),
+    amountGrosz: z.literal(42_900), method: z.literal('visa'),
+  }),
   z.strictObject({
     kind: z.literal('negotiated'), id: z.uuid(), revision: z.int().positive(),
     amountGrosz: z.literal(28_000), method: z.literal('visa'),
@@ -40,6 +45,7 @@ export function showFinish(registry: Registry, negotiate: ReturnType<typeof nego
       totalGrosz INTEGER NOT NULL, method TEXT, created INTEGER NOT NULL,
       UNIQUE(space,kind),
       CHECK((kind='negotiated' AND totalGrosz=28000 AND method IS 'visa')
+         OR (kind='replacement' AND totalGrosz=42900 AND method IS 'visa')
          OR (kind='reserve' AND totalGrosz=0 AND method IS NULL))
     ) STRICT;
   `);
@@ -47,6 +53,21 @@ export function showFinish(registry: Registry, negotiate: ReturnType<typeof nego
   function verify(actor: Session, request: z.infer<typeof terms>) {
     if (db.prepare('SELECT 1 FROM show_orders WHERE space=? AND kind=?').get(actor.space, request.kind)) {
       throw new ClientError(409, 'Ta operacja została już zapisana w pokazie.');
+    }
+    if (request.kind === 'replacement') {
+      const thread = negotiate(actor, { kind: 'status', id: request.id });
+      const risk = thread.risk;
+      const product = reference(thread.productId);
+      const store = product && registry.prices.offers(product).find(o => o.url === risk?.url);
+      if (thread.productId !== 'jbl-flip-7' || thread.stage !== 'closed' || thread.revision !== request.revision ||
+          thread.channel !== 'OLX' || thread.limitGrosz !== 29_000 || thread.agreedGrosz !== undefined ||
+          !risk || risk.totalGrosz <= risk.priceGrosz || risk.priceGrosz !== request.amountGrosz ||
+          !store || store.store !== 'Media Expert' || store.condition !== 'new' ||
+          store.priceGrosz !== risk.priceGrosz || store.shippingGrosz !== 0) {
+        throw new ClientError(409, 'Nie potwierdzono oferty zastępczej. Sprawdź sprzedawcę i cenę ponownie.');
+      }
+      return { proof: JSON.stringify([thread.id, thread.revision, store.url, store.priceGrosz]),
+        title: thread.title + ' · ' + store.store, totalGrosz: store.priceGrosz, method: request.method };
     }
     if (request.kind === 'negotiated') {
       const thread = negotiate(actor, { kind: 'status', id: request.id });

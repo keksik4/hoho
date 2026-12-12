@@ -152,7 +152,7 @@ test('nieznana marka nie zwraca modeli innych producentów', async () => {
 test('numer w nazwie modelu głośnika odróżnia go od pozostałych produktów marki', async () => {
   const flip = await find('JBL Flip 7 do 400 zł', { category: 'speaker', limitGrosz: 40_000 });
   assert.deepEqual(flip.items.map(p => p.title), [reference('jbl-flip-7')!.title]);
-  assert.deepEqual(flip.items[0]?.offers.map(o => o.priceGrosz), [39_999, 41_900, 42_999]);
+  assert.deepEqual(flip.items[0]?.offers.map(o => o.priceGrosz), [39_999, 41_900, 42_900, 42_999]);
   assert.equal((await find('JBL Flip 77', { category: 'speaker' })).total, 0);
 });
 

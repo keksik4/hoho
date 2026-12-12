@@ -12,9 +12,13 @@ const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,48}$/);
 const budget = z.number().int().positive().max(10_000_000);
 const interests = z.array(z.enum(giftInterests)).min(1).max(4).refine(tags => new Set(tags).size === tags.length);
 const inspiration = z.strictObject({
-  interests, limitGrosz: budget, others: z.array(interests).max(7).optional(),
+  interests: z.union([interests, z.tuple([])]), limitGrosz: budget, others: z.array(interests).max(7).optional(),
+  mode: z.enum(['product', 'ideas']).optional(),
+  ageGroup: z.enum(['child', 'teen', 'adult', 'senior']).optional(),
+  gender: z.enum(['female', 'male', 'other']).optional(),
   focus: z.array(z.array(z.enum(categoryIds)).max(4)).max(8).optional(),
-}).refine(form => !form.focus || form.focus.length === 1 + (form.others?.length ?? 0));
+}).refine(form => (form.interests.length || form.mode) && (!form.focus || form.focus.length === 1 + (form.others?.length ?? 0)))
+  .refine(form => !form.mode || !form.others?.length);
 export const confirmation = proposalRef.extend({
   method: z.enum(['blik', 'visa', 'mastercard', 'gift']).optional(),
   giftItemId: identifier.optional(),
