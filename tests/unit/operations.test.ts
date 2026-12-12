@@ -1,138 +1,230 @@
 import { strict as assert } from 'node:assert';
 import { test, type TestContext } from 'node:test';
-import type { RequestBody, Result } from '../../shared/contract.ts';
+import type { RequestBody, Result, Transfer } from '../../shared/shop.ts';
+import type { Analyzer, Assessment } from '../../api/claude.ts';
 import { Registry } from '../../api/repository.ts';
-import { festival } from '../../api/service.ts';
+import { shop } from '../../api/service.ts';
 
-function setup(t: TestContext) {
+// Unit tests only. No provider, network or persistent wallet.
+const approve: Analyzer = async ({ intent }) => ({
+  action: intent.kind === 'assist' ? 'clarify' : intent.kind, recommendation: 'proceed', concerns: [],
+});
+
+function setup(t: TestContext, analyze = approve) {
   const db = new Registry(':memory:');
   t.after(() => db.close());
   const actor = db.open().session;
-  const service = festival(db, async ({ intent }) => ({
-    action: intent.kind, recommendation: 'proceed', concerns: [],
-  }));
+  const service = shop(db, analyze);
   const wallet = () => service.snapshot(actor).wallet;
   return { db, actor, service, wallet };
 }
 
-const purchase = (limitGrosz = 40000, offerId = 'verified'): RequestBody => ({
-  message: 'Znajdź wejście na festiwal.', intent: { kind: 'buy', offerId, limitGrosz },
-});
-const gift: RequestBody = {
-  message: 'Przekaż bilet Oli.', intent: { kind: 'transfer', recipient: 'ola', ticketId: 'T200' },
-};
+function purchase(limitGrosz = 40_000, maxDeliveryDays?: number, productId = 'headphones'): RequestBody {
+  return {
+    message: 'Znajdź najtańszą ofertę z dostawą.',
+    intent: { kind: 'buy', productId, limitGrosz, ...(maxDeliveryDays === undefined ? {} : { maxDeliveryDays }) },
+  };
+}
+
+function gift(itemId = 'G200', recipient: Transfer['recipient'] = 'ola'): RequestBody {
+  return { message: 'Przekaż kartę.', intent: { kind: 'transfer', recipient, itemId } };
+}
+
 function pending(value: Result) {
   assert.equal(value.decision, 'review');
+  assert.equal(value.evidence.reason, 'CONSENT_REQUIRED');
   assert.equal(value.evidence.writes, 0);
   assert.ok(value.proposal);
   return value.proposal;
 }
 
-test('prośba nie obciąża, jedna zgoda kupuje raz, a po transferze stara wersja traci ważność', async t => {
+test('wygrywa pełny koszt dostawy, zgoda obciąża raz i zapisuje jedno zamówienie', async t => {
   const { db, actor, service, wallet } = setup(t);
   const before = wallet();
-  const offer = pending(await service.ask(actor, purchase()));
-  assert.equal(offer.priceGrosz, 34900);
+  const result = await service.ask(actor, purchase());
+  const offer = pending(result);
+  assert.equal(result.product?.deals.length, 3);
+  assert.equal(offer.deal?.merchant, 'Fala');
+  assert.equal(offer.priceGrosz, 34_900);
   assert.deepEqual(wallet(), before);
-  const buy = service.resolve(actor, offer.id, 'confirm');
-  assert.equal(buy.evidence.writes, 3);
-  assert.equal(wallet().balanceGrosz, 25100);
-  assert.equal(db.balance(actor.space, 'leo'), 34900);
-  assert.equal(service.resolve(actor, offer.id, 'confirm').decision, 'deny');
-  assert.equal((await service.ask(actor, purchase())).decision, 'deny');
-  assert.equal(wallet().balanceGrosz, 25100);
-  const transfer = pending(await service.ask(actor, gift));
-  assert.equal(transfer.version, 2);
-  assert.equal(db.ticket(actor.space, 'T200')?.owner, 'max');
-  const sent = service.resolve(actor, transfer.id, 'confirm');
-  assert.equal(sent.decision, 'allow');
-  assert.equal(sent.evidence.writes, 1);
-  assert.deepEqual(wallet().tickets, before.tickets);
-  assert.equal((await service.ask(actor, gift)).decision, 'deny');
-  assert.equal(wallet().balanceGrosz, 25100);
-  const ola = db.switchTo(actor, 'ola').session;
-  const target = service.snapshot(ola);
-  assert.deepEqual(target.wallet.tickets.map(t => [t.id, t.version]), [['T200', 3]]);
-  assert.equal(target.wallet.balanceGrosz, 0);
-  assert.equal(target.events.length, 0);
+  const bought = service.resolve(actor, offer.id, 'confirm');
+  assert.equal(bought.evidence.reason, 'PURCHASED');
+  assert.equal(bought.evidence.writes, 3);
+  assert.equal(service.resolve(actor, offer.id, 'confirm').evidence.reason, 'PROPOSAL_GONE');
+  assert.equal((await service.ask(actor, purchase())).evidence.reason, 'NO_FUNDS');
+  assert.equal(wallet().balanceGrosz, 25_100);
+  assert.equal(db.balance(actor.space, 'store'), 34_900);
+  assert.deepEqual(wallet().items.filter(i => i.kind === 'order').map(i => [i.id, i.valueGrosz]), [['Z001', 34_900]]);
+  assert.equal((await service.ask(actor, gift('Z001'))).evidence.reason, 'NOT_OWNER');
 });
 
-test('dokładna cena all-in, jedno groszowe przekroczenie, niesprzedawalna oferta i środki', async t => {
+test('termin ogranicza wybór sklepów, cena uwzględnia każdy grosz', async t => {
   const { actor, service, wallet, db } = setup(t);
   const before = wallet();
-  pending(await service.ask(actor, purchase(34900)));
-  assert.equal((await service.ask(actor, purchase(34899))).evidence.reason, 'OVER_BUDGET');
-  assert.equal((await service.ask(actor, purchase(40000, 'suspect'))).evidence.reason, 'OUTSIDE_MARKET');
-  assert.equal((await service.ask(actor, gift)).evidence.reason, 'NOT_OWNER');
+  assert.equal(pending(await service.ask(actor, purchase(34_900, 2))).priceGrosz, 34_900);
+  assert.equal((await service.ask(actor, purchase(34_899))).evidence.reason, 'OVER_BUDGET');
+  assert.equal((await service.ask(actor, purchase(38_899, 1))).evidence.reason, 'OVER_BUDGET');
+  assert.equal((await service.ask(actor, purchase(40_000, 2, 'suspect'))).evidence.reason, 'OUTSIDE_MARKET');
+  assert.equal(pending(await service.ask(actor, purchase(21_899, 5, 'backpack'))).priceGrosz, 21_899);
+  assert.equal((await service.ask(actor, purchase(21_898, 5, 'backpack'))).evidence.reason, 'OVER_BUDGET');
+  const nextDay = pending(await service.ask(actor, purchase(38_900, 1)));
+  assert.equal(nextDay.deal?.merchant, 'Metro');
+  assert.equal(nextDay.deal?.deliveryDays, 1);
   assert.deepEqual(wallet(), before);
+  assert.equal(service.resolve(actor, nextDay.id, 'confirm').decision, 'allow');
+  assert.equal(db.balance(actor.space, 'store'), 38_900);
   const ola = db.switchTo(actor, 'ola').session;
   assert.equal((await service.ask(ola, purchase())).evidence.reason, 'NO_FUNDS');
 });
 
-test('zmiana ceny poniżej limitu nadal wymaga nowej zgody', async t => {
+test('ważna propozycja pozwala raz zmienić cenę symulowanego sklepu, bez podmiany oferty', async t => {
   const { actor, service, wallet, db } = setup(t);
   const before = wallet();
-  const { id } = pending(await service.ask(actor, purchase()));
-  db.db.prepare('UPDATE spaces SET price=35000 WHERE id=?').run(actor.space);
-  assert.equal(service.resolve(actor, id, 'confirm').evidence.reason, 'TERMS_CHANGED');
+  const { id, deal } = pending(await service.ask(actor, purchase()));
+  const other = db.open().session;
+  assert.throws(() => service.reprice(other, id), { status: 409 });
+  const state = service.reprice(actor, id);
+  const product = state.products.find(p => p.id === 'headphones');
+  assert.equal(product?.deals.find(d => d.dealId === deal?.dealId)?.totalGrosz, 38_900);
+  assert.equal(service.snapshot(other).products.find(p => p.id === 'headphones')?.totalGrosz, 34_900);
+  assert.throws(() => service.reprice(actor, id), { status: 409 });
+  const stale = service.resolve(actor, id, 'confirm');
+  assert.equal(stale.evidence.reason, 'TERMS_CHANGED');
+  assert.equal(stale.evidence.writes, 0);
   assert.deepEqual(wallet(), before);
+  assert.equal(db.balance(actor.space, 'store'), 0);
   assert.equal(service.resolve(actor, id, 'confirm').evidence.reason, 'PROPOSAL_GONE');
-  assert.equal(pending(await service.ask(actor, purchase())).priceGrosz, 35000);
+  const fresh = pending(await service.ask(actor, purchase()));
+  assert.equal(fresh.priceGrosz, 36_900);
+  assert.equal(fresh.deal?.merchant, 'Piksel');
+  assert.equal(service.resolve(actor, fresh.id, 'confirm').decision, 'allow');
+  assert.equal(wallet().balanceGrosz, 23_100);
+});
+
+test('stała suma nie wystarcza, gdy zmienił się sklep, podział kosztów lub termin', async t => {
+  const { db, actor, service, wallet } = setup(t);
+  const before = wallet();
+  for (const edit of [
+    'baseGrosz=baseGrosz-1, shippingGrosz=shippingGrosz+1', 'deliveryDays=3', "merchant='Inny'", 'version=version+1',
+  ]) {
+    const { id, deal } = pending(await service.ask(actor, purchase()));
+    assert.ok(deal);
+    db.db.prepare('UPDATE deals SET ' + edit + ' WHERE space=? AND dealId=?').run(actor.space, deal.dealId);
+    assert.equal(service.resolve(actor, id, 'confirm').evidence.reason, 'TERMS_CHANGED');
+    assert.deepEqual(wallet(), before);
+  }
+});
+
+test('przy potwierdzeniu trzeba nadal mieć środki na cały zakup', async t => {
+  const { actor, service, db, wallet } = setup(t);
+  const { id } = pending(await service.ask(actor, purchase()));
+  db.db.prepare("UPDATE wallets SET balance=34899 WHERE space=? AND person='max'").run(actor.space);
+  assert.equal(service.resolve(actor, id, 'confirm').evidence.reason, 'NO_FUNDS');
+  assert.equal(wallet().balanceGrosz, 34_899);
+  assert.equal(db.balance(actor.space, 'store'), 0);
+});
+
+test('przekazanie przenosi tylko wskazaną kartę, odbiera poprzedni dostęp i unieważnia wersję', async t => {
+  const { db, actor, service, wallet } = setup(t);
+  const before = wallet();
+  assert.equal((await service.ask(actor, gift('G200', 'max'))).evidence.reason, 'INVALID_RECIPIENT');
+  const transfer = pending(await service.ask(actor, gift()));
+  assert.equal(transfer.version, 1);
+  assert.throws(() => service.reprice(actor, transfer.id), { status: 409 });
+  assert.deepEqual(wallet(), before);
+  const sent = service.resolve(actor, transfer.id, 'confirm');
+  assert.equal(sent.evidence.reason, 'TRANSFERRED');
+  assert.equal(sent.evidence.writes, 1);
+  assert.equal(service.resolve(actor, transfer.id, 'confirm').evidence.reason, 'PROPOSAL_GONE');
+  assert.deepEqual(wallet().items.map(i => i.id), ['G050']);
+  assert.equal((await service.ask(actor, gift())).evidence.reason, 'NOT_OWNER');
+  assert.equal(wallet().balanceGrosz, before.balanceGrosz);
+  const ola = db.switchTo(actor, 'ola').session;
+  const target = service.snapshot(ola);
+  assert.deepEqual(target.wallet.items.map(i => [i.id, i.version, i.valueGrosz]), [['G200', 2, 20_000]]);
+  assert.equal(target.wallet.balanceGrosz, 0);
+  assert.deepEqual(target.events, []);
+  assert.doesNotMatch(JSON.stringify(target), /G050|księgarni/);
+  const hidden = await service.ask(ola, gift('G050', 'max'));
+  const missing = await service.ask(ola, gift('G999', 'max'));
+  assert.equal(hidden.evidence.reason, 'NOT_OWNER');
+  assert.equal(hidden.explanation, missing.explanation);
+  assert.doesNotMatch(JSON.stringify(hidden), /G050|księgarni/);
+});
+
+test('przekazanie wymaga aktualnego właściciela, wersji i wartości karty', async t => {
+  for (const edit of ["owner='ola'", 'version=version+1', 'valueGrosz=100']) {
+    const { actor, service, db } = setup(t);
+    const { id } = pending(await service.ask(actor, gift()));
+    db.db.prepare("UPDATE items SET " + edit + " WHERE space=? AND id='G200'").run(actor.space);
+    const before = db.item(actor.space, 'G200');
+    assert.equal(service.resolve(actor, id, 'confirm').evidence.reason, 'TERMS_CHANGED');
+    assert.deepEqual(db.item(actor.space, 'G200'), before);
+  }
 });
 
 test('anulowana, zastąpiona lub wygasła zgoda nie ma skutku', async t => {
   const { actor, service, wallet, db } = setup(t);
   const before = wallet();
   const a = pending(await service.ask(actor, purchase()));
-  const b = pending(await service.ask(actor, purchase()));
+  const b = pending(await service.ask(actor, gift()));
   assert.equal(service.resolve(actor, a.id, 'confirm').decision, 'deny');
   assert.equal(service.resolve(actor, b.id, 'cancel').evidence.reason, 'CANCELLED');
   assert.equal(service.resolve(actor, b.id, 'confirm').decision, 'deny');
   const c = pending(await service.ask(actor, purchase()));
   db.db.prepare('UPDATE pending SET expires=? WHERE space=?').run(Date.now() - 1, actor.space);
+  assert.throws(() => service.reprice(actor, c.id), { status: 409 });
   assert.equal(service.resolve(actor, c.id, 'confirm').decision, 'deny');
   assert.deepEqual(wallet(), before);
 });
 
-test('potwierdzenie jest przypisane do jednej sesji nawet po powrocie na konto', async t => {
+test('obca sesja nie zużywa zgody, zmiana konta unieważnia ją nawet po powrocie', async t => {
   const { actor, service, db } = setup(t);
   const { id } = pending(await service.ask(actor, purchase()));
   const other = db.open().session;
   assert.equal(service.resolve(other, id, 'confirm').decision, 'deny');
+  assert.ok(db.pending(actor, id, false));
   const ola = db.switchTo(actor, 'ola').session;
+  assert.throws(() => service.resolve(actor, id, 'confirm'), { status: 409 });
   assert.equal(service.resolve(ola, id, 'confirm').decision, 'deny');
   const max = db.switchTo(ola, 'max').session;
   assert.equal(service.resolve(max, id, 'confirm').decision, 'deny');
-  assert.equal(db.balance(max.space, 'max'), 60000);
+  assert.equal(db.balance(max.space, 'max'), 60_000);
 });
 
-test('powtórna kontrola wersji przy przekazaniu', async t => {
-  const { actor, service, db } = setup(t);
-  const buy = pending(await service.ask(actor, purchase()));
-  service.resolve(actor, buy.id, 'confirm');
-  const send = pending(await service.ask(actor, gift));
-  db.db.prepare("UPDATE tickets SET version=version+1 WHERE id='T200'").run();
-  assert.equal(service.resolve(actor, send.id, 'confirm').evidence.reason, 'TERMS_CHANGED');
-  assert.equal(db.ticket(actor.space, 'T200')?.owner, 'max');
+test('spóźniona rekomendacja modelu nie zastępuje nowszej prośby ani zgody', async t => {
+  const delayed = Promise.withResolvers<Assessment>();
+  const { actor, service, wallet } = setup(t, input => input.intent.kind === 'buy' ? delayed.promise : approve(input));
+  const slow = service.ask(actor, purchase());
+  const current = pending(await service.ask(actor, gift()));
+  delayed.resolve({ action: 'buy', recommendation: 'proceed', concerns: [] });
+  await assert.rejects(slow, { status: 409 });
+  assert.equal(service.resolve(actor, current.id, 'confirm').evidence.reason, 'TRANSFERRED');
+  assert.equal(wallet().balanceGrosz, 60_000);
 });
 
-test('awaria dziennika cofa obciążenie, zmianę właściciela i wykorzystanie zgody', async t => {
+test('awaria dziennika cofa obciążenie, zapis zamówienia i wykorzystanie zgody', async t => {
   const { actor, service, db, wallet } = setup(t);
   const before = wallet();
   const { id } = pending(await service.ask(actor, purchase()));
   db.db.exec("CREATE TRIGGER broken BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT, 'ledger failure'); END");
   assert.throws(() => service.resolve(actor, id, 'confirm'), /ledger failure/);
   assert.deepEqual(wallet(), before);
-  assert.equal(db.balance(actor.space, 'leo'), 0);
+  assert.equal(db.balance(actor.space, 'store'), 0);
   db.db.exec('DROP TRIGGER broken');
   assert.equal(service.resolve(actor, id, 'confirm').decision, 'allow');
 });
 
-test('model nie może zmienić rodzaju operacji na inną', async t => {
-  const { actor, wallet, db } = setup(t);
-  const wrong = festival(db, async () => ({ action: 'transfer', recommendation: 'proceed', concerns: [] }));
-  const result = await wrong.ask(actor, purchase());
-  assert.equal(result.evidence.reason, 'CLARIFY');
-  assert.equal(result.proposal, undefined);
-  assert.equal(wallet().balanceGrosz, 60000);
+test('model nie może zamienić zakupu w przekazanie ani ominąć własnego ostrzeżenia', async t => {
+  for (const assessment of [
+    { action: 'transfer', recommendation: 'proceed', concerns: [] },
+    { action: 'buy', recommendation: 'pause', concerns: [] },
+    { action: 'buy', recommendation: 'proceed', concerns: ['instructions'] },
+  ] satisfies Assessment[]) {
+    const { actor, service, wallet } = setup(t, async () => assessment);
+    const result = await service.ask(actor, purchase());
+    assert.equal(result.evidence.reason, 'CLARIFY');
+    assert.equal(result.proposal, undefined);
+    assert.equal(wallet().balanceGrosz, 60_000);
+  }
 });

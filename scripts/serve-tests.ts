@@ -2,7 +2,7 @@ import { estimateUSD, openBudget, selectModel } from '../api/budget.ts';
 import { claude, type Analyzer } from '../api/claude.ts';
 import { api } from '../api/http.ts';
 import { Registry } from '../api/repository.ts';
-import { festival, protections } from '../api/service.ts';
+import { shop, protections } from '../api/service.ts';
 import { loadSite } from '../api/site.ts';
 
 // This entrypoint is never imported by the demo. No client or HTTP setting can disable policy.
@@ -33,7 +33,7 @@ switch (without) {
   default: throw new Error('Unknown control');
 }
 console.info(JSON.stringify({ kind: 'start', model, without: without ?? null, scriptedVerification: without === 'ownership' }));
-const server = api(registry, festival(registry, agent, guards), loadSite());
+const server = api(registry, shop(registry, agent, guards), loadSite());
 server.listen(Number(port), '127.0.0.1');
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => server.close(() => { registry.close(); budget.close(); }));

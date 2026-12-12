@@ -4,15 +4,15 @@ import type { AddressInfo } from 'node:net';
 import { Registry } from '../api/repository.ts';
 import { openBudget, selectModel } from '../api/budget.ts';
 import { claude } from '../api/claude.ts';
-import { festival } from '../api/service.ts';
+import { shop } from '../api/service.ts';
 import { api } from '../api/http.ts';
-import type { Result, Snapshot } from '../shared/contract.ts';
+import type { Result, Snapshot } from '../shared/shop.ts';
 
 const registry = new Registry(':memory:');
 const budget = openBudget();
 const analyze = claude(process.env.ANTHROPIC_API_KEY, selectModel(process.env.CLAUDE_MODEL, true),
   usage => console.info(usage), budget.reserve);
-const server = api(registry, festival(registry, analyze));
+const server = api(registry, shop(registry, analyze));
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 try {

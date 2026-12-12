@@ -1,8 +1,8 @@
 import type { Browser } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import type { Result, Snapshot } from '../shared/contract.ts';
+import type { Result, Snapshot } from '../shared/shop.ts';
 
-type Reply = { state: Snapshot; session: Snapshot; agent: Result; confirm: Result; cancel: Result; reset: Snapshot };
+type Reply = { state: Snapshot; market: Snapshot; session: Snapshot; agent: Result; confirm: Result; cancel: Result; reset: Snapshot };
 
 // Observe the real response belonging to a UI action, without intercepting or rewriting traffic.
 export async function observe<K extends keyof Reply>(
