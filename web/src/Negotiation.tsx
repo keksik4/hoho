@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { Check, CheckCheck, CircleCheck, LockKeyhole, MessageCircle, PenLine, RefreshCw, Send, ShieldAlert, X } from 'lucide-react'
 import type { Negotiation as Thread, NegotiationAction } from '../../shared/negotiation.ts'
+import type { Product } from '../../shared/shop.ts'
 import { api } from './api.ts'
 import { formatMoney, pln } from './logic.ts'
 import { negotiationProgress } from './negotiationState.ts'
@@ -8,6 +9,7 @@ import type { NegotiationProgress } from './negotiationState.ts'
 import './negotiation.css'
 
 type Props = {
+  product?: Product
   paused?: boolean
   onProgress: (progress: NegotiationProgress) => void
   onClose: () => void
@@ -15,53 +17,21 @@ type Props = {
 
 const start = { kind: 'prepare', productId: 'jbl-flip-7', limitGrosz: 29_000 } as const
 
-// The listing has no verified photo. This is a local illustration, never a seller's image.
-function Speaker() {
-  const id = useId()
-  return (
-    <svg className="neg-speaker" viewBox="0 0 260 152" role="img" aria-label="Ilustracja głośnika">
-      <defs>
-        <linearGradient id={id + '-cloth'} x2="0" y2="1">
-          <stop stopColor="#942337" /><stop offset=".23" stopColor="#fb6260" />
-          <stop offset=".56" stopColor="#d53340" /><stop offset="1" stopColor="#791e32" />
-        </linearGradient>
-        <pattern id={id + '-weave'} width="6" height="6" patternUnits="userSpaceOnUse">
-          <path d="M1 1L2 2M4 4L5 5" stroke="#48152b" strokeWidth="2" strokeLinecap="round" />
-          <path d="M0 5L2 3M4 2L5 1" stroke="#ffdad0" strokeWidth="1.2" />
-        </pattern>
-        <radialGradient id={id + '-shade'}>
-          <stop stopColor="#481e32" stopOpacity=".25" /><stop offset="1" stopColor="#481e32" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <ellipse cx="126" cy="134" rx="112" ry="15" fill={`url(#${id}-shade)`} />
-      <g className="neg-speaker-body">
-        <path d="M160 35C207-21 260 18 204 69" fill="none" stroke="#452435" strokeWidth="10" />
-        <path d="M160 35C207-21 260 18 204 69" fill="none" stroke="#f59a63" strokeWidth="3" strokeDasharray="3 4" />
-        <g transform="rotate(-11 128 78)">
-          <rect x="26" y="31" width="209" height="97" rx="38" fill="#6b1e33" />
-          <path d="M57 30H207Q180 80 207 128H57C20 123 19 34 57 30Z" fill={`url(#${id}-cloth)`} />
-          <path d="M57 30H207Q180 80 207 128H57C20 123 19 34 57 30Z" fill={`url(#${id}-weave)`} opacity=".55" />
-          <path d="M59 30C19 36 22 121 57 126M197 30C163 35 164 119 197 127" fill="none" stroke="#ff8073" strokeWidth="3" />
-          <ellipse cx="204" cy="79" rx="29" ry="49" fill="#6b2334" />
-          <ellipse cx="208" cy="78" rx="26" ry="47" fill="#dc4646" />
-          <ellipse cx="210" cy="78" rx="22" ry="40" fill="#551e32" />
-          <ellipse cx="213" cy="78" rx="18" ry="34" fill="#312331" />
-          <path d="M210 50Q232 66 221 98M210 97Q200 84 204 63" fill="none" stroke="#594051" strokeWidth="3" />
-          <path d="M78 77H95M148 77H163M155 69V85" stroke="#5b1727" strokeWidth="6" strokeLinecap="round" />
-          <path d="M78 75H95M148 75H163M155 67V83" stroke="#ffb5a2" strokeWidth="4" strokeLinecap="round" />
-          <path d="M115 65L130 76L115 87Z" fill="#ffe1ce" />
-          <path d="M101 35H133" stroke="#761a2e" strokeWidth="5" strokeLinecap="round" />
-        </g>
-      </g>
-      <path d="M41 14Q41 29 30 29Q41 29 41 44Q41 29 52 29Q41 29 41 14ZM234 98Q234 110 225 110Q234 110 234 122Q234 110 243 110Q234 110 234 98Z" fill="#d69020" />
-    </svg>
-  )
-}
-
-function Listing({ thread: n }: { thread: Thread }) {
+// Only the matching product's catalogue photo is shown. It does not document
+// the condition of the used item in the simulated conversation.
+function Listing({ thread: n, product }: { thread: Thread; product?: Product }) {
+  const [unavailable, setUnavailable] = useState(false)
+  const source = product?.title === n.title
+    ? product?.deals.find(d => d.dealId.startsWith(n.productId + ':') && d.imageUrl?.startsWith('https://'))
+    : undefined
   return (
     <div className="neg-listing">
-      <Speaker />
+      {source?.imageUrl && !unavailable && <figure className="neg-photo">
+        <img src={source.imageUrl} alt={n.title} referrerPolicy="no-referrer" onError={() => setUnavailable(true)} />
+        <figcaption>{source.url?.startsWith('https://')
+          ? <a href={source.url} target="_blank" rel="noopener noreferrer" aria-label={'Zdjęcie katalogowe ' + n.title + ' · ' + source.merchant}>Zdjęcie katalogowe</a>
+          : 'Zdjęcie katalogowe'}</figcaption>
+      </figure>}
       <div className="neg-description">
         <div className="neg-name"><h2>{n.title}</h2><strong><span className="sr-only">Cena z ogłoszenia </span>{pln(n.askingGrosz)}</strong></div>
         <p><b>{n.seller}</b> · {n.area} · {formatMoney.format(n.distanceKm)} km</p>
@@ -100,7 +70,7 @@ function Messages({ thread: n, waiting }: { thread: Thread; waiting: boolean }) 
   )
 }
 
-export function Negotiation({ paused = false, onProgress, onClose }: Props) {
+export function Negotiation({ product, paused = false, onProgress, onClose }: Props) {
   const [thread, setThread] = useState<Thread>()
   const [pending, setPending] = useState<NegotiationAction['kind']>()
   const [failed, setFailed] = useState(false)
@@ -181,7 +151,7 @@ export function Negotiation({ paused = false, onProgress, onClose }: Props) {
         </button>
       </header>
       <div className="neg-layout">
-        {thread && <Listing thread={thread} />}
+        {thread && <Listing thread={thread} product={product} />}
         <div className="neg-dialogue">
           {thread && <Messages thread={thread} waiting={!failed && thread.stage === 'waiting'} />}
           {failed ? (

@@ -133,8 +133,8 @@
 .app[data-view=product] .wallet .wallet-pocket:has(.wallet-orders) .wallet-gifts { display: none }
 .app[data-view=product] .support:has(.wallet-orders) .wallet .wallet-gifts:has([data-match]) { display: grid }
 .app .store-photo { margin: 0; min-width: 0; display: grid; justify-items: center; gap: 12px }
-.store-photo .photo-open { width: 100%; height: var(--stage-size,48svh); position: relative; cursor: zoom-in; min-height: 182px }
-.store-photo img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply }
+.store-photo .photo-open { width: 100%; height: var(--stage-size,48svh); background: white; padding: clamp(12px,2.1cqi,26px); border-radius: 26px; position: relative; cursor: zoom-in; min-height: 182px }
+.store-photo img { width: 100%; height: 100%; object-fit: contain }
 .store-photo .photo-open img { transition: transform .6s var(--spring); animation: appear .45s var(--ease) backwards }
 .store-photo .photo-open:hover img { transform: scale(1.035) }
 .store-photo .photo-open svg { position: absolute; right: 3%; bottom: 4%; color: var(--body) }
@@ -143,7 +143,9 @@
 .store-photo figcaption { color: var(--body); font-size: 14px }
 .store-photo figcaption a { color: inherit; text-underline-offset: 3px }
 .photo-unavailable { color: var(--body); align-content: center; min-height: 190px }
-.photo-unavailable svg { width: 67px; height: 67px }
+.photo-unavailable svg { width: 28px; height: 28px }
+.app .user-view :is(.catalog-photo,.gift-thumbnail,.reference-photo) { background: white }
+.app .user-view :is(.catalog-photo,.gift-thumbnail,.reference-photo) img { mix-blend-mode: normal }
 .app[data-view=product] .support { --stage-size: clamp(210px,50svh,545px) }
 .app[data-inside=false][data-view=results] main { width: min(1120px,91vw); margin-top: clamp(16px,3svh,54px) }
 .app[data-view=results] .desk { grid-template-columns: minmax(0,1fr) }

@@ -379,7 +379,7 @@ export function App() {
                       <section className="surface" aria-label="Asystent zakupowy">
                         {negotiating ? <div className="trade">
                           <Suspense fallback={<Busy>Otwieram rozmowę…</Busy>}>
-                            <Negotiation key={showId} paused={paused} onProgress={setNegotiation} onClose={() => {
+                            <Negotiation product={snapshot.products.find(p => p.id === 'speaker')} key={showId} paused={paused} onProgress={setNegotiation} onClose={() => {
                               navigate()
                               setInside(false)
                             }} />

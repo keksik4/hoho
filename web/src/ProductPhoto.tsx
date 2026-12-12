@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { ImageOff, ZoomIn } from 'lucide-react'
 import type { CatalogItem, CatalogOffer, Deal, Product } from '../../shared/shop.ts'
+import { catalogPhoto } from './productImages.ts'
 import { Modal } from './ui.tsx'
 
 type Props = { product: Product; item?: CatalogItem; deal?: Deal }
-type Source = Deal | CatalogOffer
+type Source = Deal | Pick<CatalogOffer, 'store' | 'url' | 'imageUrl'>
 
 // A failed source or an open lightbox must never carry over to another product.
 export function ProductPhoto(props: Props) {
@@ -14,6 +15,8 @@ export function ProductPhoto(props: Props) {
 function PhotoSources({ product, item, deal }: Props) {
   const [unavailable, setUnavailable] = useState<string[]>([])
   const sources: Source[] = [...product.deals, ...(item?.id === product.id ? item.offers : [])]
+  const catalog = catalogPhoto(product.id, product.title)
+  if (catalog) sources.push(catalog)
   const available = sources.filter(s => s.imageUrl && !unavailable.includes(s.imageUrl))
   // Match the exact offer first, including when a delivery deadline rules out
   // the cheapest store. Other photos must still belong to this same product.

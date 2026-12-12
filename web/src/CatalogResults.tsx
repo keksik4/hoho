@@ -1,15 +1,14 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import {
-  ArrowRight, BatteryCharging, ChevronLeft, ChevronRight, Gift, Keyboard, Laptop, LoaderCircle, Monitor, Mouse,
-  Package, SearchX, Smartphone, Star, Tablet, Ticket, Watch, ZoomIn, ZoomOut,
+  ArrowRight, ChevronLeft, ChevronRight, Gift, LoaderCircle, SearchX, Star, Ticket, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import type { CatalogItem, CatalogOffer, CatalogSearch, GiftUse } from '../../shared/shop.ts'
 import { byOfferPrice, simulatedTotal as total } from '../../shared/shipping.ts'
-import { ObjectArt } from './art/Objects.tsx'
 import { validCredit } from './checkout.ts'
 import { GlassActionButton, still } from './glass/controls.tsx'
 import { pln as money } from './logic.ts'
+import { catalogPhoto } from './productImages.ts'
 import { StoreMark } from './StoreMark.tsx'
 import { Modal } from './ui.tsx'
 import './catalog.css'
@@ -27,12 +26,6 @@ const date = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeZone: 'E
 const dateAndTime = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 const numbers = new Intl.NumberFormat('pl-PL')
 const conditions = { new: 'Nowy', used: 'Używany', refurbished: 'Odnowiony' }
-const drawings = ['headphones', 'speaker', 'reader', 'backpack', 'lamp']
-const devices = new Map([
-  ['phone', Smartphone], ['mouse', Mouse], ['keyboard', Keyboard], ['smartwatch', Watch],
-  ['powerbank', BatteryCharging], ['monitor', Monitor], ['tablet', Tablet], ['laptop', Laptop],
-])
-
 function https(value?: string) {
   if (!value) return
   try {
@@ -125,12 +118,11 @@ function Photo({ item, url, failed, open, enlarged }: {
   const [loaded, setLoaded] = useState<string>()
   const loading = !!url && loaded !== url
   const action = enlarged ? 'Pomniejsz' : 'Powiększ'
-  const label = loading ? 'Ładowanie zdjęcia ' + item.title + ' · ' + action
-    : url ? action + ' zdjęcie ' + item.title : 'Ilustracja produktu ' + item.title + ' · ' + action
-  const Device = devices.get(item.category) ?? Package
+  if (!url) return <div className="catalog-photo unavailable">Brak zdjęcia w źródle</div>
+  const label = loading ? 'Ładowanie zdjęcia ' + item.title : action + ' zdjęcie ' + item.title
   return (
     <button type="button" className="catalog-photo" aria-label={label} aria-haspopup={enlarged === undefined ? 'dialog' : undefined}
-      title={label} onClick={open} aria-busy={loading || undefined}>
+      title={label} disabled={loading} onClick={open} aria-busy={loading || undefined}>
       {url && (
         <img key={url} src={url} alt={item.title} loading={enlarged === undefined ? 'lazy' : 'eager'} decoding="async" referrerPolicy="no-referrer"
           onLoad={({ currentTarget }) => {
@@ -138,10 +130,7 @@ function Photo({ item, url, failed, open, enlarged }: {
           }}
           onError={failed} draggable={false} />
       )}
-      {(!url || loading) && <span className="catalog-drawing" aria-hidden>
-        {drawings.includes(item.category) ? <ObjectArt type="buy" product={item.category} /> : <Device />}
-        <small>{loading ? <><LoaderCircle />Ładowanie zdjęcia</> : 'Ilustracja'}</small>
-      </span>}
+      {loading && <span className="catalog-loading" aria-hidden><LoaderCircle /></span>}
       <span className="catalog-zoom" aria-hidden>{enlarged ? <ZoomOut /> : <ZoomIn />}</span>
     </button>
   )
@@ -165,9 +154,11 @@ function Card({ item, prepare, disabled, limit, people }: CardProps) {
   const recipient = suggestion && <span className="catalog-recipient">
     <Gift aria-hidden /><bdi>{person || 'Pomysł na prezent'}</bdi>
   </span>
-  const url = offers.map(source => https(source.imageUrl)?.href).find(value => value && !broken.includes(value))
+  const catalog = catalogPhoto(item.id, item.title)
+  const url = [...offers.map(source => https(source.imageUrl)?.href), catalog?.imageUrl]
+    .find(value => value && !broken.includes(value))
   const fail = () => { if (url) setBroken(previous => [...previous, url]) }
-  const expanded = detail === 'photo'
+  const expanded = !!url && detail === 'photo'
   const open = () => setDetail('details')
 
   function choose() {
