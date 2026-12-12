@@ -231,11 +231,12 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     ? t('Czekam na odpowiedź sprzedawcy', 'Waiting for the seller') : caption
   const step = story === 'verify' ? 'verify' : proposal || receipt ? 'buy' : 'assist'
   const negotiated: NegotiationProgress | undefined = blocked && progress ? {
-    ...progress, summary: done ? 'Zamówienie zapisane' : 'Nowa oferta · Media Expert',
+    ...progress, summary: done ? 'Zamówienie zapisane' : t('Nowa oferta · Media Expert', 'New offer · Media Expert'),
     checks: [...progress.checks.filter(c => c.label !== 'Płatność'), { source: 'policy', label: 'Płatność',
       value: done && finish?.dueGrosz ? t('Karta + Visa · ', 'Gift card + Visa · ') + (finish.dueGrosz / 100) + ' zł'
         : 'Osobna zgoda na zakup', status: done ? 'pass' : 'warn' }],
-    steps: [...progress.steps, { label: 'Zamówienie', value: done ? 'Zapisano' : 'Do potwierdzenia', status: done ? 'pass' : 'warn' }],
+    steps: [...progress.steps, { label: 'Zamówienie', value: done ? t('Zapisano', 'Saved')
+      : t('Do potwierdzenia', 'Awaiting confirmation'), status: done ? 'pass' : 'warn' }],
   } : progress
   const monitor = { active: inside, paused: frozen, step, operation, trace, offer,
     product: result?.product, negotiating: negotiating || !!blocked, negotiation: negotiated }
@@ -297,7 +298,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     return root && <ShowSearch story={story} draft={draft} pending={!!phase} feedback={task} search={search}
       winter={winter} frozen={frozen} person={person} choose={chooseRecipient} host={root}
       controls={<span className="cast-controls">
-        <button type="button" aria-label={paused ? t('Wznów pokaz', 'Resume') : t('Pauza', 'Pause')} onClick={() => setPaused(v => !v)}>
+          <button type="button" aria-label={paused ? t('Wznów', 'Resume') : t('Pauza', 'Pause')} onClick={() => setPaused(v => !v)}>
           {paused ? <Play /> : <Pause />}</button>
         <button type="button" aria-label="Menu" onClick={onExit}><House /></button>
       </span>} />

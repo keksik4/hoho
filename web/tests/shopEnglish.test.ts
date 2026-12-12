@@ -4,6 +4,31 @@ import { controlText } from '../../shared/safety.ts'
 import { mixedShippingNotice, shippingNotice } from '../../shared/shipping.ts'
 import { shopEnglish } from '../src/shopEnglish.ts'
 
+test('expanded shopping catalogue preserves desk materials, skate sizes and delivery conditions', () => {
+  assert.equal(shopEnglish('Biurko gamingowe typu siedź/stój'), 'Sit-stand gaming desk')
+  assert.equal(shopEnglish('Białe z imitacją bielonego dębu'), 'White with a whitewashed oak effect')
+  assert.equal(shopEnglish('Obciążenie półki do 5 kg'), 'Shelf load up to 5 kg')
+  assert.equal(shopEnglish('Kółka 72 mm, 70 mm, 68 mm'), 'Wheels 72 mm, 70 mm, 68 mm')
+  assert.equal(shopEnglish('Rozmiary 29-34 / 32-37 / 35-40'), 'Sizes 29-34 / 32-37 / 35-40')
+  assert.equal(shopEnglish('Rozmiary 41,5 / 42 / 42,5'), 'Sizes 41.5 / 42 / 42.5')
+  assert.equal(shopEnglish('System sznurowania BOA'), 'BOA lacing system')
+  assert.equal(shopEnglish('Obudowa · stal nierdzewna'), 'Housing · stainless steel')
+  assert.equal(shopEnglish('Standardowa paczka · kurier DPD przy przedpłacie'), 'Standard parcel · DPD courier with prepayment')
+  assert.equal(shopEnglish('Kółka 72 mm, 70 mm bez dopłaty'), undefined)
+  assert.equal(shopEnglish('Rozmiary 42 / duże'), undefined)
+  assert.equal(shopEnglish('Biurko IKEA TROTTEN'), undefined)
+})
+
+test('backpack suggestions retain measurements and separate features in both gift contexts', () => {
+  assert.equal(shopEnglish('Na bagaż podręczny · 17 l · 3 kieszenie'), 'Carry-on luggage · 17 l · 3 pockets')
+  assert.equal(shopEnglish('Na rzeczy na trening · Masa 190 g · Wentylowane poduszki na plecach'),
+    'Carrying workout gear · Weight 190 g · Ventilated back padding')
+  assert.equal(shopEnglish('Na rzeczy na trening · Przegroda na laptop 16″ · Rolowane zamknięcie'),
+    'Carrying workout gear · 16″ laptop compartment · Roll-top closure')
+  assert.equal(shopEnglish('Masa 1,4 kg'), 'Weight 1.4 kg')
+  assert.equal(shopEnglish('Masa 190 g netto'), undefined)
+})
+
 test('gift matching preserves age guidance, product names, store and payment terms', () => {
   assert.equal(shopEnglish('Sprawdzam zainteresowania i limit na osobę'), 'Checking interests and the budget per person')
   assert.equal(shopEnglish('Przed wyborem sprawdź oznaczenie wieku przy produkcie.'), 'Check the age guidance on the item before choosing.')

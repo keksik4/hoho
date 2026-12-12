@@ -105,7 +105,7 @@
 .show-verdict p { color: var(--body); font-size: 15px; line-height: 1.36; max-width: 56ch }
 .app.guided-show .show-tickets .support { display: grid; align-content: center; gap: 18px; grid-template-rows: auto auto }
 .show-stage { height: min(33svh,28cqi,410px); border-radius: 22px; overflow: hidden }
-.show-reserve, .show-failure { grid-template-columns: minmax(0,1fr); width: min(100%,490px); margin-inline: auto }
+.show-failure { grid-template-columns: minmax(0,1fr); width: min(100%,490px); margin-inline: auto }
 .guided-show .show-delivery { --stage-size: min(32svh,32cqi,376px); display: grid; gap: 12px }
 .guided-show .show-delivery .delivery-scene { height: min(25svh,26cqi,240px); mask-image: radial-gradient(ellipse 75% 90% at center,black 58%,transparent 86%) }
 .show-done .payment-record a { color: var(--evergreen); text-underline-offset: 3px }
@@ -232,7 +232,7 @@
 .show-ideas li { display: grid; grid-template-rows: auto auto minmax(46px,auto); gap: 13px; align-content: start; animation: show-arrive .57s var(--ease) backwards; min-width: 0 }
 .app .show-ideas .store-photo { width: 100%; margin: 0; --stage-size: min(31svh,26cqi,272px); border-radius: 22px }
 .app .show-ideas .store-photo img { max-height: min(25svh,21cqi,244px); object-fit: contain }
-.show-ideas li[data-picked=true] .store-photo { box-shadow: 0 0 0 2px var(--evergreen), 0 12px 32px -17px #14434255 }
+.show-ideas li[data-picked=true] .photo-space .photo-open { box-shadow: 0 0 0 2px var(--evergreen), 0 12px 32px -17px #14434255 }
 .show-ideas li > div:not(.store-photo) { display: grid; gap: 5px }
 .show-ideas li strong { font: 695 clamp(17px,2cqi,23px)/1.14 var(--display); letter-spacing: -.025em }
 .show-ideas li > div > span { font-size: 15px; line-height: 1.3; color: var(--body) }
@@ -248,3 +248,28 @@
   .show-ideas li > div > span { font-size: 13px }
   .show-ideas li .show-cta { min-height: 38px; margin: 0; font-size: 14px; padding-inline: 12px }
 }
+@media (max-height: 745px) {
+  @container view (min-width: 430px) and (max-width: 555px) {
+    .show-product:not(.show-review), .show-complete { grid-template-columns: 35% minmax(0,1fr); gap: 16px; --stage-size: min(34cqi, 25svh) }
+    .guided-show .show-delivery { display: grid; --stage-size: min(34cqi, 25svh); gap: 16px }
+    .guided-show .show-delivery .store-photo { width: 100% }
+    .guided-show .show-delivery:has(.store-photo) .delivery-scene { height: min(22cqi, 19svh) }
+    .show-product .store-photo figcaption { font-size: 12px }
+    .app .show-replacement .show-total > div { gap: 7px; padding-block: 9px }
+    .app .show-replacement .show-total > div, .app .show-offers li b { font-size: 14px }
+    .show-product .show-label { font-size: 14px }
+    .show-product .show-cta { padding-inline: 10px; font-size: 14px }
+    .show-product .show-total > div:last-child { font-size: 17px }
+  }
+  @container view (max-width: 429px) {
+    .show-product:not(.show-review) { --stage-size: min(31cqi,15svh); gap: 9px }
+    .show-product .show-offers, .show-product .show-checkout { gap: 8px }
+    .show-product .show-offers li, .app .show-replacement .show-total > div { padding-block: 6px }
+    .show-product .store-photo figcaption { font-size: 12px }
+    .guided-show .show-delivery { --stage-size: min(26cqi,14svh) }
+    .guided-show .show-delivery:has(.store-photo) .delivery-scene { height: min(26cqi,14svh) }
+    .app .show-done .show-record { gap: 7px }
+  }
+}
+.guided-show .user-view .ticket-watch button:not(:disabled), .guided-show .user-view a[href] { cursor: pointer }
+.guided-show .user-view .ticket-watch input { cursor: text }
