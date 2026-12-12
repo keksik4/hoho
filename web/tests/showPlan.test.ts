@@ -92,11 +92,11 @@ test('trzy pokazy zaczynają od konkretnych próśb, bez uszczuplania karty i be
   const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('Wybór sceny nie może wysłać prośby'))
   const before = structuredClone(state)
   assert.deepEqual(searchRequest('buy', state), {
-    message: 'Znajdź czarne słuchawki JBL Tune 730BT w Media Expert do 200 zł z dostawą.',
+    message: 'Biega i lubi muzykę. Znajdź dla niego czarne słuchawki JBL Tune 730BT w Media Expert do 200 zł z dostawą.',
     intent: { kind: 'assist', stores: ['Media Expert'] },
   })
   assert.deepEqual(searchRequest('transfer', state), {
-    message: 'Znajdź głośnik JBL Flip 7 i porównaj ceny.', intent: { kind: 'assist' },
+    message: 'Znajdź dla niej głośnik JBL Flip 7 do słuchania muzyki i porównaj ceny.', intent: { kind: 'assist' },
   })
   assert.deepEqual(searchRequest('verify', state), ticketRequest(suspect))
   assert.equal(searchRequest('verify', { ...state, offers: [official] }), undefined)

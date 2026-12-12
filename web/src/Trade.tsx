@@ -14,6 +14,7 @@ import { FamilyPortrait } from './FamilyPortrait.tsx'
 import { christmasRequest, giftPrompt, purchasePrompt } from './presentation.ts'
 import { catalogPurchase, holidaySearch } from './catalogChoice.ts'
 import { giftRequests, mentionsRecipient, walletCatalog } from './giftSearch.ts'
+import { rememberProduct } from './giftHistory.ts'
 import { GiftDashboard } from './GiftDashboard.tsx'
 import { Consent } from './Consent.tsx'
 import { CatalogResults } from './CatalogResults.tsx'
@@ -213,6 +214,7 @@ export function Trade(props: Props) {
     if (personal && inspiration) {
       if (byProduct || inspiration.length > 1) {
         family.start(inspiration)
+        if (byProduct) rememberProduct(wallet.user, selected.map(person => person.id), giftProduct)
         return
       }
       body = inspiration[0]!

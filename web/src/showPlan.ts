@@ -9,11 +9,15 @@ import { isNegotiation } from './negotiationState.ts'
 import { exampleRequest, guidedHeadphoneId, guidedHeadphoneQuote } from './presentation.ts'
 
 export const speakerRequest: RequestBody = {
-  message: 'Znajdź głośnik JBL Flip 7 i porównaj ceny.',
+  message: 'Znajdź dla niej głośnik JBL Flip 7 do słuchania muzyki i porównaj ceny.',
   intent: { kind: 'assist' },
 }
 
 export function searchRequest(story: Stop, state: Snapshot) {
+  if (story === 'buy') return {
+    message: 'Biega i lubi muzykę. Znajdź dla niego czarne słuchawki JBL Tune 730BT w Media Expert do 200 zł z dostawą.',
+    intent: { kind: 'assist', stores: ['Media Expert'] },
+  } satisfies RequestBody
   return story === 'transfer' ? speakerRequest : exampleRequest(story, state)
 }
 
