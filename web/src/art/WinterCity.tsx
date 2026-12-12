@@ -1,19 +1,20 @@
 import { memo, useId } from 'react'
-import { Repeat, tileWidth } from './JourneyCity.tsx'
+import { Repeat, tileWidth, Tram } from './JourneyCity.tsx'
+import { Garland } from './WinterSquare.tsx'
 import './Winter.css'
 
 const snow = '#fbfdff'
 const indigo = '#465d80'
 const light = '#ffe4a0'
 
-function Townhouse({ x, y, warm }: { x: number; y: number; warm: boolean }) {
-  const tint = warm ? '#e4bbbb' : '#bac9e0'
+function Townhouse({ x, y, warm, day }: { x: number; y: number; warm: boolean; day: boolean }) {
+  const tint = day ? (warm ? '#ffcab0' : '#c1e3d8') : (warm ? '#e4bbbb' : '#bac9e0')
   const h = 188 - y
   return (
-    <g transform={`translate(${x} ${y})`} stroke="#7584a6" strokeWidth="1.7" fill={tint}>
+    <g transform={`translate(${x} ${y})`} stroke={day ? '#516c80' : '#7584a6'} strokeWidth="1.7" fill={tint}>
       <path d={`M0 0H120V${h}H0Z`} />
-      <path d={`M95 0H120V${h}H95Z`} fill="#93a6c4" />
-      <path d="M-5 0 7-25H105L124 0Z" fill="#7282aa" />
+      <path d={`M95 0H120V${h}H95Z`} fill={day ? '#9ebec5' : '#93a6c4'} />
+      <path d="M-5 0 7-25H105L124 0Z" fill={day ? '#728ea1' : '#7282aa'} />
       <path d="M69-24V-40H80V-24" />
       <path d="M67-40H82M7-23H104M-3 0H96" stroke={snow} strokeWidth="6" />
       <path d="M28-6v-12l10-8 9 8v12Z" fill={light} />
@@ -22,7 +23,7 @@ function Townhouse({ x, y, warm }: { x: number; y: number; warm: boolean }) {
         <g transform={`translate(11 ${row * 29 + 10})`} key={row}>
           {[0, 1, 2, 3].map(i => (
             <g key={i} transform={`translate(${i * 28})`}>
-              <rect width="15" height="19" rx="3" fill={(i + row + x) % 3 ? '#8a9cbc' : light} />
+              <rect width="15" height="19" rx="3" fill={(i + row + x) % 3 ? day ? '#ffce78' : '#8a9cbc' : light} />
               <path d="M0 7h15M7 0v19M-2 20H17" stroke={snow} strokeWidth="2" opacity=".8" />
             </g>
           ))}
@@ -81,7 +82,7 @@ function Bench({ x }: { x: number }) {
 
 // Keep the same five parallax layers and tile periods as the summer promenade.
 // The walker can enter the winter scene without resetting its position.
-export const WinterCity = memo(function WinterCity() {
+export const WinterCity = memo(function WinterCity({ day = false }: { day?: boolean }) {
   const id = useId()
   const glow = id + 'glow'
   const paving = id + 'paving'
@@ -97,13 +98,17 @@ export const WinterCity = memo(function WinterCity() {
           <path d="M12 32h32m44-11h14m-39 67h15" stroke={snow} strokeWidth="5" />
         </pattern>
       </defs>
-      <g transform="translate(-193 30)">
+      {day ? <g transform="translate(64 64)">
+        <circle r="52" fill={`url(#${glow})`} />
+        <circle r="27" fill="#fff5c3" />
+        <circle r="20" fill="#ffcd69" />
+      </g> : <g transform="translate(-193 30)">
         <circle r="56" fill={`url(#${glow})`} opacity=".55" />
         <path d="M-4-20A20 20 0 1 0 18 12A22 22 0 0 1-4-20" fill="#fff5c3" />
-      </g>
+      </g>}
       <g data-layer="horizon">
         <Repeat id={id + 'roofs'}>
-          <g fill="#889ec2">
+          <g fill={day ? '#92b8c5' : '#889ec2'}>
             {Array.from({ length: 16 }, (_, i) => <g key={i} transform={`translate(${i * 80} ${97 + i * 41 % 38})`}>
               <path d="M0 96V0L24-22H60L83 0V96Z" />
               <path d="M12 12H72M12 30H72" stroke="#c8d2ea" strokeWidth="9" strokeDasharray="8 12" />
@@ -117,32 +122,51 @@ export const WinterCity = memo(function WinterCity() {
       <g data-layer="facades" opacity=".86">
         <Repeat id={id + 'windows'}>
           {[92, 113, 90, 103, 120, 83, 109, 95, 115, 93].map((y, i) => (
-            <Townhouse key={i} x={i * 127 + (i % 3) * 7} y={y} warm={i % 3 === 1} />
+            <Townhouse key={i} x={i * 127 + (i % 3) * 7} y={y} warm={i % 3 === 1} day={day} />
           ))}
         </Repeat>
       </g>
       <path d="M-1650 184H1650V320H-1650Z" fill="#dbe9f8" />
       <path d="M-1650 182H1650M-1650 212H1650" stroke={snow} strokeWidth="8" />
       <path d="M-1650 211H1650V223H-1650Z" fill="#9fb4d0" />
+      {day && <g transform="translate(0 201)">
+        <path d="M-1650 0H1650M-1650 5H1650" stroke="#728ca2" strokeWidth="2" />
+        <g className="j-tram wj-tram"><Tram festive /></g>
+      </g>}
       <g data-layer="tiles">
         <rect x="-1750" y="221" width="3500" height="110" fill={`url(#${paving})`} />
       </g>
       <g data-layer="park">
         <Repeat id={id + 'avenue'}>
-          <Pine x={18} scale={1.04} />
-          <Bench x={124} />
-          <Lamp x={242} glow={glow} />
-          <Pine x={326} scale={.65} />
-          <Pine x={379} scale={.96} lit />
-          <Bench x={493} />
-          <Lamp x={658} glow={glow} />
-          <Pine x={738} scale={.78} />
-          <Pine x={880} scale={1.02} />
-          <Lamp x={990} glow={glow} />
-          <Bench x={1071} />
-          <Pine x={1181} scale={.84} lit />
+          {day ? <>
+            <Bench x={36} />
+            <Lamp x={415} glow={glow} />
+            <Pine x={490} scale={.83} />
+            <Lamp x={693} glow={glow} />
+            <Pine x={815} scale={.87} lit />
+            <Bench x={944} />
+            <Lamp x={1040} glow={glow} />
+            <Pine x={1128} scale={.97} lit />
+          </> : <>
+            <Pine x={18} scale={1.04} />
+            <Bench x={124} />
+            <Lamp x={242} glow={glow} />
+            <Pine x={326} scale={.65} />
+            <Pine x={379} scale={.96} lit />
+            <Bench x={493} />
+            <Lamp x={658} glow={glow} />
+            <Pine x={738} scale={.78} />
+            <Pine x={880} scale={1.02} />
+            <Lamp x={990} glow={glow} />
+            <Bench x={1071} />
+            <Pine x={1181} scale={.84} lit />
+          </>}
         </Repeat>
       </g>
+      {day && <g transform="translate(0 -10)">
+        <defs><g id={id + 'garland'}><Garland /></g></defs>
+        {Array.from({ length: 12 }, (_, i) => <use key={i} href={`#${id}garland`} x={260 * (i - 5.5)} />)}
+      </g>}
       <g data-layer="front">
         <Repeat id={id + 'bank'}>
           {[20, 343, 692, 990].map(x => <g key={x} transform={`translate(${x} 309)`}>
@@ -155,7 +179,7 @@ export const WinterCity = memo(function WinterCity() {
   )
 })
 
-export const Snowfall = memo(function Snowfall() {
+export const Snowfall = memo(function Snowfall({ light = false }: { light?: boolean }) {
   const id = useId()
   return (
     <>
@@ -170,8 +194,8 @@ export const Snowfall = memo(function Snowfall() {
           <circle cx="216" cy="42" r="3.5" />
         </pattern>
       </defs>
-      <rect className="wj-snow" x="-1660" y="-160" width="3320" height="495" opacity=".84" fill={`url(#${id}far)`} />
-      <rect className="wj-snow wj-near" x="-1660" y="-160" width="3320" height="495" opacity=".61" fill={`url(#${id}near)`} />
+      <rect className="wj-snow" x="-1660" y="-160" width="3320" height="495" opacity={light ? .68 : .84} fill={`url(#${id}far)`} />
+      {!light && <rect className="wj-snow wj-near" x="-1660" y="-160" width="3320" height="495" opacity=".61" fill={`url(#${id}near)`} />}
     </>
   )
 })

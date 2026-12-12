@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Maximize, Minimize } from 'lucide-react'
 
-export function Fullscreen() {
+export function Fullscreen({ expanded = false }: { expanded?: boolean } = {}) {
   const [full, setFull] = useState(!!document.fullscreenElement)
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -19,9 +19,9 @@ export function Fullscreen() {
     } catch { setError(true) }
   }
   return (
-    <button type="button" className="icon glass fullscreen" aria-label={label} aria-pressed={full}
+    <button type="button" className={expanded ? 'fullscreen-option' : 'icon glass fullscreen'} aria-label={label} aria-pressed={full}
       onClick={toggle} data-tip={error ? 'Tryb pełnoekranowy jest niedostępny' : label} onBlur={() => setError(false)}>
-      {full ? <Minimize /> : <Maximize />}
+      {full ? <Minimize /> : <Maximize />}{expanded && (error ? 'Pełny ekran niedostępny' : label)}
     </button>
   )
 }

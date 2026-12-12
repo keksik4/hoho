@@ -5,7 +5,7 @@ import './agentJourney.css'
 import './Winter.css'
 
 // A short foreground entrance only. The festival behind it remains interactive.
-export function TicketArrival({ sender = 'max', paused = false }: { sender?: Account; paused?: boolean }) {
+export function TicketArrival({ sender = 'max', paused = false, winter = true }: { sender?: Account; paused?: boolean; winter?: boolean }) {
   const root = useRef<HTMLDivElement>(null)
   const [finished, setFinished] = useState(false)
 
@@ -43,7 +43,7 @@ export function TicketArrival({ sender = 'max', paused = false }: { sender?: Acc
     <div className="agent-journey j-ticket-arrival" data-mood="search" aria-hidden="true" ref={root}>
       <svg className="j-frame" viewBox="0 0 278 282" strokeLinecap="round" strokeLinejoin="round">
         <g data-walker="">
-          <Walker person={sender} />
+          <Walker person={sender} winter={winter && 'festive'} />
           <g className="j-ticket-thought" transform="translate(68 -223)" stroke="#213a59" strokeWidth="4">
             <g className="j-reaction">
               <path d="M-19 25 -25 39 -5 33A34 34 0 1 0-19 25Z" fill="#fffdf5" />

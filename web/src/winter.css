@@ -1,0 +1,53 @@
+:root[data-season=winter] {
+  --ink: #321e24;
+  --body: #685255;
+  --line: #e7d8d1;
+  --paper: #fff9f1;
+  --blue: #b31f3d;
+  --pine: #075941;
+  --cranberry: #b31f3d;
+  --shadow: 0 4px 0 #8125371c, 0 12px 30px -20px #5a172645;
+}
+[data-season=winter] .winter-title { color: var(--pine); font-weight: 760 }
+.winter-title em { position: relative; color: var(--cranberry); font-style: normal; white-space: nowrap }
+.winter-title svg { position: absolute; width: 96%; height: .33em; left: 1%; top: 96%; color: #eba83f }
+.winter-title path { stroke-dasharray: 460; animation: underline .88s .3s var(--ease) backwards }
+@keyframes underline { from { stroke-dashoffset: 460 } }
+[data-season=winter] :is(.surface,.wallet-shell,.scene-box,.street-view,.radio,.utility-menu,dialog:not(.family-dialog)) { border: 2.5px solid #612433; box-shadow: var(--shadow) }
+[data-season=winter] .bar { border-bottom: 2px solid #682031; background: #fffcf8 }
+[data-season=winter] .bar .season-toggle[aria-pressed=true] { background: var(--cranberry); color: white; box-shadow: inset 0 1px 0 #ffffff35,0 2px 0 #70152b }
+[data-season=winter] .action { --primary: #bf1b39; border: 2px solid #84172d; border-radius: 14px; box-shadow: inset 0 2px 0 #ffffff25, 0 3px 0 #7c132b }
+[data-season=winter] .action:enabled:hover { box-shadow: inset 0 2px 0 #ffffff30, 0 4px 0 #7c132b }
+[data-season=winter] .action:enabled:active { box-shadow: inset 0 1px 4px #74162e66; transform: translateY(3px) }
+[data-season=winter] .action[data-state=pending] { background-image: linear-gradient(100deg,#a91431 20%,#ce3550 50%,#a91431 75%) }
+[data-season=winter] .journey { background: #f7f1e9; border: 1px solid #e8d8cf; box-shadow: inset 0 1px 3px #6423370a }
+[data-season=winter] .journey button[aria-current] { color: white }
+[data-season=winter] .journey button:not([aria-current]):hover { color: var(--cranberry) }
+[data-season=winter] .lens { background: var(--pine); box-shadow: 0 2px 3px #0e4b372a }
+[data-season=winter] .bar .peek, [data-season=winter] .show, [data-season=winter] .small { color: var(--cranberry); background: #fff0ef; border-color: #eec4bf }
+[data-season=winter] .peek[aria-pressed=true], [data-season=winter] .small:hover:enabled, [data-season=winter] .show:hover:enabled { color: #fff; background: var(--cranberry) }
+[data-season=winter] .who-picker .family-plus { color: var(--pine); background: #e6f4ea; border: 1.5px solid #a7cbb4 }
+[data-season=winter] .who-picker .family-plus:hover { background: #d3efde; border-color: var(--pine) }
+[data-season=winter] .surface:focus-within { border-color: var(--pine); box-shadow: 0 4px 0 #07594120 }
+[data-season=winter] .query-field { border-width: 2px; background: #fffcf8 }
+[data-season=winter] .prompt .composer textarea::placeholder { color: #806764 }
+[data-season=winter] .prompt .catalog-item { box-shadow: inset 0 0 0 1px var(--line) }
+[data-season=winter] .prompt .catalog-item svg { color: var(--cranberry) }
+[data-season=winter] .bar :is(.examples-link,.glass:not(.journey,.season-toggle)):hover, [data-season=winter] .catalog-item:hover, [data-season=winter] .filter-button:is(:hover,[data-filtered=true]), [data-season=winter] .wallet-history { color: var(--cranberry); background: #fff0eb; border-color: #e2c1ba }
+[data-season=winter] .app::before { background: #f1e8dc }
+[data-season=winter] .meter { background-image: linear-gradient(90deg, #93142e, #d52d44); --rail: #ebdfd9 }
+[data-season=winter] .meter::-webkit-slider-thumb { box-shadow: 0 0 0 1px #b45b63, 0 3px 10px #6c182934 }
+[data-season=winter] :is(.adjust,.select:not(.account) select,.admission,.wallet-orders button) { background: #fff8f1; border-color: var(--line) }
+[data-season=winter] .label, [data-season=winter] .wallet-orders svg { color: var(--pine) }
+[data-season=winter] .confirm-actions .small { color: #fff; background: var(--pine); border-color: #064432 }
+[data-season=winter] ::selection { color: #5b152a; background: #f7d8d8 }
+[data-season=winter] :focus-visible { outline-color: #a51431 }
+[data-season=winter] .composer textarea:focus-visible { outline: none }
+[data-season=winter] :is(.catalog-choose,.catalog-recipient,.catalog-more,.catalog-source a,.example-icon,.catalog-zoom) { color: var(--cranberry) }
+[data-season=winter] :is(.catalog-choose,.example-icon,.catalog-zoom) { background: #fff1ef; border-color: #efc8bf }
+[data-season=winter] .catalog-choose:enabled:hover { background: var(--cranberry); color: white }
+[data-season=winter] :is(.catalog-product,.catalog-nav,.catalog-nav button,.example-choice,.gift-thumbnail,.source-list,.progress-log,.monitor-result) { border-color: var(--line) }
+[data-season=winter] :is(.catalog-product:hover,.catalog-product:focus-within,.example-choice:hover) { border-color: var(--cranberry); box-shadow: inset 0 0 0 1px #b31f3d16 }
+[data-season=winter] :is(.catalog-photo,.gift-thumbnail,.gift-comparison,.deal:not([data-picked=true]),.example-choice .example:hover,.supplier:not([data-selected=true])) { background: #fff9f3; border-color: var(--line) }
+[data-season=winter] .monitor { color: var(--ink) }
+[data-season=winter] .bar .icon.glass { position: relative }

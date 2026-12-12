@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, ShoppingBag, Ticket, UserRound, WalletCards } from 'lucide-react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, Ellipsis, Snowflake, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, ShoppingBag, Ticket, UserRound, WalletCards } from 'lucide-react'
 import type { Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { GlassTabs, still } from './glass/controls.tsx'
@@ -11,6 +11,7 @@ import { WalletPanel } from './WalletPanel.tsx'
 import { Unwrap } from './art/Unwrap.tsx'
 import { Busy, Issue, Modal } from './ui.tsx'
 import { Wallet } from './Wallet.tsx'
+import type { GiftPerson } from './FamilyPicker.tsx'
 import { Trade } from './Trade.tsx'
 import { AgentJourney } from './art/AgentJourney.tsx'
 import { TicketArrival } from './art/WinterTicket.tsx'
@@ -23,6 +24,7 @@ import type { Preferences } from './preferences.ts'
 import { ProductStage } from './ProductStage.tsx'
 import { PreviewStage } from './PreviewStage.tsx'
 import { exampleRequest, headphoneSearch, shortcut } from './presentation.ts'
+import { paintSeason, readSeason, rememberSeason } from './theme.ts'
 import { Brand, Snow } from './Season.tsx'
 import { Fullscreen } from './Fullscreen.tsx'
 import { Welcome } from './Welcome.tsx'
@@ -62,11 +64,21 @@ export function App() {
   const [prefs, setPrefs] = useState<Preferences>(defaults)
   const [setup, setSetup] = useState<'first' | 'editing' | undefined>(() => isNewVisitor() ? 'first' : undefined)
   const [draft, setDraft] = useState('')
+  const [people, setPeople] = useState<GiftPerson[]>([])
   const [previewing, setPreviewing] = useState(false)
   const [showId, setShowId] = useState(0)
   const [continueShow, setContinueShow] = useState(false)
   const [showNotice, setShowNotice] = useState('')
   const [paused, setPaused] = useState(false)
+  const [season, setSeason] = useState(readSeason)
+  const winter = season === 'winter'
+  const toggleLabel = winter ? 'Wyłącz tryb świąteczny' : 'Włącz tryb świąteczny'
+  useLayoutEffect(() => paintSeason(season), [season])
+  function toggleSeason() {
+    const next = winter ? 'classic' : 'winter'
+    rememberSeason(next)
+    setSeason(next)
+  }
   const [requests] = useState(latestRequest)
   const consoleRef = useRef<HTMLDivElement>(null)
   const trace = useTrace(snapshot?.wallet.user)
@@ -90,6 +102,7 @@ export function App() {
   }
 
   function clearSelection() {
+    setPeople([])
     setDraft('')
     setPreviewing(false)
     setShowNotice('')
@@ -224,9 +237,9 @@ export function App() {
   const fields = { product, gift, offer, setProductId, setItemId, setOfferId }
 
   return (
-    <div className={'app' + (paused ? ' paused' : '')} data-step={step} data-example={example ?? 'home'}
-      data-inside={inside} data-status={scene} data-phase={operation.phase} data-result={operation.result?.evidence.reason ?? (operation.error ? 'error' : undefined)} onClickCapture={press}>
-      <Snow paused={paused} />
+    <div className={'app' + (paused ? ' paused' : '')} data-season={season} data-step={step} data-example={example ?? 'home'}
+      data-inside={inside} data-preview={previewing && !operation.submitted} data-status={scene} data-phase={operation.phase} data-result={operation.result?.evidence.reason ?? (operation.error ? 'error' : undefined)} onClickCapture={press}>
+      {winter && <Snow paused={paused} />}
       <a className="skip" href="#content">Przejdź do treści</a>
       <header className="bar">
         {example ? <div className="back-tools">
@@ -243,25 +256,33 @@ export function App() {
         {example ? <GlassTabs options={examples} value={example} disabled={writing}
           onValueChange={next => { if (next !== example) navigate(next) }} />
           : <div className="home-tools">
-            <button type="button" className="examples-link settings-link" aria-label="Ustawienia" aria-haspopup="dialog" disabled={writing || !snapshot}
-              onClick={() => setSetup('editing')}><Settings2 /><span>Ustawienia</span></button>
             <button type="button" className="examples-link" aria-haspopup="dialog" disabled={writing || !snapshot}
               onClick={() => setChoosing(true)}>Przykłady <ChevronDown /></button>
           </div>}
         <div className="controls">
           {snapshot && <button type="button" className="peek" aria-pressed={inside} onClick={inspect} aria-label={lensLabel} data-tip={lensLabel}>
             {inside ? <PanelsTopLeft /> : <Layers />}
-            <span key={lensLabel}>{lensLabel}</span>
+            <span key={lensLabel}>{inside ? 'Wróć' : 'W środku'}</span>
           </button>}
-          <span className="divider" />
-          <Fullscreen />
           <button type="button" className="icon glass motion" aria-label={pauseLabel}
             data-tip={pauseLabel} onClick={() => setPaused(!paused)}>{paused ? <Play /> : <Pause />}</button>
-          <button type="button" className="icon glass" aria-label="Zresetuj demo" data-tip="Przywróć stan początkowy"
-            disabled={!snapshot || writing} onClick={() => setReset(true)}><RotateCcw /></button>
-          {user && <button className="icon glass manage-profile" type="button" aria-label="Karty i zamówienia"
-            data-tip="Karty i zamówienia" aria-haspopup="dialog" disabled={!!operation.phase || !!operation.result?.proposal}
-            onClick={() => setWalletOpen(true)}><WalletCards /></button>}
+          <button type="button" className="icon glass tools-toggle" aria-label="Więcej opcji" popoverTarget="user-tools" data-tip="Więcej opcji">
+            <Ellipsis />
+          </button>
+          <div className="utility-menu" id="user-tools" popover="auto"
+            onClick={event => {
+              if ((event.target as Element).closest('button:enabled')) event.currentTarget.hidePopover()
+            }}>
+            <button type="button" aria-haspopup="dialog" disabled={writing || !snapshot} onClick={() => setSetup('editing')}>
+              <Settings2 />Ustawienia
+            </button>
+            {user && <button type="button" aria-haspopup="dialog" disabled={!!operation.phase || !!operation.result?.proposal}
+              onClick={() => setWalletOpen(true)}><WalletCards />Karty i zamówienia</button>}
+            <Fullscreen expanded />
+            <button type="button" disabled={!snapshot || writing} onClick={() => setReset(true)}>
+              <RotateCcw />Przywróć stan początkowy
+            </button>
+          </div>
           {user && (
             <div className="account glass select">
               <UserRound />
@@ -274,6 +295,10 @@ export function App() {
               <ChevronDown />
             </div>
           )}
+          <button type="button" className="icon glass season-toggle" aria-label={toggleLabel}
+            aria-pressed={winter} data-tip={toggleLabel} onClick={toggleSeason}>
+            <Snowflake key={season} aria-hidden />
+          </button>
         </div>
       </header>
       <main id="content">
@@ -285,25 +310,26 @@ export function App() {
                 <div ref={consoleRef} className="user-view">
                   {!example && (previewing && !operation.submitted
                     ? <PreviewStage close={() => setPreviewing(false)} choose={preview} paused={paused || !!setup || choosing} />
-                    : <Welcome draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
+                    : <Welcome guest={people[operation.focusItem?.suggestion?.personIndex ?? 0]} winter={winter} draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
                   <div className="desk">
                     <div className="workspace">
                       <section className="surface" aria-label="Asystent zakupowy">
                         {!example && <GlassTabs options={actions} label="Działania" value={mode} disabled={writing}
                           onValueChange={next => { if (mode !== next) navigate(undefined, next) }} />}
-                        <Trade preferences={prefs} draft={draft} onDraft={editDraft} preview={preview} presenting={!!showId} continueShow={continueShow}
+                        <Trade selected={people} setSelected={setPeople} paused={paused} preferences={prefs} draft={draft} onDraft={editDraft} preview={preview} presenting={!!showId} continueShow={continueShow}
                           key={step + user + (example ?? '') + showId} snapshot={snapshot} step={step} guided={!!example}
                           operation={operation} {...fields} switchTo={load} navigate={navigate} />
                       </section>
                     </div>
                     <div className="support">
                       {showModels ? <ProductStage paused={paused} inside={inside} /> : example && <div className="scene-box">
-                        {showId > 0 && (example === 'buy' || (example === 'transfer' && operation.submitted?.intent.kind === 'assist'))
-                          ? <AgentJourney destination="buy" winter={example === 'transfer' ? 'black' : false} product={example === 'transfer' ? 'jbl-tune-730bt' : 'headphones'} phase={operation.phase}
+                        {example !== 'verify' && (winter || showId > 0)
+                          ? <AgentJourney destination={example === 'transfer' && operation.submitted?.intent.kind === 'assist' ? 'buy' : example}
+                            winter={winter && example === 'transfer' ? 'black' : winter} product={example === 'transfer' ? 'jbl-tune-730bt' : product?.id} phase={operation.phase}
                             reason={operation.result?.evidence.reason} decision={scene} paused={paused} interrupted={!!operation.error} sender={user} />
                           : <Panorama step={example} phase={operation.phase} decision={scene} product={product?.id}
                             sender={user} reason={operation.result?.evidence.reason} />}
-                        {example === 'verify' && !!showId && <TicketArrival key={showId} sender={user} paused={paused} />}
+                        {example === 'verify' && !!showId && <TicketArrival winter={winter} key={showId} sender={user} paused={paused} />}
                         {example === 'verify' && <span className="scale-tag">Scenariusz · 3 dni / 500 tys. odwiedzin</span>}
                       </div>}
                       {example === 'verify' && <Player key={'audio-' + user + showId} autoplay={!!showId} />}
@@ -329,11 +355,11 @@ export function App() {
         sync('result')
       }} />}
       {present?.giftPlan && <Modal title="Prezent od Maxa" close={() => setUnwrap(undefined)}>
-        <Unwrap valueLabel={pln(present.valueGrosz)} merchant={present.giftPlan.merchant}
+        <Unwrap winter={winter} valueLabel={pln(present.valueGrosz)} merchant={present.giftPlan.merchant}
           message={'Dla Ciebie, Olu! Zobacz ' + present.giftPlan.title + '.'}
           onDone={() => { setUnwrap(undefined); setWalletOpen(true) }} paused={paused} />
       </Modal>}
-      {setup && user && <PreferencesDialog first={setup === 'first'} user={user} value={prefs}
+      {setup && user && <PreferencesDialog winter={winter} first={setup === 'first'} user={user} value={prefs}
         close={closeSettings} save={saveSettings} paused={paused} />}
       {choosing && (
         <Modal title="Wybierz przykład" close={() => setChoosing(false)}>

@@ -110,14 +110,16 @@ function StreetFront() {
   )
 }
 
-function Tram() {
+export function Tram({ festive = false }: { festive?: boolean }) {
   return (
     <g stroke={navy} strokeWidth="2.7">
       <path d="M-63-60 -34-81 -50-87H-87" fill="none" strokeWidth="4" />
       <rect x="-136" y="-62" width="238" height="8" rx="4" fill="#7a90aa" />
       {[-135, -88, -27, 38, 90, 133].map(x => <circle key={x} cx={x} cy="-5" r="7" fill="#3c5980" />)}
       <g className="j-carriage">
-        <path d="M-157-16Q-164-20-156-41L-150-54Q-147-59-135-59H128Q152-59 156-37L158-17Q158-6 146-6H-139Q-156-6-157-16Z" fill="#5a89dd" />
+        <path d="M-157-16Q-164-20-156-41L-150-54Q-147-59-135-59H128Q152-59 156-37L158-17Q158-6 146-6H-139Q-156-6-157-16Z"
+          fill={festive ? '#bf324b' : '#5a89dd'} />
+        {festive && <path d="M-133-62H128" stroke="#f8fcff" strokeWidth="7" />}
         <path d="M-155-40H155L158-16H-157Z" fill={ivory} />
         <path d="M-157-23H157V-15H-157Z" fill={honey} />
         <path d="M-151-26Q-144-53-138-53H-123V-26ZM124-52Q149-55 149-26H124Z" fill="#426688" />
@@ -125,7 +127,7 @@ function Tram() {
           const exit = i % 3 === 1
           return (
             <g key={i} transform={`translate(${i * 26 - 115} -50)`}>
-              <rect width="22" height={exit ? 42 : 22} rx="3" fill="#7ba8cd" />
+              <rect width="22" height={exit ? 42 : 22} rx="3" fill={festive && !exit ? '#ffe19b' : '#7ba8cd'} />
               <path d="M3 16V4H16Z" fill="#c2e0ee" stroke="none" />
               {exit ? <path d="M11 0v41" /> : <path d="M4 20q1-5 5-6a4 4 0 1 1 5 0q5 1 5 6" fill={i % 2 ? '#456789' : '#698eae'} stroke="none" />}
             </g>

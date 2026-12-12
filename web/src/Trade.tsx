@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowRight, Backpack, BookOpen, ChevronDown, CornerDownLeft, Headphones, LampDesk, ListFilter, LockKeyhole, Minus, Package, Plus, Search, Speaker } from 'lucide-react'
+import { ArrowRight, Backpack, BookOpen, ChevronDown, CornerDownLeft, Headphones, LampDesk, ListFilter, LockKeyhole, Minus, Package, Plus, Search, Speaker, X } from 'lucide-react'
 import type { Item, Offer, Product, RequestBody, Snapshot } from '../../shared/shop.ts'
 import { GlassActionButton } from './glass/controls.tsx'
 import { budget, duration, names, pln } from './logic.ts'
@@ -9,7 +9,9 @@ import { Issue, Modal, Outcome } from './ui.tsx'
 import type { Operation } from './useOperation.ts'
 import type { Preferences } from './preferences.ts'
 import { shortcuts, suggestion as placeholder } from './preferences.ts'
-import { giftPrompt, headphoneQuote, purchasePrompt } from './presentation.ts'
+import { FamilyPicker, type GiftPerson } from './FamilyPicker.tsx'
+import { FamilyPortrait } from './FamilyPortrait.tsx'
+import { giftPrompt, headphoneQuote, inspirationRequest, purchasePrompt } from './presentation.ts'
 import { Consent } from './Consent.tsx'
 import { CatalogResults } from './CatalogResults.tsx'
 import { giftStore } from './checkout.ts'
@@ -19,6 +21,9 @@ import { Verify } from './Verify.tsx'
 
 
 type Props = {
+  selected: GiftPerson[]
+  setSelected: (people: GiftPerson[]) => void
+  paused: boolean
   preferences: Preferences
   draft: string
   preview: () => void
@@ -39,7 +44,7 @@ type Props = {
   navigate: (next?: Stop, mode?: Mode) => void
 }
 
-function Budget({ value, change }: { value: string; change: (amount: string) => void }) {
+function Budget({ value, change, perPerson = false }: { value: string; perPerson?: boolean; change: (amount: string) => void }) {
   const valid = budget(value)
   const amount = (valid || 0) / 100
   const adjust = (delta: number) => change(String(Math.round(Math.min(100000, Math.max(.01, amount + delta)) * 100) / 100).replace('.', ','))
@@ -47,11 +52,11 @@ function Budget({ value, change }: { value: string; change: (amount: string) => 
   return (
     <div className="budget">
       <div className="row">
-        <label htmlFor="budget">Twój limit</label>
+        <label htmlFor="budget">{perPerson ? 'Limit na osobę' : 'Twój limit'}</label>
         <div className="digits">
           <button type="button" className="adjust" aria-label="Zmniejsz limit o 50 zł" onClick={() => adjust(-50)}><Minus /></button>
           <div className="amount">
-            <input id="budget" aria-label="Limit w zł" value={value} inputMode="decimal" maxLength={9}
+            <input id="budget" aria-label={perPerson ? 'Limit na osobę w zł' : 'Limit w zł'} value={value} inputMode="decimal" maxLength={9}
               onChange={event => change(event.target.value)} aria-invalid={!valid} size={Math.max(3, value.length)} />
             <span>zł</span>
           </div>
@@ -101,6 +106,8 @@ export function Trade(props: Props) {
   const [stores, setStores] = useState<string[]>([])
   const [available, setAvailable] = useState<string[]>(() => snapshot.catalogStores ?? [])
   const [amount, setAmount] = useState('400')
+  const { selected, setSelected } = props
+  const [personalLimit, setPersonalLimit] = useState('200')
   const [days, setDays] = useState('')
   const [edited, setEdited] = useState<string>()
   const [editingGift, setEditingGift] = useState(false)
@@ -120,7 +127,9 @@ export function Trade(props: Props) {
   const purchased = result?.evidence.reason === 'PURCHASED'
   const own = step === 'assist'
   const buy = step === 'buy'
-  const invalid = !message.trim() || refresh || (buy && (!product || !limit)) || (step === 'transfer' && !gift)
+  const personal = own && selected.length > 0
+  const inspiration = personal ? inspirationRequest(selected, budget(personalLimit)) : undefined
+  const invalid = (personal ? !inspiration : !message.trim()) || refresh || (buy && (!product || !limit)) || (step === 'transfer' && !gift)
   const stats = snapshot.catalogStats
   const listing = (own || (guided && buy) || (holidayShow && operation.submitted?.intent.kind === 'assist')) ? result?.catalog : undefined
   const nextQuote = autoQuote && props.continueShow && listing && result?.decision !== 'deny' ? headphoneQuote(listing) : undefined
@@ -165,6 +174,13 @@ export function Trade(props: Props) {
     setEdited(text)
   }
 
+  function changePeople(people: GiftPerson[]) {
+    setSelected(people)
+    clear()
+    // Leave the previous product draft intact for the return to a regular search.
+    props.onDraft(props.draft)
+  }
+
   function editRequest() {
     if (holidayShow && (plan || operation.submitted?.intent.kind === 'assist')) {
       setEditingGift(true)
@@ -176,9 +192,19 @@ export function Trade(props: Props) {
   }
 
   function submit() {
-    if (invalid || phase) return
+    if (phase) return
+    if (invalid) {
+      if (own && !personal && !message.trim()) {
+        composer.current?.focus()
+        composer.current?.setCustomValidity('Wpisz produkt lub wybierz osobę.')
+        composer.current?.reportValidity()
+      }
+      return
+    }
     let body: RequestBody
-    if (holidayShow && editingGift) {
+    if (personal && inspiration) {
+      body = inspiration
+    } else if (holidayShow && editingGift) {
       body = { message, intent: { kind: 'assist', occasion: 'christmas' } }
     } else if (buy && product && limit) {
       body = { message, intent: { kind: 'buy', productId: product.id, limitGrosz: limit,
@@ -193,7 +219,7 @@ export function Trade(props: Props) {
   }
 
   const fieldLabel = own ? 'Czego szukasz?' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Czego szukać dla Oli?' : buy ? 'Prośba o zakup' : 'Prośba o przekazanie'
-  const action = own || editingGift ? 'Szukaj' : buy ? 'Sprawdź cenę' : 'Przygotuj przekazanie'
+  const action = personal ? 'Znajdź prezenty' : own || editingGift ? 'Szukaj' : buy ? 'Sprawdź cenę' : 'Przygotuj przekazanie'
   const loading = operation.syncing ? 'Odczytuję stan…' : own ? 'Analizuję prośbę…' : buy ? 'Porównuję ceny…' : 'Sprawdzam dostęp…'
   const choose = (p: Product) => {
     setProductId(p.id)
@@ -215,7 +241,7 @@ export function Trade(props: Props) {
           <Outcome result={result} />
           {result.receipt && <ReceiptCard receipt={result.receipt} />}
           <div className="actions">
-            <button type="button" className="plain" onClick={() => change()}>Nowa prośba</button>
+            <button type="button" className="plain" onClick={() => { setSelected([]); change() }}>Nowa prośba</button>
             {purchased ? <button className="small" type="button" onClick={() => navigate(guided ? 'transfer' : undefined, 'transfer')}>
               Przekaż kartę <ArrowRight />
             </button> : <button type="button" className="small" onClick={() => switchTo(recipient)}>
@@ -237,7 +263,7 @@ export function Trade(props: Props) {
       ) : listing && result ? (
         <section className="task results" data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
           <div className="row results-heading">
-            <h2>{listing.total ? 'Wyniki wyszukiwania' : 'Brak pasujących ofert'}</h2>
+            <h2>{listing.total ? personal ? 'Pomysły na prezenty' : 'Znalezione oferty' : 'Brak pasujących ofert'}</h2>
             <button type="button" className="plain" onClick={editRequest}><CornerDownLeft /> Zmień prośbę</button>
           </div>
           {holidayShow && !plan && <p className="signal">Nie udało się potwierdzić karty i terminu promocji dla tego prezentu. Możesz zmienić prośbę.</p>}
@@ -245,7 +271,7 @@ export function Trade(props: Props) {
             <span>Za chwilę przygotuję ofertę Sony WH-CH720N.</span>
             <button type="button" className="plain" onClick={() => setAutoQuote(false)}>Zatrzymaj</button>
           </div>}
-          <CatalogResults catalog={listing} disabled={!!phase || refresh} prepare={(id, title, limitGrosz) => {
+          <CatalogResults catalog={listing} onFocusItem={operation.focusListing} explanation={result.explanation} people={personal ? selected.map(person => person.name) : undefined} disabled={!!phase || refresh} prepare={(id, title, limitGrosz) => {
             setAutoQuote(false)
             ask({ message: 'Przygotuj zakup ' + title + ' do ' + pln(limitGrosz) + '.',
               intent: { kind: 'buy', productId: id, limitGrosz } })
@@ -270,7 +296,6 @@ export function Trade(props: Props) {
           {!own && (
             <div className="task-title">
               <h2>{buy ? 'Wybierz produkt' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Prezent dla Oli' : 'Wskaż odbiorcę karty'}</h2>
-              <p>{buy ? 'Ustaw maksymalną kwotę z dostawą.' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Porównam ceny i sprawdzę, czy prezent zdąży na spotkanie.' : 'Po przekazaniu Twoja wersja karty straci ważność.'}</p>
             </div>
           )}
           {step === 'transfer' && wallet.user === 'ola' && (
@@ -326,11 +351,21 @@ export function Trade(props: Props) {
                   </label>
                 </div>
               )}
-              <label className="composer">
+              <div className={own ? 'query-field' : 'task-field'} data-personal={personal}>
+              {personal ? <div className="people-limit">
+                <div className="chosen-people" aria-label="Wybrane osoby">
+                  {selected.map(person => <button key={person.id} type="button" className="chosen-person"
+                    aria-label={'Usuń z wyboru ' + person.name} disabled={!!phase}
+                    onClick={() => changePeople(selected.filter(item => item.id !== person.id))}>
+                    <span>{person.name}</span><X aria-hidden />
+                  </button>)}
+                </div>
+                <Budget value={personalLimit} perPerson change={value => { clear(); setPersonalLimit(value) }} />
+              </div> : <label className="composer">
                 {!own && <span>{fieldLabel}</span>}
                 <textarea ref={composer} rows={2} maxLength={2000} aria-label={fieldLabel}
                   placeholder={own ? placeholder(props.preferences, wallet.user) : 'Napisz własną prośbę'}
-                  value={phase && props.presenting ? operation.submitted?.message ?? message : message} onChange={event => change(event.target.value)}
+                  value={phase && props.presenting ? operation.submitted?.message ?? message : message} onChange={event => { event.target.setCustomValidity(''); change(event.target.value) }}
                   onKeyDown={event => {
                     if ((event.ctrlKey || event.metaKey || (own && !event.shiftKey))
                       && event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) {
@@ -338,28 +373,39 @@ export function Trade(props: Props) {
                       submit()
                     }
                   }} />
-              </label>
-              <div className="request-actions">
-                {own && <div className="search-options">
+              </label>}
+              {own && <div className="who-line">
+                {personal ? <button type="button" className="plain return-search" disabled={!!phase} onClick={() => changePeople([])}>
+                  <CornerDownLeft />Wróć do pytania
+                </button> : <div className="search-options">
                   {stats && <button type="button" className="filter-button" aria-label="Filtry ofert" aria-haspopup="dialog"
                     data-filtered={used || !!stores.length} onClick={() => setFilters(true)}>
                     <ListFilter />Filtry{used || !!stores.length ? ' · ' + (Number(used) + stores.length) : ''}
                   </button>}
                   {!stats && <span className="private"><LockKeyhole />Zakup wymaga zgody</span>}
                 </div>}
-                <GlassActionButton pending={!!phase} pendingLabel={loading} disabled={invalid}
+                <div className="who-picker" data-selected={personal}>
+                  {!personal && <span className="who-avatars" aria-hidden="true">
+                    {(['grandma', 'dad', 'ola'] as const).map(person => <span key={person}><FamilyPortrait person={person} /></span>)}
+                  </span>}
+                  <FamilyPicker selected={selected} onChange={changePeople} disabled={!!phase}
+                    owner={wallet.user} paused={props.paused} />
+                </div>
+              </div>}
+              </div>
+              <div className="request-actions">
+                <GlassActionButton pending={!!phase} pendingLabel={loading} disabled={own && !personal ? refresh : invalid}
                   icon={buy || own ? <Search /> : <ArrowRight />}>{action}</GlassActionButton>
               </div>
-              {own && !result && !phase && <Catalog products={shortcuts(snapshot.products, props.preferences.interests)} pick={choose} />}
-              {own && stats && !phase && !result && <p className="indexed">
-                Publiczny katalog · {stats.products} produktów · {stats.offers} ofert · {stats.stores} sklepów
-              </p>}
+              {own && !personal && !result && !phase && <Catalog products={shortcuts(snapshot.products, props.preferences.interests)} pick={choose} />}
+
             </>
           )}
           {error && <Issue message={error} retry={() => operation.submitted ? ask(operation.submitted) : submit()} refresh={refresh} />}
 
           {filters && <Modal title="Filtry ofert" close={() => setFilters(false)}>
             <div className="filters">
+              {stats && <p className="indexed">{stats.products} produktów · {stats.offers} ofert · {stats.stores} sklepów</p>}
               <label><input type="checkbox" checked={used} onChange={event => {
                 clear()
                 setUsed(event.target.checked)
@@ -375,7 +421,6 @@ export function Trade(props: Props) {
                   </label>
                 ))}
               </fieldset>}
-              <p>{stores.length ? 'Wyszukam produkty w wybranych sklepach.' : 'Wyszukam produkty we wszystkich dostępnych sklepach.'}</p>
               <div className="actions">
                 <button type="button" className="plain" onClick={() => { clear(); setUsed(false); setStores([]) }}>Wyczyść</button>
                 <button type="button" className="small" onClick={() => setFilters(false)}>Gotowe</button>
