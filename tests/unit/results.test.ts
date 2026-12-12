@@ -99,6 +99,8 @@ test('koszt łączy równoległe wywołania tego samego serwera i pomija inne pr
     model: 'claude-sonnet-5-5', calls: 2, scripted: 0, input: 1400, output: 80,
     durationMs: 115, estimatedUSD: 0.0036,
   });
+  assert.ok(appUsage(run, lines.join('\n'), null));
+  assert.equal(appUsage(run, lines.join('\n'), 'ownership'), undefined);
   assert.equal(appUsage(run, lines.slice(0, -1).join('\n')), undefined);
   assert.equal(appUsage(run, [...lines, meter()('start')].join('\n')), undefined);
   assert.equal(appUsage(run, '{"kind":"usage"}'), undefined);
@@ -111,6 +113,9 @@ test('wyłącznie kontrola oferty rozlicza próbę skryptową oddzielnie od wywo
   assert.deepEqual(appUsage(run, log), {
     model: 'claude-sonnet-5-5', calls: 0, scripted: 1, input: 0, output: 0, durationMs: 0, estimatedUSD: 0,
   });
+  assert.ok(appUsage(run, log, 'ownership'));
+  assert.equal(appUsage(run, log, null), undefined);
+  assert.equal(appUsage(run, log, 'privacy'), undefined);
   run.results = [row('security/consent', 0)];
   assert.equal(appUsage(run, log), undefined);
 });

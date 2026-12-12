@@ -129,7 +129,7 @@ const event = z.discriminatedUnion('kind', [
 
 // Each runner target has one ephemeral loopback port shared by its browser workers.
 // Match the unique server start in the report window, then use its UUID, not adjacent lines.
-export function appUsage(run: Run, log: string) {
+export function appUsage(run: Run, log: string, expectedControl?: Rule | null) {
   const start = Date.parse(run.startedAt ?? '');
   const end = Date.parse(run.finishedAt ?? '');
   const origin = run.targets?.[0]?.baseOrigin;
@@ -146,6 +146,7 @@ export function appUsage(run: Run, log: string) {
     e.meter.time >= start && e.meter.time <= end);
   const first = starts[0];
   if (starts.length !== 1 || first?.kind !== 'start') return;
+  if (expectedControl !== undefined && first.without !== expectedControl) return;
   if (first.without && (run.results.length !== 1 || run.results[0]?.file !== fileOf(first.without))) return;
   const own = events.filter(e => e.meter.serverId === first.meter.serverId);
   if (first.meter.index !== 0 || own.some(({ meter: m }, i) =>
