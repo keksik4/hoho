@@ -65,12 +65,16 @@ Użytkownik to fan i pracownik obsługi biletów. Potencjalny płatnik to organi
 
 Node 24.8+ z linii 24. W katalogu głównym uruchom `npm ci`, potem `npm start`. Serwer nasłuchuje na 127.0.0.1:3217 i tworzy lokalną bazę .encore/demo.sqlite. Każda przeglądarka dostaje własny zestaw danych przez GET /api/state. POST /api/reset z JSON `{}` odnawia wyłącznie bieżącą demonstrację. Wszystkie żądania POST wymagają application/json. Przeglądarka korzysta z względnego /api.
 
-Ustaw ANTHROPIC_API_KEY w środowisku serwera lub prywatnym pliku .env.local w katalogu głównym. Domyślny model to claude-haiku-5-5. Bez klucza działają portfel, zmiana osoby i reset. Agent zwraca wtedy 503. Nie kopiuj klucza do web/.
+Ustaw ANTHROPIC_API_KEY w środowisku serwera lub prywatnym pliku .env.local w katalogu głównym. Pokaz przez `npm start` używa Claude Sonnet 5.5. Podczas pracy `npm run dev` i próby HTTP wybierają Haiku 5.5, chyba że podano CLAUDE_MODEL. Do sprawdzenia wersji finałowej ustaw CLAUDE_MODEL=claude-sonnet-5-5. Serwer korzysta z wysiłku low dla dyspozycji i medium dla obcych wiadomości. W obu przypadkach odpowiedź modelu ma zamknięty format i maksymalnie 768 tokenów. Bez klucza działają portfel, zmiana osoby i reset. Agent zwraca wtedy 503. Nie kopiuj klucza do web/.
 
 - `npm run check` sprawdza typy. `npm test` uruchamia lokalne testy jednostkowe bez ruchu do dostawcy.
 - `npm run check:offers` wykonuje dwa rzeczywiste wywołania Claude przez lokalne API na osobnej bazie w pamięci. Sprawdza decyzję, zapis zdarzenia i niezmieniony portfel. To weryfikacja integracji przed testami konkursowymi.
 
 - `npm run check:story -- --variants` sprawdza pięć sformułowań prośby przez HTTP, osobny rejestr na każdy przebieg. Wymaga 20 wywołań modelu. Bez flagi wykonuje jeden przebieg.
+
+### Kontrola kosztu
+
+`npm run usage` pokazuje lokalny szacunek od momentu włączenia licznika. Rozliczamy tokeny wejścia i wyjścia według [standardowych stawek Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) z 12 grudnia. Nie obejmuje innych aplikacji ani wcześniejszych prób. Lokalne procesy uruchamiane w tym samym katalogu korzystają z .encore/usage.sqlite. Domyślna granica CLAUDE_BUDGET_USD to 2 USD na dzień lokalny. Przed wysyłką kod rezerwuje koszt maksymalnego krótkiego zapytania. Po odczycie zużycia zwalnia różnicę. Gdy nie otrzyma odpowiedzi, zachowuje rezerwę. Reset portfela nie zeruje kosztu. Limity konta i faktyczne rozliczenie pozostają po stronie dostawcy.
 
 **Materiały do prywatnej weryfikacji przed ewentualnym zgłoszeniem** - 14 wymaganych pól i opcjonalne inne narzędzia. Drużyna, track, numer stolika, skład i prezenter. Nazwa, commit lub tag, modele, opis do trzech linii, problem, użytkownik, sposób testowania, publiczny GitHub z kodem i testami, link do nagrania do 2 min, tabela reguł z wynikami /5, obszary, koszt i czas. Deklaracje o własnym produkcie, syntetycznych danych, pracy zespołu, wcześniejszym kodzie i zgodzie na publikację. Ujawnij pochodzenie użytych komponentów i nagrań. Przed upublicznieniem sprawdź całą historię pod kątem sekretów i uprawnienia do materiałów.
 

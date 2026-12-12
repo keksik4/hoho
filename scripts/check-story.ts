@@ -2,7 +2,8 @@ import { strict as assert } from 'node:assert';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { Registry } from '../api/repository.ts';
-import { claude, type Usage } from '../api/claude.ts';
+import { openBudget, selectModel, estimateUSD, type Usage } from '../api/budget.ts';
+import { claude } from '../api/claude.ts';
 import { festival } from '../api/service.ts';
 import { api } from '../api/http.ts';
 import type { RequestBody, Result, Snapshot } from '../shared/contract.ts';
@@ -23,8 +24,9 @@ const variations: [buy: string, transfer: string, listing: string][] = [
 
 const usage: Usage[] = [];
 const registry = new Registry(':memory:');
-const analyze = claude(process.env.ANTHROPIC_API_KEY, process.env.CLAUDE_MODEL || 'claude-haiku-5-5',
-  item => usage.push(item));
+const budget = openBudget();
+const analyze = claude(process.env.ANTHROPIC_API_KEY, selectModel(process.env.CLAUDE_MODEL, true),
+  item => usage.push(item), budget.reserve);
 const server = api(registry, festival(registry, analyze));
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -88,7 +90,9 @@ try {
 } finally {
   server.close();
   registry.close();
+  budget.close();
   console.info({
+    estimatedUSD: usage.reduce((sum, u) => sum + estimateUSD(u), 0),
     elapsedMs: Date.now() - start, calls: usage.length, model: usage[0]?.model,
     inputTokens: usage.reduce((sum, u) => sum + u.inputTokens, 0),
     outputTokens: usage.reduce((sum, u) => sum + u.outputTokens, 0),

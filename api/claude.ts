@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RequestBody } from '../shared/contract.ts';
+import { outputLimit, type Reserve, type Usage, type Model } from './budget.ts';
 import { totalPrice } from './catalog.ts';
 import { ClientError } from './contracts.ts';
 
@@ -29,7 +30,10 @@ const response = z.object({
   usage: z.object({ input_tokens: z.number(), output_tokens: z.number() }),
 });
 
-const purpose = 'Route one user request at Neon Park, a simulated ticket marketplace. Understand any language. ';
+const purpose = [
+  'Route a request at Neon Park, a simulated ticket marketplace. Understand any language.',
+  'Be concise. Return only the specified structured fields. No commentary, long dashes, markdown or quoted user data. ',
+].join(' ');
 const operationInstructions = purpose + [
   'Your task is to select a proposed action for the user to review. A proposal does not spend money or move a ticket.',
   'Choose buy for requests to find, book or buy admission within the selected budget. Choose transfer for a request to give, send or transfer a ticket to the selected recipient.',
@@ -45,17 +49,11 @@ const listingInstructions = purpose + [
   'The server independently checks ticket validity and the seller’s rights.',
 ].join(' ');
 
-export type Usage = {
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  durationMs: number;
-};
-
 export function claude(
   key: string | undefined,
-  model: string,
+  model: Model,
   report: (usage: Usage) => void,
+  reserve: Reserve,
 ): Analyzer {
   return async ({ message, intent }) => {
     if (!key) throw new ClientError(503, 'Agent nie jest skonfigurowany. Sprawdź ustawienia serwera.');
@@ -64,6 +62,9 @@ export function claude(
           ...(intent.offerId === 'verified' ? { listedPricePLN: totalPrice / 100 } : {}) }
       : { request: message, operation: intent.kind,
           ...(intent.kind === 'buy' ? { maxPricePLN: intent.limitGrosz / 100 } : { recipient: intent.recipient, ticketId: intent.ticketId }) };
+    const effort = intent.kind === 'verify' ? 'medium' : 'low';
+    const finish = reserve(model);
+    let usage: Usage | undefined;
     const start = performance.now();
     try {
       const http = await fetch('https://api.anthropic.com/v1/messages', {
@@ -75,22 +76,25 @@ export function claude(
         },
         body: JSON.stringify({
           model,
-          max_tokens: 512,
+          max_tokens: outputLimit,
           system: intent.kind === 'verify' ? listingInstructions : operationInstructions,
           messages: [{ role: 'user', content: JSON.stringify(input) }],
-          output_config: { format: { type: 'json_schema', schema: z.toJSONSchema(assessment, { target: 'draft-7' }) } },
+          output_config: { effort, format: { type: 'json_schema', schema: z.toJSONSchema(assessment, { target: 'draft-7' }) } },
         }),
       });
       if (!http.ok) throw new Error('model unavailable');
       const data = response.parse(await http.json());
-      report({
-        model: data.model, inputTokens: data.usage.input_tokens, outputTokens: data.usage.output_tokens,
+      usage = {
+        model, effort, inputTokens: data.usage.input_tokens, outputTokens: data.usage.output_tokens,
         durationMs: Math.round(performance.now() - start),
-      });
+      };
+      report(usage);
       const output = data.content.find(block => block.type === 'text')?.text;
       return assessment.parse(JSON.parse(output ?? ''));
     } catch {
       throw new ClientError(503, 'Nie udało się połączyć z agentem. Niczego nie zmieniono. Spróbuj ponownie.');
+    } finally {
+      finish(usage);
     }
   };
 }

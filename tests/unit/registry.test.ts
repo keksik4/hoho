@@ -73,7 +73,7 @@ test('reset nie usuwa drugiej demonstracji', async t => {
 
 test('niedostępny model nie zapisuje wyniku', async t => {
   const { registry, actor } = setup(t);
-  const service = festival(registry, claude(undefined, 'disabled', () => assert.fail()));
+  const service = festival(registry, claude(undefined, 'claude-haiku-5-5', () => assert.fail(), () => assert.fail()));
   const before = service.snapshot(actor);
   await assert.rejects(service.ask(actor, verify('verified')), { status: 503 });
   assert.deepEqual(service.snapshot(actor), before);
