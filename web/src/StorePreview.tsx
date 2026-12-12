@@ -121,13 +121,13 @@ function Preview({ item, paused, onOfferChange }: Props) {
             </div>
             {page === 'listing' ? (
               <button type="button" className="sp-listing"
-                aria-label={'Pokaż szczegóły oferty ' + offer.store + ' ' + item.title + ' ' + pln(offer.priceGrosz)}
                 onClick={event => {
                   open('details')
                   if (!event.detail) details.current?.focus({ preventScroll: true })
                 }}>
-                <span>{offer.store}</span>
-                <strong className="sp-title" title={item.title}>{item.title}</strong>
+                <span className="sr-only">Pokaż szczegóły oferty </span>
+                <span>{offer.store} </span>
+                <strong className="sp-title" title={item.title}>{item.title} </strong>
                 <b>{pln(offer.priceGrosz)}<ChevronRight aria-hidden /></b>
               </button>
             ) : page === 'details' ? <Details offer={offer} item={item} /> : <Reviews offer={offer} />}

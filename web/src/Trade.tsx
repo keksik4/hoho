@@ -202,7 +202,7 @@ export function Trade(props: Props) {
 
   function prepare(id: string, title: string, limitGrosz: number) {
     setAutoQuote(false)
-    ask({ message: 'Przygotuj zakup ' + title + ' do ' + pln(limitGrosz) + '.',
+    ask({ message: 'Przygotuj zakup ' + (id.startsWith('web-') ? 'wybranego produktu' : title) + ' do ' + pln(limitGrosz) + '.',
       intent: { kind: 'buy', productId: id, limitGrosz } })
   }
 
