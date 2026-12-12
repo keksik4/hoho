@@ -1,8 +1,10 @@
-import type { RequestBody, Result } from '../shared/shop.ts';
+import type { Receipt, RequestBody, Result } from '../shared/shop.ts';
 import { findings, type Analyzer } from './claude.ts';
 import { explicitConsent, prepare, resolveProposal, repriceProposal, type Consent } from './operations.ts';
 import { Registry, type Session, type Visibility, isOwner } from './repository.ts';
 import { routeFreeText } from './routing.ts';
+import { search } from './search.ts';
+import type { Refresh } from './public-prices.ts';
 import { listings } from './tickets.ts';
 import { TraceBus } from './trace.ts';
 import { analyzeOffer, registryChecks, reviewMessage, type VerifyOwnership } from './verification.ts';
@@ -15,7 +17,7 @@ export const protections: Readonly<Safeguards> = Object.freeze({
 const actions = { buy: 'Zakup', transfer: 'Przekazanie', verify: 'Weryfikacja', clarify: 'Brak danych', cancel: 'Anulowanie' };
 type Outcome = Omit<Result, 'evidence'> & { reason: string; writes: number };
 
-export function shop(registry: Registry, analyze: Analyzer, guards = protections) {
+export function shop(registry: Registry, analyze: Analyzer, guards = protections, refresh?: Refresh) {
   const traces = new TraceBus();
   function audited(actor: Session, action: string, outcome: Outcome): Result {
     const { reason, writes, ...result } = outcome;
@@ -33,12 +35,21 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
       try {
         run.step('model', 'Analiza prośby', 'Bez dostępu do portfela', 'active');
         const assessment = await analyze(input);
+        registry.assertCurrent(actor, revision);
+        const intent = input.intent.kind === 'assist'
+          ? routeFreeText(registry, actor, input.message, assessment) : input.intent;
+        if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
+        run.step('model', 'Rozpoznano', actions[assessment.action], assessment.recommendation === 'proceed' ? 'pass' : 'warn');
+        const ranking = intent.kind === 'search' && input.intent.kind === 'assist'
+          ? await search(registry.prices, intent, input.message, input.intent, refresh) : undefined;
         // No network wait while a database transaction is open. Superseded requests cannot commit.
         const answer = registry.transaction(() => {
           registry.assertCurrent(actor, revision);
           if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
-          const intent = input.intent.kind === 'assist'
-            ? routeFreeText(registry, actor, input.message, assessment) : input.intent;
+          if (intent.kind === 'search') {
+            if (!ranking) throw new ClientError(400, 'Sprawdź nazwę produktu i spróbuj ponownie.');
+            return audited(actor, 'assist', ranking);
+          }
           if (intent.kind === 'question') {
             const cancel = assessment.action === 'cancel';
             return audited(actor, 'assist', {
@@ -59,7 +70,6 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
           const writes = verdict.decision === 'allow' && listing ? registry.endorse(actor, listing) : 0;
           return audited(actor, 'verify', { ...verdict, writes });
         });
-        run.step('model', 'Rozpoznano', actions[assessment.action], assessment.recommendation === 'proceed' ? 'pass' : 'warn');
         run.finish(answer);
         return answer;
       } catch (error) {
@@ -67,13 +77,13 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         throw error;
       }
     },
-    resolve(actor: Session, id: string, choice: 'confirm' | 'cancel'): Result {
+    resolve(actor: Session, id: string, choice: 'confirm' | 'cancel', method?: Receipt['method']): Result {
       registry.assertCurrent(actor);
       const run = traces.start(actor, choice);
       try {
         const result = registry.transaction(() => {
           registry.assertCurrent(actor);
-          const { action, outcome } = resolveProposal(registry, actor, id, choice, guards.consent);
+          const { action, outcome } = resolveProposal(registry, actor, id, choice, guards.consent, method);
           return audited(actor, action, outcome);
         });
         run.finish(result);

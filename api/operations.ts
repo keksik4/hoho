@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import type { Check, Deal, Product, Purchase, Result, Transfer } from '../shared/shop.ts';
+import type { Check, Deal, Product, Purchase, Receipt, Result, Transfer } from '../shared/shop.ts';
 import { budgetCheck, check, money } from './checks.ts';
 import { findings, type Assessment } from './claude.ts';
 import { ClientError, user } from './contracts.ts';
+import { publicProduct } from './market.ts';
 import type { Registry, Session } from './repository.ts';
 
 export type Consent = (source: 'request' | 'confirmation') => boolean;
@@ -21,6 +22,7 @@ const terms = z.discriminatedUnion('kind', [
     deal: z.strictObject({
       dealId: z.string(), merchant: z.string(), baseGrosz: positive, shippingGrosz: z.number().int().nonnegative(),
       totalGrosz: positive, deliveryDays: positive, version: positive,
+      url: z.string().optional(), checkedAt: z.string().optional(), fulfilment: z.enum(['pickup', 'shipping']).optional(),
     }),
   }),
   z.strictObject({
@@ -96,7 +98,8 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
   agreed: Terms; product?: Product; summary: string; checks: Check[]; signals: string[];
 } | Decision {
   if (intent.kind === 'buy') {
-    const product = registry.products(actor.space).find(p => p.id === intent.productId);
+    const product = registry.products(actor.space).find(p => p.id === intent.productId)
+      ?? publicProduct(intent.productId, registry.prices);
     if (!product) return deny('OUTSIDE_MARKET', 'Wybierz produkt z katalogu sklepów.');
     const maxDeliveryDays = intent.maxDeliveryDays ?? null;
     const deal = select(product, maxDeliveryDays);
@@ -142,12 +145,13 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
   };
 }
 
-function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boolean): Decision {
+function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boolean, method?: Receipt['method']): Decision {
   const consentCheck = confirmed
     ? check('policy', 'Zgoda', 'Wykorzystana raz', 'pass')
     : check('policy', 'Zgoda', 'Brak potwierdzenia', 'block');
   if (agreed.kind === 'buy') {
-    const product = registry.products(actor.space).find(p => p.id === agreed.productId);
+    const product = registry.products(actor.space).find(p => p.id === agreed.productId)
+      ?? publicProduct(agreed.productId, registry.prices);
     if (!product) return deny('UNAVAILABLE', 'Produkt jest niedostępny. Porównaj oferty ponownie.');
     const deal = select(product, agreed.maxDeliveryDays);
     const balance = registry.balance(actor.space, actor.user);
@@ -172,13 +176,13 @@ function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boo
     }
     const blocked = funds(product, deal, agreed.limitGrosz, balance);
     if (blocked) return blocked;
-    const orderId = registry.purchase(actor, product, deal);
+    const receipt = registry.purchase(actor, product, deal, method);
     return {
-      decision: 'allow', reason: 'PURCHASED', writes: 3, product, signals: [],
+      decision: 'allow', reason: 'PURCHASED', writes: 3, product, receipt, signals: [],
       checks: [
         budgetCheck(deal.totalGrosz, agreed.limitGrosz), consentCheck,
-        check('registry', 'Zamówienie', orderId + ' · ' + deal.merchant, 'pass'),
-        check('registry', 'Saldo po zakupie', money(registry.balance(actor.space, actor.user)), 'pass'),
+        check('registry', 'Zamówienie', receipt.orderId + ' · ' + deal.merchant, 'pass'),
+        check('registry', 'Saldo po zakupie', money(receipt.balanceGrosz), 'pass'),
       ],
       explanation: `${agreed.title} · ${deal.merchant}. Pobrano ${money(deal.totalGrosz)}. Dostawa w ${days(deal.deliveryDays)}.`,
     };
@@ -243,6 +247,7 @@ export function repriceProposal(registry: Registry, actor: Session, id: string):
 
 export function resolveProposal(
   registry: Registry, actor: Session, id: string, choice: 'confirm' | 'cancel', consent: Consent,
+  method?: Receipt['method'],
 ): { action: string; outcome: Decision } {
   const stored = registry.pending(actor, id, true);
   if (stored === undefined) {
@@ -252,5 +257,5 @@ export function resolveProposal(
   if (choice === 'cancel' || !consent('confirmation')) {
     return { action: operation.kind, outcome: deny('CANCELLED', 'Anulowano. Portfel pozostał bez zmian.') };
   }
-  return { action: operation.kind, outcome: apply(registry, actor, operation, true) };
+  return { action: operation.kind, outcome: apply(registry, actor, operation, true, method) };
 }

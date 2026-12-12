@@ -1,6 +1,7 @@
 // Public v2 contract. Monetary amounts are integer PLN grosze. No database or provider objects.
 export type { Dialogue, DialogueLine } from './contract.ts';
 import type { Check, Decision, Evidence, Person } from './contract.ts';
+import type { WalletEntry } from './wallet.ts';
 export type { Check, Decision, Evidence, Person };
 
 export type Item = {
@@ -20,6 +21,9 @@ export type Deal = {
   totalGrosz: number;
   deliveryDays: number;
   version: number;
+  url?: string | undefined;
+  checkedAt?: string | undefined;
+  fulfilment?: 'pickup' | 'shipping' | undefined;
 };
 
 // Top-level figures describe the lowest delivered price before personal constraints.
@@ -63,7 +67,7 @@ export type Receipt = {
   totalGrosz: number;
   balanceGrosz: number;
   paidAt: string;
-  method: 'wallet' | 'blik' | 'card';
+  method: 'wallet' | 'blik' | 'card' | 'visa' | 'mastercard';
   simulated: true;
 };
 
@@ -76,7 +80,9 @@ export type Snapshot = {
   wallet: Wallet; products: Product[]; offers: Offer[]; events: Evidence[];
   approvedOfferIds?: string[];
   receipts?: Receipt[];
+  walletHistory?: WalletEntry[];
   catalogStats?: { products: number; offers: number; stores: number };
+  catalogStores?: string[];
 };
 
 export type Purchase = { kind: 'buy'; productId: string; limitGrosz: number; maxDeliveryDays?: number | undefined };

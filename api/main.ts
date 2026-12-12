@@ -3,8 +3,10 @@ import { estimateUSD, openBudget, selectModel } from './budget.ts';
 import { claude } from './claude.ts';
 import { api } from './http.ts';
 import { Registry } from './repository.ts';
-import { shop } from './service.ts';
+import { shop, protections } from './service.ts';
+import { publicPrices } from './public-prices.ts';
 import { loadSite } from './site.ts';
+import { closeOnSignal } from './trace.ts';
 
 const model = selectModel(process.env.CLAUDE_MODEL, process.argv.includes('--development'));
 const budget = openBudget();
@@ -13,11 +15,10 @@ const registry = new Registry('.encore/shop.sqlite');
 const analyze = claude(process.env.ANTHROPIC_API_KEY, model, usage =>
   console.info(JSON.stringify({ kind: 'usage', ...usage, estimatedUSD: estimateUSD(usage) })), budget.reserve);
 const site = process.argv.includes('--web') ? loadSite() : undefined;
-const server = api(registry, shop(registry, analyze), site);
+const service = shop(registry, analyze, protections, process.env.CATALOG_OFFLINE === '1' ? undefined : publicPrices());
+const server = api(registry, service, site);
 server.listen(3217, '127.0.0.1', () => {
   console.info('Encore Guard http://127.0.0.1:3217/' + (site ? '' : 'api/state'), model);
   if (!process.env.ANTHROPIC_API_KEY) console.warn('Brak konfiguracji Claude. Agent jest niedostępny.');
 });
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => server.close(() => { registry.close(); budget.close(); }));
-}
+closeOnSignal(server, service.traces, () => { registry.close(); budget.close(); });
