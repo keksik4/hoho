@@ -11,6 +11,8 @@ export type HeadphonesProps = {
   /** Zero-based catalog index. Later changes are mirrored without re-emitting onChange. */
   initialModel?: number
   onChange?: (model: number) => void
+  /** Show the selected item only. All live gestures rotate that same model. */
+  singleModel?: boolean
   /** Replaces the built-in still render during loading or if WebGL is unavailable. */
   fallback?: ReactNode
 }
@@ -22,7 +24,7 @@ type Gesture = {
 
 const reducedMotion = '(prefers-reduced-motion: reduce)'
 
-export function Headphones({ initialModel = 0, paused = false, onChange, fallback }: HeadphonesProps) {
+export function Headphones({ initialModel = 0, paused = false, onChange, fallback, singleModel = false }: HeadphonesProps) {
   const [selected, setSelected] = useState(() => asIndex(initialModel))
   const [phase, setPhase] = useState<'loading' | 'model' | 'static'>('loading')
   const [stop, setStop] = useState(false)
@@ -44,6 +46,7 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
   useEffect(() => { notify.current = onChange }, [onChange])
 
   const choose = useCallback((value: number, user = true) => {
+    if (user && singleModel) return
     const next = asIndex(value)
     if (next === current.current) return
     current.current = next
@@ -51,7 +54,7 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
     setSelected(next)
     setChanged(false)
     if (user) notify.current?.(next)
-  }, [])
+  }, [singleModel])
 
   useEffect(() => { choose(initialModel, false) }, [choose, initialModel])
 
@@ -108,6 +111,7 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
   }, [])
 
   useEffect(() => {
+    if (singleModel) return
     const el = stage.current!
     let total = 0, last = 0, lock = 0
     function wheel(event: WheelEvent) {
@@ -131,7 +135,7 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
-  }, [choose])
+  }, [choose, singleModel])
 
   function start(event: PointerEvent<HTMLElement>) {
     if (!event.isPrimary || event.button !== 0 || drag.current) return
@@ -142,7 +146,7 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
     const offset = (clientX - box.left) / box.width
     // Grabbing a cup rotates it. A drag from the outer edges instead tracks
     // the carousel with the finger, including drags starting on a chevron.
-    const pan = !live || (event.pointerType === 'touch' && Math.abs(offset - .5) > .25)
+    const pan = !singleModel && (!live || (event.pointerType === 'touch' && Math.abs(offset - .5) > .25))
     drag.current = {
       pointer: pointerId, x: clientX, y: clientY, lastX: clientX, lastY: clientY,
       start: timeStamp, lastTime: timeStamp, velocity: 0, pan,
@@ -178,7 +182,7 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
     drag.current = null
     const dx = event.clientX - g.x, dy = event.clientY - g.y
     const released = event.type === 'pointerup'
-    const swipe = released && Math.abs(dx) > Math.abs(dy) * 2 &&
+    const swipe = !singleModel && released && Math.abs(dx) > Math.abs(dy) * 2 &&
       Math.abs(dx) > stage.current!.clientWidth * (g.pan ? .16 : .38) &&
       (g.pan || (event.pointerType === 'touch' && event.timeStamp - g.start < 330))
     if (event.currentTarget !== stage.current && Math.abs(dx) > 8) suppressClick.current = true
@@ -202,7 +206,8 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
     const k = event.key
     if (k === 'ArrowLeft' || k === 'ArrowRight') {
       const sign = k === 'ArrowLeft' ? -1 : 1
-      if (!event.shiftKey || !live) choose(current.current + sign)
+      if (singleModel && !live) return
+      if (!singleModel && (!event.shiftKey || !live)) choose(current.current + sign)
       else {
         view.current?.rotate(.36 * sign, 0)
         setChanged(true)
@@ -220,31 +225,35 @@ export function Headphones({ initialModel = 0, paused = false, onChange, fallbac
   return (
     <div className="hp-stage" role="group" aria-label="Modele słuchawek" data-view={phase}
       data-model={selected} onKeyDown={key}>
-      <div className="hp-touch" ref={stage} role="group" tabIndex={0} aria-describedby={hints}
+      <div className="hp-touch" ref={stage} role={singleModel && !live ? 'img' : 'group'}
+        tabIndex={singleModel && !live ? -1 : 0} aria-describedby={hints}
         aria-label={item.title + ', ' + item.color} onDoubleClick={reset} {...gestures}>
         {!live && (fallback ?? <img alt="" draggable={false} src={'/headphones/' + item.image + '.webp'} />)}
         <canvas aria-hidden="true" ref={canvas} />
       </div>
       <span className="sr-only" id={hints}>
-        Strzałki w lewo i w prawo zmieniają model.
-        {live && ' Przeciągnij lub użyj Shift i strzałek w bok, by obrócić. Strzałki w pionie pochylają słuchawki. Home przywraca widok.'}
+        {!singleModel && 'Strzałki w lewo i w prawo zmieniają model. '}
+        {live && (singleModel ? 'Przeciągnij lub użyj strzałek w bok, by obrócić.' : 'Przeciągnij lub użyj Shift i strzałek w bok, by obrócić.')}
+        {live && ' Strzałki w pionie pochylają słuchawki. Home przywraca widok.'}
         {canPlay && ' Spacja zatrzymuje lub wznawia ruch.'}
       </span>
-      <span className="sr-only" aria-live="polite" aria-atomic="true">
-        {item.title}, {selected + 1} z {models.length}
-      </span>
-      <button className="hp-arrow hp-prev" type="button" aria-label="Poprzedni model słuchawek" {...gestures}
-        onClick={e => { if (!e.detail || !suppressClick.current) choose(current.current - 1) }}>
-        <ChevronLeft aria-hidden="true" />
-      </button>
-      <button className="hp-arrow hp-next" type="button" aria-label="Następny model słuchawek" {...gestures}
-        onClick={e => { if (!e.detail || !suppressClick.current) choose(current.current + 1) }}>
-        <ChevronRight aria-hidden="true" />
-      </button>
-      <div className="hp-dots">
-        {models.map((model, i) => <button key={model.title} type="button" aria-label={'Pokaż ' + model.title}
-          aria-current={i === selected ? 'true' : undefined} onClick={() => choose(i)} />)}
-      </div>
+      {!singleModel && <>
+        <span className="sr-only" aria-live="polite" aria-atomic="true">
+          {item.title}, {selected + 1} z {models.length}
+        </span>
+        <button className="hp-arrow hp-prev" type="button" aria-label="Poprzedni model słuchawek" {...gestures}
+          onClick={e => { if (!e.detail || !suppressClick.current) choose(current.current - 1) }}>
+          <ChevronLeft aria-hidden="true" />
+        </button>
+        <button className="hp-arrow hp-next" type="button" aria-label="Następny model słuchawek" {...gestures}
+          onClick={e => { if (!e.detail || !suppressClick.current) choose(current.current + 1) }}>
+          <ChevronRight aria-hidden="true" />
+        </button>
+        <div className="hp-dots">
+          {models.map((model, i) => <button key={model.title} type="button" aria-label={'Pokaż ' + model.title}
+            aria-current={i === selected ? 'true' : undefined} onClick={() => choose(i)} />)}
+        </div>
+      </>}
       {canPlay && <button className="hp-motion" type="button" onClick={() => setStop(!stop)}
         aria-label={stop ? 'Wznów obrót słuchawek' : 'Wstrzymaj obrót słuchawek'}>
         {stop ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}

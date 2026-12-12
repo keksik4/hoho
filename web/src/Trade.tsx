@@ -137,7 +137,8 @@ export function Trade(props: Props) {
   const invalid = (personal ? !inspiration : !message.trim()) || refresh || (buy && (!product || !limit)) || (step === 'transfer' && !gift)
   const stats = snapshot.catalogStats
   const listing = (own || (guided && buy) || (holidayShow && operation.submitted?.intent.kind === 'assist')) ? result?.catalog : undefined
-  const nextQuote = autoQuote && props.continueShow && listing && result?.decision !== 'deny' ? headphoneQuote(listing) : undefined
+  const nextQuote = autoQuote && props.continueShow && listing && operation.focusItem?.id === 'sony-wh-ch720n'
+    && result?.decision !== 'deny' ? headphoneQuote(listing) : undefined
   const quoting = !!nextQuote
   const risky = result?.decision === 'deny' && result.evidence.reason !== 'CANCELLED'
 

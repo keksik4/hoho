@@ -1,30 +1,73 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Expand } from 'lucide-react'
 import { Modal } from './ui.tsx'
 import { Headphones } from './headphones/Headphones.tsx'
 import { models } from './headphones/catalog.ts'
 import './product-stage.css'
 
-// The gallery is independent from the transaction. Changing a model cannot edit a pending price or consent.
-export function ProductStage({ paused, inside }: { paused: boolean; inside: boolean }) {
+type Props = {
+  paused: boolean
+  inside: boolean
+  locked?: boolean
+  onExplore?: () => void
+  photo?: ReactNode
+}
+
+const sony = models[0]
+const number = (n: number) => String(n).padStart(2, '0')
+
+// Entering checkout discards the previous comparison, including its camera pose.
+// The main view and the enlarged gallery have independent selections when locked.
+export function ProductStage(props: Props) {
+  return <Gallery key={props.locked ? 'product' : 'browse'} {...props} />
+}
+
+function Gallery({ paused, inside, locked = false, onExplore, photo }: Props) {
   const [selected, setSelected] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const [showPhoto, setShowPhoto] = useState(false)
+  const hasPhoto = locked && !!photo
+  const showing = hasPhoto && showPhoto
   const current = models[selected]!
+  const explore = locked ? undefined : onExplore
+
   return (
-    <section className="product-stage" aria-label="Galeria słuchawek">
-      <div className="model-view">
-        <Headphones paused={paused || expanded || inside} initialModel={selected} onChange={setSelected} />
+    <section className="product-stage" aria-label="Galeria słuchawek" data-locked={locked}
+      onPointerDownCapture={e => { if (e.isPrimary && e.button === 0) explore?.() }}
+      onClickCapture={e => { if (!e.detail) explore?.() }}
+      onKeyDownCapture={e => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return
+        if (e.key.startsWith('Arrow') || e.key === 'Home' ||
+          (e.key === ' ' && (e.target as Element).matches('.hp-touch'))) explore?.()
+      }}
+      onWheelCapture={e => {
+        if (!e.ctrlKey && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) explore?.()
+      }}>
+      <div className="model-view" data-photo={showing}>
+        <Headphones paused={paused || expanded || inside || showing} initialModel={locked ? 0 : selected}
+          singleModel={locked} onChange={setSelected} />
+        {showing && photo}
       </div>
-      <button className="icon stage-expand" type="button" aria-label="Powiększ model" aria-haspopup="dialog"
-        onClick={() => setExpanded(true)}><Expand aria-hidden="true" /></button>
+      {!showing && <button className="icon stage-expand" type="button" aria-label="Powiększ model" aria-haspopup="dialog"
+        title={locked ? 'Powiększ i porównaj modele' : 'Powiększ model'}
+        onClick={() => setExpanded(true)}><Expand aria-hidden="true" /></button>}
       <div className="stage-title">
-        <span className="stage-index" aria-hidden="true">
-          <strong>{String(selected + 1).padStart(2, '0')}</strong> / {String(models.length).padStart(2, '0')}
-        </span>
-        <h2 key={current.title}>{current.title}</h2>
+        {!locked && <span className="stage-index" aria-hidden="true">
+          <strong>{number(selected + 1)}</strong> / {number(models.length)}
+        </span>}
+        <h2 key={locked ? sony.title : current.title}>{locked ? sony.title : current.title}</h2>
+        {hasPhoto && <div className="stage-mode" role="group" aria-label="Widok produktu">
+          <button type="button" aria-pressed={!showing} onClick={() => setShowPhoto(false)}>3D</button>
+          <button type="button" aria-pressed={showing} onClick={() => setShowPhoto(true)}>Zdjęcie</button>
+        </div>}
       </div>
       <p className="sr-only">Model poglądowy. Przeglądanie nie zmienia oferty.</p>
-      {expanded && <Modal title={current.title} close={() => setExpanded(false)}>
+      {expanded && <Modal title={current.title} close={() => {
+        setExpanded(false)
+        if (locked) setSelected(0)
+      }}>
+        {locked && <p className="stage-disclaimer">Galeria porównawcza · Oferta dotyczy {sony.title}</p>}
         <div className="model-gallery">
           <Headphones paused={paused} initialModel={selected} onChange={setSelected} />
         </div>

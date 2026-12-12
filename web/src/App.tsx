@@ -259,9 +259,13 @@ export function App() {
   const selectedProduct = operation.result?.product?.id ?? (operation.submitted?.intent.kind === 'buy' ? operation.submitted.intent.productId : undefined)
   const showModels = example === 'buy' && !!operation.result && (
     selectedProduct === 'headphones' || selectedProduct === 'sony-wh-ch720n' ||
-    operation.result.catalog?.items.some(item => item.id === 'sony-wh-ch720n'))
+    (operation.result.catalog && operation.focusItem?.id === 'sony-wh-ch720n'))
   const purchasing = operation.result?.proposal?.intent.kind === 'buy' || operation.result?.evidence.reason === 'PURCHASED'
   const featured = purchasing ? operation.result?.product ?? product : undefined
+  const receipt = operation.result?.receipt
+  const deal = operation.result?.proposal?.deal ?? (receipt && featured?.deals.find(offer =>
+    offer.merchant === receipt.merchant && offer.url === receipt.url))
+  const photo = featured ? <ProductPhoto product={featured} item={operation.focusItem} deal={deal} /> : undefined
   const inlineWallet = !!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer'
   const awaitingIdea = !example && mode === 'assist' && !operation.result && !operation.error && !previewing
   const view = purchasing || showModels ? 'product' : awaitingIdea ? 'front'
@@ -362,8 +366,9 @@ export function App() {
                       </section>
                     </div>
                     <div className="support">
-                      {showModels ? <ProductStage paused={paused} inside={inside} />
-                        : featured ? <ProductPhoto product={featured} item={operation.focusItem} />
+                      {showModels ? <ProductStage paused={paused} inside={inside} locked={purchasing}
+                        onExplore={() => setContinueShow(false)} photo={photo} />
+                        : photo ? photo
                         : example && <div className="scene-box">
                         {example !== 'verify' && (winter || showId > 0)
                           ? <AgentJourney destination={example === 'transfer' && operation.submitted?.intent.kind === 'assist' ? 'buy' : example}
