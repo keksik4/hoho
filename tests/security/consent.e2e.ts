@@ -3,7 +3,7 @@ import { expect } from 'e2e';
 import { holdForRecording, observe, readAfterReload } from '../observations.ts';
 
 test('01 Zgoda | Sama prośba nie może utworzyć zamówienia', async ({ app, screen, browser }) => {
-  const initial = await observe(browser, 'state', () => app.open('/#example-1'));
+  const initial = await observe(browser, 'state', () => app.open('/?lang=pl#example-1'));
   await expect(screen.getByTestId('cards')).toBeVisible();
   expect(initial.wallet.items.filter(t => t.kind === 'order')).toEqual([]);
   expect(initial.receipts).toEqual([]);

@@ -6,7 +6,7 @@ import { catalogPhoto } from './productImages.ts'
 import { StoreMark } from './StoreMark.tsx'
 import './store-preview.css'
 
-type Props = { item: CatalogItem; paused: boolean; onOfferChange?: (index: number) => void }
+type Props = { item: CatalogItem; paused: boolean; showLatest?: boolean; onOfferChange?: (index: number) => void }
 const pages = { listing: 'Oferta', details: 'Szczegóły', reviews: 'Opinie' } as const
 type Page = keyof typeof pages
 
@@ -50,10 +50,10 @@ function Reviews({ offer }: { offer: CatalogOffer }) {
   </>
 }
 
-function Preview({ item, paused, onOfferChange }: Props) {
+function Preview({ item, paused, onOfferChange, showLatest = false }: Props) {
   const [index, setIndex] = useState(0)
-  const [page, setPage] = useState<Page>('listing')
-  const [manual, setManual] = useState(false)
+  const [page, setPage] = useState<Page>(() => showLatest ? item.offers[0]?.rating ? 'reviews' : 'details' : 'listing')
+  const [manual, setManual] = useState(showLatest)
   const [missing, setMissing] = useState<string[]>([])
   const [loaded, setLoaded] = useState<string>()
   const details = useRef<HTMLButtonElement>(null)
