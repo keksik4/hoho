@@ -52,7 +52,7 @@
 .stream time { font-variant-numeric: tabular-nums }
 @keyframes trace-dot { from { opacity: 0; transform: scale(.2) } }
 @keyframes extend { from { transform: scaleY(0) } }
-@media (min-width: 961px) {
+@media (min-width: 880px) {
   .decision .monitor-body {
     display: flex; flex-direction: column; height: calc(100svh - var(--bar) - 48px);
     padding-block: 3px 4px; overflow-y: auto;
@@ -71,7 +71,7 @@
 .cable[data-running=true] i { position: absolute; top: -5px; width: 8px; height: 8px; background: var(--blue); box-shadow: 0 0 15px #4973ff; border-radius: 50%; animation: stream 1s linear infinite }
 @keyframes reveal { from { opacity: 0; transform: translateX(var(--arrive,42px)) scale(.95) } }
 @keyframes stream { from { left: -9%; opacity: 0 } 50% { opacity: 1 } to { left: 110%; opacity: 0 } }
-@media (max-width: 960px) {
+@media (max-width: 879px) {
   [data-inside="true"] .bench { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px }
   [data-inside="true"] .user-view { grid-area: 1/1/2/-1 }
   [data-inside="true"] .monitor { position: relative; top: 0 }
@@ -87,7 +87,7 @@
   .monitor-body { max-height: 36svh; padding: 12px; background: #f0f5ff; border: 1px solid #c5d3eb; border-radius: 20px }
   .stream { max-height: 190px }
 }
-@media (min-width: 961px) and (max-height: 820px) {
+@media (min-width: 880px) and (max-height: 820px) {
   .source-list,.monitor-result { gap: 7px; padding: 11px }
   .monitor-body { gap: 10px; max-height: calc(100svh - var(--bar) - 32px) }
   .decision .monitor-body { height: calc(100svh - var(--bar) - 32px) }

@@ -183,7 +183,7 @@ html[data-season=winter] .preview-close { color: var(--cranberry) }
   .preview-copy p span::after { display: none }
 }
 /* A landscape phone or the narrow central panel between the two inspectors. */
-@media (max-height: 430px), (min-width: 961px) {
+@media (max-height: 430px), (min-width: 880px) {
   @container view (440px <= width <= 628px) {
     .preview-stage { grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr) }
     .preview-stage .preview-copy { padding: 14px 0 14px 17px }
@@ -193,7 +193,7 @@ html[data-season=winter] .preview-close { color: var(--cranberry) }
     .preview-object { height: min(216px, 64svh) }
   }
 }
-@media (min-width: 961px) {
+@media (min-width: 880px) {
   @container view (440px <= width <= 628px) {
     .preview-picks { display: flex; gap: 8px; margin-top: 15px }
     .preview-object .hp-dots { display: none }
