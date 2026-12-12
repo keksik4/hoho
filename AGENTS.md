@@ -1,11 +1,9 @@
-# sHoHop - zasady obu stanowisk
+# Working on sHoHop
 
-**Stan przygotowania.** Zacznij realizację dopiero po poleceniu startu od użytkownika w swojej sesji. Sam wpis na GitHubie, pobranie zmian lub przypomnienie nie uruchamia prac. Każde stanowisko ma własny klon i lokalną sesję. Użyj roli ze zlecenia.
+Read the [user guide](docs/demo.md), [shared contract](shared/contract.ts) and [test guide](docs/testing.md) before changing a purchase, transfer or ticket flow. Work only on tasks the repository owner has requested.
 
-1. Po starcie sprawdź czas Warszawy, stan klonu i origin. Pobierz aktualny origin/main. Przeczytaj README.md, docs/PLAN.md, shared/contract.ts, własną kartę oraz [wątek #1](https://github.com/keksik4/hoho/issues/1) z komentarzami. Nie nadpisuj lokalnych zmian. Potwierdź własny start w #1.
-2. **A** - [docs/A.md](docs/A.md), [#2](https://github.com/keksik4/hoho/issues/2), feat/core. Właściciel api/, shared/, web/public/dialogue/, tests/security/, wspólnych narzędzi testowych, konfiguracji i zależności w katalogu głównym, README, dokumentacji integracji i scalania PR. Tylko A przygotowuje nagrania ElevenLabs w przeglądarce po starcie. Bez API głosowego.
-3. **B** - [docs/B.md](docs/B.md), [#3](https://github.com/keksik4/hoho/issues/3), feat/demo. Właściciel web/ poza web/public/dialogue/, w tym web/package.json i web/package-lock.json, tests/journeys/, docs/demo.md i docs/visual.md. Brakujące lokalne narzędzia, ilustracje i kontrolki uzupełnij samodzielnie. Umowę API zmienia A po uzgodnieniu.
-4. Przed zmianą etapu i po scaleniu sprawdź GitHub zgodnie z planem. Wysyłaj małe, działające zmiany na własną gałąź i aktualizuj PR. Decyzje wspólne, zależności i odbiór zapisuj w #1. Bez pętli odpytywania. Pierwsze przypomnienie o 16:30. GitHub nie budzi nieaktywnej sesji.
-5. Używaj TypeScript strict. Logika skutków i uprawnień jest na serwerze. Klucze Claude wyłącznie w lokalnej konfiguracji serwera każdego stanowiska. Nigdy nie wypisuj sekretów. Używaj fikcyjnych danych. Przed powtórkami potwierdź izolację bazy i brak rzeczywistych operacji. Połączenia płatne z modelami uwzględnij w kosztach.
-6. Przed wysłaniem sprawdź zakres plików, git diff --cached --check, typy i testy zmienionego modułu. Nie dodawaj roboczych PDF, surowych raportów ani prywatnych danych. Nie scalaj wadliwej wersji. Celowo czerwone próby wyłącznie na oddzielnej kopii testowej. Bez force push, przepisywania historii i kasowania cudzej pracy.
-7. 12 grudnia 2026, Europe/Warsaw. O 17:15 zamknij zakres funkcji, o 17:30 wskaż stabilny commit. Do 17:45 przekaż sprawdzony produkt do prywatnego odbioru. Zakończ autonomiczne zmiany przed 18:00. Nie publikuj, nie zmieniaj widoczności repo, nie wysyłaj nic na BuilderBase.
+- Use strict TypeScript. Keep consent, ownership checks and state changes on the server. Coordinate API contract changes with client changes.
+- Keep credentials local. Never log keys, commit environment files or share session data. Use fictional accounts and simulated payments. Track the cost of model calls.
+- Keep the three negative controls isolated from normal sessions. Verify the database and payment mode before running them. Preserve the measured revision and the matching evidence.
+- Check the working tree and the remote before editing. Preserve existing work. Run the relevant type checks and tests and inspect the staged diff with `git diff --cached --check`.
+- Keep private documents, raw logs and personal information out of Git. Avoid force pushes and history rewrites. Obtain explicit owner permission for publication, repository visibility changes and external submissions.

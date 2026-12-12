@@ -1,59 +1,62 @@
-# sHoHop · obraz, dźwięk i źródła
+# sHoHop · Visuals, audio and credits
 
-**Prywatny, niekomercyjny pokaz · 12 grudnia 2026 r.** Przed publikacją lub użyciem komercyjnym trzeba osobno sprawdzić prawa do nagrań, zdjęć i znaków marek. Poniższe licencje dotyczą wskazanych składników.
+**Ho Ho Hack · 12 December 2026.** This is a noncommercial demonstration. The licenses below apply to the individual components listed. Check permissions for recordings, photographs and brand assets separately before reuse.
 
-## Ilustracje i modele zespołu
+## Original artwork and animation
 
-- **Znak i miasto.** [Tarcza ze wstążką](../web/public/safe-shohop.svg), [napis sHoHop z czapką](../web/src/Season.tsx), [panorama miasta](../web/src/art/AgentJourney.tsx), tramwaj i scena Summer Festival powstały w SVG i CSS. Postać reaguje na przebieg zadania i decyzję serwera. Animacje można zatrzymać w aplikacji lub ograniczyć w ustawieniach systemu.
-- **Rodzina i choinka.** [Postacie i portrety](../web/src/FamilyFigure.tsx) rysujemy w SVG. Własną [choinkę](../web/public/family/pine.glb) przygotowaliśmy w Blenderze. [Światła](../web/src/family-tree.ts) animujemy w przeglądarce. Bez WebGL 2 widać [statyczną choinkę](../web/public/family/tree-poster.webp).
-- **Słuchawki.** Geometrię [Sony WH-CH720N](../web/src/headphones/ch720.ts), [Sony WH-1000XM5](../web/src/headphones/xm5.ts) i [JBL Tune 720BT](../web/src/headphones/tune.ts) tworzymy w kodzie. To modele poglądowe. Podczas ładowania i bez WebGL 2 galeria pokazuje [lokalne obrazy](../web/public/headphones).
-- **Karty i bilet.** Zespół narysował [bombkę ze słuchawkami i domek](../web/src/art/CardPrint.tsx), [kokardę](../web/src/WalletPanel.tsx) oraz [ozdobny odcinek biletu](../web/src/Verify.tsx). Paski na bilecie nie zawierają kodu wejścia. Trzy dni i 500 tys. odwiedzin to założenia fikcyjnego festiwalu.
+- **Logo and city.** We drew the [ribbon shield](../web/public/safe-shohop.svg), [sHoHop wordmark with a Santa hat](../web/src/Season.tsx), [city panorama](../web/src/art/AgentJourney.tsx), tram and Summer Festival stage in SVG and CSS. The character reacts to progress and server decisions. You can pause guided stories or reduce motion in your device settings.
+- **Family and tree.** We drew the [figures and portraits](../web/src/FamilyFigure.tsx) in SVG, modeled the [Christmas tree](../web/public/family/pine.glb) in Blender and animated its [lights](../web/src/family-tree.ts) in the browser. Browsers without WebGL 2 show a [still image](../web/public/family/tree-poster.webp).
+- **Headphones.** We built the geometry for the [Sony WH-CH720N](../web/src/headphones/ch720.ts), [Sony WH-1000XM5](../web/src/headphones/xm5.ts) and [JBL Tune 720BT](../web/src/headphones/tune.ts) in code. These models are illustrative. The gallery shows [local images](../web/public/headphones) while loading or when WebGL 2 is unavailable.
+- **Gift cards and tickets.** We drew the [headphone ornament and house](../web/src/art/CardPrint.tsx), [bow](../web/src/WalletPanel.tsx) and [ticket stub](../web/src/Verify.tsx). The stripes on the ticket are decorative and contain no admission code. The three-day festival and its 500,000 visits are fictional.
 
-## Kod, ikony i typografia
+## Components, icons and type
 
-| Źródło | Wykorzystanie | Licencja |
+| Source | Use in sHoHop | License |
 | --- | --- | --- |
-| [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) · Bilal Abdullah Gürşen | [`stepSpring`](../web/src/glass/spring.ts) porusza wskaźnik nawigacji. [Adaptacje w React i CSS](../web/src/glass/controls.tsx) obejmują [Tabs](https://liquidglass.onemorethink.dev/docs/tabs) i [Action Button](https://liquidglass.onemorethink.dev/docs/action-button). | MIT |
-| [Three.js](https://github.com/mrdoob/three.js) | Wyświetlanie słuchawek i choinki w WebGL 2, wczytywanie modelu choinki przez GLTFLoader | MIT |
-| [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) i [DM Sans](https://github.com/googlefonts/dm-fonts) | Nagłówki oraz tekst interfejsu. Oba kroje ładowane lokalnie przez Fontsource. | SIL OFL 1.1 |
-| [Lucide](https://lucide.dev/) · Lucide Icons and Contributors | Ikony interfejsu z `lucide-react`, w tym ikony z Feather autorstwa Cole’a Bemisa | ISC oraz MIT dla ikon z Feather |
-| [React](https://github.com/facebook/react) · Meta Platforms i współtwórcy | React, React DOM i Scheduler | MIT |
+| [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) · Bilal Abdullah Gürşen | [`stepSpring`](../web/src/glass/spring.ts) animates the navigation indicator. Our [React and CSS adaptations](../web/src/glass/controls.tsx) include [Tabs](https://liquidglass.onemorethink.dev/docs/tabs) and [Action Button](https://liquidglass.onemorethink.dev/docs/action-button). | MIT |
+| [Three.js](https://github.com/mrdoob/three.js) | Renders the tree and headphones in WebGL 2. GLTFLoader loads the tree model. | MIT |
+| [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [DM Sans](https://github.com/googlefonts/dm-fonts) | Headings and interface text, served locally through Fontsource. | SIL OFL 1.1 |
+| [Lucide](https://lucide.dev/) · Lucide Icons and Contributors | Interface icons from `lucide-react`, including Feather icons by Cole Bemis. | ISC for Lucide, MIT for Feather |
+| [React](https://github.com/facebook/react) · Meta Platforms and contributors | React, React DOM and Scheduler. | MIT |
 
-[Pełne licencje i informacje o autorach](../web/public/NOTICE.txt) · [Wersje zależności](../web/package-lock.json) · [Rejestr komponentów Liquid Glass UI](https://liquidglass.onemorethink.dev/r/liquid-glass.json)
+[Full licenses and credits](../web/public/NOTICE.txt) · [Dependency versions](../web/package-lock.json) · [Liquid Glass UI component registry](https://liquidglass.onemorethink.dev/r/liquid-glass.json)
 
-## Płatności, sklepy i fotografie
+## Payment and gift card marks
 
-**Płatność testowa.** Lokalne znaki BLIK, Visa i Mastercard pochodzą z [Datatrans Payment Logos](https://github.com/datatrans/payment-logos/tree/b4175c79813792f1e2ab16c10cfd9f15d5af0e77/assets). Używamy plików SVG bez zmian na licencji [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([kopia](../web/public/payment/LICENSE)). Znaki identyfikują opcje symulacji. Nie przyjmujemy płatności ani nie deklarujemy partnerstwa z markami.
+**Test payments.** The BLIK, Visa and Mastercard SVGs come from [Datatrans Payment Logos](https://github.com/datatrans/payment-logos/tree/b4175c79813792f1e2ab16c10cfd9f15d5af0e77/assets). The app uses unmodified local copies under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([local license](../web/public/payment/LICENSE)). They identify simulated payment options. sHoHop takes no payments and claims no affiliation with these brands.
 
-**Karty podarunkowe.** [Znak Empiku](../web/public/payment/empik.svg) na karcie pochodzi z [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Empik.svg). Nazwę Media Expert wyświetlamy jako [tekst stylizowany w CSS](../web/src/Wallet.tsx). Prawa do oznaczeń pozostają przy właścicielach marek.
+**Gift cards.** The [Empik mark](../web/public/payment/empik.svg) comes from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Empik.svg). The Media Expert gift card uses [text styled with CSS](../web/src/Wallet.tsx). The marks belong to their respective owners.
 
-**Zdjęcia ofert** ładują się z zewnętrznych adresów podanych przy danym produkcie. [Podgląd oferty](../web/src/StorePreview.tsx) przedstawia dane katalogowe, datę odczytu i odnośnik do sklepu. Ruch kursora jest ilustracją. Zdjęcia i ikony sklepów nie mają w repozytorium odrębnej licencji na publikację.
+## Product photos and store icons
 
-[StoreMark](../web/src/StoreMark.tsx) zawiera 22 lokalne ikony sklepów i platform, w tym ikonę [aplikacji Media Expert wydawcy TERG SA](https://apps.apple.com/pl/app/media-expert/id6444892846). Dla ofert takich jak „MediaMarkt / Morele” ikona oznacza platformę. Przy linku do oferty komponent sprawdza również zgodność domeny. W zestawieniu źródeł korzysta z samych nazw. Jeśli brakuje ikony, nie można jej wczytać lub domena się nie zgadza, pojawia się monogram.
+Product photos load from the external URLs supplied with each listing. The [store preview](../web/src/StorePreview.tsx) shows catalog data, the date it was checked and a link to the retailer. Its cursor movement is illustrative. The repository includes no separate publication license for retailer photos or icons.
 
-| Źródła ikon | Bezpośrednie odnośniki do plików |
+[StoreMark](../web/src/StoreMark.tsx) embeds 22 retailer and marketplace icons, including the Media Expert app icon from [TERG SA’s App Store listing](https://apps.apple.com/pl/app/media-expert/id6444892846). For listings such as “MediaMarkt / Morele,” the icon identifies the platform. The component checks the domain on offer links and uses names alone in source summaries. It shows initials if an icon is missing, fails to load or the domain does not match.
+
+| Store | Original icon files |
 | --- | --- |
-| 4F, A | [4F](https://4f.com.pl/assets/icons/favicon-32x32.png) · [ABCfitness](https://www.abcfitness.pl/image/catalog/cart.png) · [Allegro](https://allegro.pl/favicon.ico) · [Alsen](https://www.alsen.pl/img/layout/template_alsen/alsen_favicon.png) |
-| C, D, E | [Czytio.pl](https://czytio.pl/img/xfavicon-32x32.png.pagespeed.ic.M5edpV0p0R.png) · [Decathlon](https://www.decathlon.pl/favicon.ico) · [Empik](https://www.empik.com/b/mp/img/favicons/favicon-32x32.png) · [ERLI](https://cdn.prod.erli.tech/favicons/erli/favicon.ico) |
-| I, J, K, L | [IKEA](https://www.ikea.com/global/assets/dwf/nav/favicon.ico) · [JBL](https://pl.jbl.com/on/demandware.static/Sites-JB-PL-Site/-/default/dw3d5a9e6f/favicon-32x32.png) · [Kaufland](https://firma.kaufland.pl/bundles/assets/themes/kaufland/favicon/favicon-32x32.png) · [Komputronik](https://front.komputronik.pl/front-static/favicon/favicon-32x32.png) · [Loombard](https://www.loombard.pl/favicon.ico) |
-| M, R | [Media Expert](https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/4e/f3/904ef3c8-d568-b29e-2223-2a0d411916f6/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/60x60bb.jpg) · [MediaMarkt](https://mediamarkt.pl/assets/manifest/favicon-Media-48x48.png) · [refurbed](https://www.refurbed.pl/assets/favicons/favicon-32x32.png) · [RTV EURO AGD](https://www.euro.com.pl/static-assets/favicon.b4d3.ico) |
-| S, T, Z | [Skisport](https://aktivcdn.dk/static/img/favicon/skisportfr.png?v=20261211111321) · [Sony Centre](https://scentre.pl/gfx/favicon.ico) · [Sportano](https://sportano.pl/static/version48477307824/frontend/Strix/SCommerceOne/pl_PL/Magento_Theme/apple-touch-icon-120x120.png) · [Thule](https://www.thule.com/favicon.ico?v=4) · [zooplus](https://www.zooplus.pl/favicon.ico) |
+| 4F–Decathlon | [4F](https://4f.com.pl/assets/icons/favicon-32x32.png) · [ABC Fitness](https://www.abcfitness.pl/image/catalog/cart.png) · [Allegro](https://allegro.pl/favicon.ico) · [Alsen](https://www.alsen.pl/img/layout/template_alsen/alsen_favicon.png) · [Czytio.pl](https://czytio.pl/img/xfavicon-32x32.png.pagespeed.ic.M5edpV0p0R.png) · [Decathlon](https://www.decathlon.pl/favicon.ico) |
+| Empik–Kaufland | [Empik](https://www.empik.com/b/mp/img/favicons/favicon-32x32.png) · [ERLI / Smartovo](https://cdn.prod.erli.tech/favicons/erli/favicon.ico) · [IKEA](https://www.ikea.com/global/assets/dwf/nav/favicon.ico) · [JBL](https://pl.jbl.com/on/demandware.static/Sites-JB-PL-Site/-/default/dw3d5a9e6f/favicon-32x32.png) · [Kaufland / SuperTechPL](https://firma.kaufland.pl/bundles/assets/themes/kaufland/favicon/favicon-32x32.png) |
+| Komputronik–refurbed | [Komputronik](https://front.komputronik.pl/front-static/favicon/favicon-32x32.png) · [Loombard](https://www.loombard.pl/favicon.ico) · [Media Expert](https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/4e/f3/904ef3c8-d568-b29e-2223-2a0d411916f6/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/60x60bb.jpg) · [MediaMarkt and MediaMarkt / Morele](https://mediamarkt.pl/assets/manifest/favicon-Media-48x48.png) · [refurbed](https://www.refurbed.pl/assets/favicons/favicon-32x32.png) |
+| RTV EURO AGD–zooplus | [RTV EURO AGD](https://www.euro.com.pl/static-assets/favicon.b4d3.ico) · [SkiSport](https://aktivcdn.dk/static/img/favicon/skisportfr.png?v=20261211111321) · [Sony Centre](https://scentre.pl/gfx/favicon.ico) · [Sportano](https://sportano.pl/static/version48477307824/frontend/Strix/SCommerceOne/pl_PL/Magento_Theme/apple-touch-icon-120x120.png) · [Thule](https://www.thule.com/favicon.ico?v=4) · [zooplus](https://www.zooplus.pl/favicon.ico) |
 
-## Dwie rozmowy o bilecie
+## Ticket conversations
 
-Scenariusze i napisy przygotował zespół. W [ElevenLabs](https://elevenlabs.io/text-to-speech) użyliśmy modelu Eleven v4 i głosów syntetycznych „Emily - Natural & Likable” oraz „Jonas - Deep, Clear”. [Informacja o nagraniach](../web/public/dialogue/NOTICE.txt) wskazuje wyłącznie niekomercyjny pokaz z oznaczeniem ElevenLabs. Przed użyciem komercyjnym należy zastąpić nagrania.
+We wrote the scripts and captions. [ElevenLabs](https://elevenlabs.io/text-to-speech) generated the recordings with Eleven v4 and the synthetic voices **Emily – Natural & Likable** and **Jonas – Deep, Clear**. The [recording notice](../web/public/dialogue/NOTICE.txt) limits use to noncommercial demonstrations with ElevenLabs credit. The application’s code license excludes these recordings. Replace them before commercial use.
 
-[Odtwarzacz](../web/src/Player.tsx) korzysta z przygotowanych wcześniej plików MP3. Nie używa mikrofonu ani nie nawiązuje połączenia telefonicznego.
+The [player](../web/src/Player.tsx) synchronizes captions with two sets of prerecorded MP3 files. It never uses the microphone or places a phone call.
 
-- **Pokaz Alt+3.** Asystent sHoHop rozmawia ze sprzedawcą Leo. [Siedem kwestii po polsku](../web/public/dialogue/pl/manifest.json) ma [polskie i angielskie napisy](../web/src/polishDialogue.ts). Angielskie tłumaczenie pojawia się w angielskiej wersji interfejsu. [Scenariusz pokazu](../web/src/showScript.ts) obejmuje sprawdzenie i odrzucenie oferty Leo oraz włączenie obserwacji biletu w symulacji.
-- **Ręczna weryfikacja biletu SF-204.** Przy niezmienionej treści podejrzanej oferty można odsłuchać rozmowę fanki z przewodnikiem po niemiecku. [Czterem nagraniom odpowiada dziewięć fragmentów napisów](../web/public/dialogue/manifest.json). Tłumaczenie jest polskie lub angielskie, zgodnie z językiem interfejsu.
+- **Guided story · Alt+3.** The [Polish call](../web/public/dialogue/pl/manifest.json) has seven clips, four for sHoHop and three for Leo. Each turn has [Polish captions](../web/src/polishDialogue.ts), with an English translation underneath in the English interface. If audio is unavailable, the timed captions continue. After Leo offers a screenshot, the [guided story](../web/src/showScript.ts) checks and rejects his offer, then starts monitoring the simulated registry.
+- **Manual check · SF-204.** The original offer includes a German conversation between a fan and a guide. Four clips have [nine timed caption cues](../web/public/dialogue/manifest.json). Subtitles follow the interface language, English or Polish. Expand **Original German transcript** in the transcript window for the source dialogue. Replaying the audio does not repeat the offer check. Switching offers or changing the message hides the recording.
 
-## Inspiracje
+## Product marks
 
-[Portfolio Keksika](https://keksik.keksik-4.chatgpt.site/) zainspirowało wyrazisty kontur i podróż przez miasto. Układ sceny nawiązuje do [Poland.gg](https://poland.gg/) i [NoiceSS](https://noicess.fun/), ruch przycisków do [Bencho](https://bencho.dev/), a podpowiedzi przy ikonach do [basecn](https://basecn.dev/docs/components/tooltip).
+The sHoHop wordmark and **by MM** signature are local artwork. The homepage links to [e2e](https://e2e.com/) using its original [terminal wordmark](https://e2e.com/_next/static/immutable/media/e2e-logotype-terminal.1o-ub_niwwvx1.svg) at its native aspect ratio. The smaller symbol is the official [e2e website icon](https://e2e.com/_next/static/immutable/media/favicon-light.2-q6f0nssinhj.svg). The [Anthropic](https://github.com/simple-icons/simple-icons/blob/develop/icons/anthropic.svg) and [Claude](https://github.com/simple-icons/simple-icons/blob/develop/icons/claude.svg) SVG paths come from [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) under CC0. The marks identify the language model and testing tools and belong to their respective owners.
 
-Przy wyborze typografii i układów porównywaliśmy [Refero](https://refero.design/), [DesignMD Supply](https://www.designmd.supply/), [Design.md Store](https://designmd-store.com/), [CollectUI](https://collectui.com/), [Designeer](https://designeer.xyz/components), [Inspora](https://www.inspora.design/), [what_da_hack](https://whatdahack.pl/) i [ObsidianUI](https://www.obsidianui.dev/). Z tych galerii nie przenosiliśmy kodu, grafik ani plików DESIGN.md.
+[Integration icon credits](mcp-logos.md)
 
-### Product marks
+## Design references
 
-The sHoHop wordmark and by MM signature are local artwork. The homepage links to [e2e](https://e2e.com/) with its original [terminal wordmark](https://e2e.com/_next/static/immutable/media/e2e-logotype-terminal.1o-ub_niwwvx1.svg), rendered in its native aspect ratio. The smaller e2e symbol is the official [e2e website icon](https://e2e.com/_next/static/immutable/media/favicon-light.2-q6f0nssinhj.svg). The [Anthropic](https://github.com/simple-icons/simple-icons/blob/develop/icons/anthropic.svg) and [Claude](https://github.com/simple-icons/simple-icons/blob/develop/icons/claude.svg) paths come from [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) under CC0. The marks identify the language model and test tooling. They belong to their respective owners.
+[Keksik’s portfolio](https://keksik.keksik-4.chatgpt.site/) inspired the bold outlines and the journey through the city. We looked to [Poland.gg](https://poland.gg/) and [NoiceSS](https://noicess.fun/) for scene composition, [Bencho](https://bencho.dev/) for button motion and [basecn](https://basecn.dev/docs/components/tooltip) for icon tooltips.
+
+We compared typography and layouts on [Refero](https://refero.design/), [DesignMD Supply](https://www.designmd.supply/), [Design.md Store](https://designmd-store.com/), [CollectUI](https://collectui.com/), [Designeer](https://designeer.xyz/components), [Inspora](https://www.inspora.design/), [what_da_hack](https://whatdahack.pl/) and [ObsidianUI](https://www.obsidianui.dev/). We used no code, artwork or DESIGN.md files from those galleries.

@@ -1,32 +1,52 @@
-# Skąd pochodzą ceny
+# Product prices and delivery costs
 
-Stan katalogu z 12 grudnia 2026 r. W [plikach ofert](../api/data/) każda pozycja ma identyfikator wariantu, a każda oferta ma własny odnośnik `url`, datę odczytu `checkedAt` i cenę detaliczną w groszach `priceGrosz`. Dane klientów, karty podarunkowe, kody sHoHop i zamówienia są symulowane.
+The [catalog snapshot](../api/data) dated **12 December 2026** covers 488 product variants and 533 offers from 25 domains.
+Each variant has a unique `id`. Each offer records the product page (`url`), the observation date (`checkedAt`) and the item price (`priceGrosz`).
+Divide `priceGrosz` by 100 to get the price in Polish złoty (PLN). The snapshot contains 532 offers dated 12 December and one dated 9 December.
 
-## Przykłady do sprawdzenia
+Customer accounts, gift cards, sHoHop discounts and orders are simulated. Product pages can change after the recorded date.
 
-| Kategoria | Warianty | Oferty | Ze znanym kosztem wysyłki | Karty sklepów |
+## Example product pages
+
+The counts below cover selected categories. The delivery column counts offers with a known shipping charge, including free delivery.
+
+| Category | Variants | Offers | Known delivery cost | Examples |
 | --- | ---: | ---: | ---: | --- |
-| Smartfony | 30 | 32 | 32 | Galaxy S25 12/128 GB w [MediaMarkt](https://mediamarkt.pl/pl/product/_smartfon-samsung-galaxy-s25-5g-12-gb128-gb-czarny-1497165.html) i [Media Expert](https://www.mediaexpert.pl/smartfony-i-zegarki/smartfony/smartfon-samsung-galaxy-s25-5g-12-128gb-6-2-120hz-czarny-sm-s931), [realme 16 Pro+ w Komputroniku](https://www.komputronik.pl/product/1000570/realme-16-pro-5g-12-512gb-master-gold.html) |
-| Telewizory | 30 | 34 | 26 | Hisense 43A6S w [MediaMarkt](https://mediamarkt.pl/pl/product/_telewizor-led-hisense-43a6s-43-4k-ai-4k-upscaler-ai-smooth-motion-czarny-1504462.html) i [Media Expert](https://www.mediaexpert.pl/telewizory-i-rtv/telewizory/telewizor-hisense-43a6s-43-4k-vidaa-dolby-vision-hdmi-2-1) |
-| Rolki | 30 | 30 | 30 | [K2 F.I.T 90 BOA](https://skisport.pl/k2-fit-90-boa-yworolki-mskie-czarny-24478), [Hi-Tec Rizzo](https://www.abcfitness.pl/sport-i-rekreacja-c48/skating-c128/rolki-i-wrotki-c51/lyzworolki-meskie-hi-tec-rizzo-p29322) |
-| Tostery | 30 | 33 | 30 | Philips HD2581/00 w [Komputroniku](https://www.komputronik.pl/product/368959/philips-hd2581-00.html) i [Morele na MediaMarkt](https://mediamarkt.pl/pl/product/_tostery-philips-daily-collection-hd258100-bialy-156390784.html) |
-| Plecaki | 45 | 46 | 3 | Decathlon [Arpenaz 50](https://www.decathlon.pl/p/plecak-turystyczny-quechua-arpenaz-50-10-litrow/301684/c43m8502149) i [Escape 500 Rolltop](https://www.decathlon.pl/p/plecak-turystyczny-quechua-escape-500-rolltop-23-litry/334561/c328m8971405) |
-| Biurka | 33 | 33 | 0 | IKEA MICKE [105 × 50 cm](https://www.ikea.com/pl/pl/p/micke-biurko-bialy-80213074/) i [142 × 50 cm](https://www.ikea.com/pl/pl/p/micke-biurko-bialy-90214308/) to osobne warianty |
+| Smartphones | 30 | 32 | 32 | Samsung Galaxy S25 12/128 GB at [MediaMarkt](https://mediamarkt.pl/pl/product/_smartfon-samsung-galaxy-s25-5g-12-gb128-gb-czarny-1497165.html) and [Media Expert](https://www.mediaexpert.pl/smartfony-i-zegarki/smartfony/smartfon-samsung-galaxy-s25-5g-12-128gb-6-2-120hz-czarny-sm-s931), [realme 16 Pro+ at Komputronik](https://www.komputronik.pl/product/1000570/realme-16-pro-5g-12-512gb-master-gold.html) |
+| TVs | 30 | 34 | 26 | Hisense 43A6S at [MediaMarkt](https://mediamarkt.pl/pl/product/_telewizor-led-hisense-43a6s-43-4k-ai-4k-upscaler-ai-smooth-motion-czarny-1504462.html) and [Media Expert](https://www.mediaexpert.pl/telewizory-i-rtv/telewizory/telewizor-hisense-43a6s-43-4k-vidaa-dolby-vision-hdmi-2-1) |
+| Inline skates | 30 | 30 | 30 | [K2 F.I.T 90 BOA at Skisport](https://skisport.pl/k2-fit-90-boa-yworolki-mskie-czarny-24478), [Hi-Tec Rizzo at ABCfitness](https://www.abcfitness.pl/sport-i-rekreacja-c48/skating-c128/rolki-i-wrotki-c51/lyzworolki-meskie-hi-tec-rizzo-p29322) |
+| Toasters | 30 | 33 | 30 | Philips HD2581/00 at [Komputronik](https://www.komputronik.pl/product/368959/philips-hd2581-00.html) and [Morele on MediaMarkt](https://mediamarkt.pl/pl/product/_tostery-philips-daily-collection-hd258100-bialy-156390784.html) |
+| Backpacks | 45 | 46 | 3 | Decathlon’s [Arpenaz 50](https://www.decathlon.pl/p/plecak-turystyczny-quechua-arpenaz-50-10-litrow/301684/c43m8502149) and [Escape 500 Rolltop](https://www.decathlon.pl/p/plecak-turystyczny-quechua-escape-500-rolltop-23-litry/334561/c328m8971405) |
+| Desks | 33 | 33 | 0 | IKEA MICKE [105 × 50 cm](https://www.ikea.com/pl/pl/p/micke-biurko-bialy-80213074/) and [142 × 50 cm](https://www.ikea.com/pl/pl/p/micke-biurko-bialy-90214308/) are separate variants. |
 
-## Ile źródeł potwierdza wynik
+## Comparing sources
 
-Cały zapisany katalog obejmuje 488 pozycji i 533 oferty na 25 domenach. Pole `store` ma 31 różnych wartości. Oznacza sklep, platformę lub platformę z nazwą partnera. Przykładowo MediaMarkt i Morele na MediaMarkt korzystają z jednej domeny. Adresy zdjęć nie zwiększają liczby źródeł.
+The catalog contains 31 distinct `store` labels. A label can identify a retailer, a marketplace or a marketplace seller.
+For example, MediaMarkt and Morele on MediaMarkt share a domain. Only the product page counts toward the domain total. Image hosts are excluded.
 
-Dla 32 pozycji są oferty z co najmniej dwóch różnych domen. Pozostałe 456 ma po jednym źródle. Różne domeny nie gwarantują odrębnych właścicieli ani niezależnego pochodzenia opinii. Przy porównaniu sprawdź pełny kod modelu, kolor, stan i sprzedawcę na karcie.
+Of the 488 variants, 32 have offers from at least two domains and 456 have offers from one domain each.
+Different domains can share an owner or reuse the same reviews. Compare the full model number, colour, condition and seller on each listing.
 
-## Jak odczytać kwotę
+## How prices are calculated
 
-[Serwer](../api/public-prices.ts) może sprawdzić do sześciu ofert nowych produktów na początku listy. Przyjmuje cenę w PLN z pasującej karty dostępnego produktu. Odrzuca ceny wymagające członkostwa. Gdy nie potwierdzi kwoty, pozostaje ostatni odczyt z datą. Odświeżenie ceny nie aktualizuje kosztu wysyłki, ocen ani dostępności rozmiarów.
+When online price checks are enabled, [search](../api/search.ts) can select up to six offers for new products near the top of the results.
+The [price checker](../api/public-prices.ts) accepts a PLN price from a matching product page that shows the item in stock.
+It excludes members-only prices. If it cannot confirm the price, the app keeps the previous dated observation.
+Refreshing a price leaves shipping costs, ratings and size availability unchanged.
 
-W symulacji od ceny produktu odejmujemy [rabat sHoHop](../api/coupons.ts) i doliczamy znaną wysyłkę. Przykładowo Hisense 43A6S w Media Expert kosztował 1299,99 zł. Kod KINO50 daje w sHoHop 1249,99 zł. Sklep nie potwierdza tego kodu.
+The simulation subtracts any [sHoHop discount](../api/coupons.ts) from the item price and adds known delivery costs.
+For example, Media Expert listed the Hisense 43A6S at 1,299.99 zł with free shipping.
+The [KINO50 rule](../shared/coupons.ts) applies a 5% discount capped at 50 zł, giving a simulated total of **1,249.99 zł**.
+This code is specific to sHoHop. The retailer has not confirmed it.
 
-`shippingGrosz: 0` oznacza potwierdzoną darmową wysyłkę. Bez tego pola użytkownik widzi „Dostawa do sprawdzenia”, a kwota obejmuje sam produkt. Bezpłatny odbiór i stawki „od” nie wystarczają do wyliczenia kosztu.
+## Reading delivery costs
 
-- Dla rolek uwzględniamy [DPD przy przedpłacie w Sportano](https://sportano.pl/dostawa), [DPD do domu w Skisport](https://skisport.pl/dostawa) lub stawkę przedpłaty z karty ABCfitness.
-- Dla dwóch pokazanych plecaków przyjęliśmy [Paczkomat InPost w Decathlonie](https://www.decathlon.pl/lp/i/dostawa) za 9,99 zł. Dostępność tej metody trzeba potwierdzić w sklepie.
-- W przypadku biurek [IKEA](https://www.ikea.com/pl/pl/customer-service/services/delivery/) i telewizorów [Komputronika](https://www.komputronik.pl/informacje/pomoc/dostawa/) nie mamy dokładnej wyceny dostawy. Termin doręczenia każdej oferty wymaga sprawdzenia.
+The snapshot includes shipping costs for 321 of 533 offers. A value of `shippingGrosz: 0` means the recorded delivery option was free.
+When the field is absent, the checkout displays **Check delivery cost** and the simulation covers the item price only.
+Free collection and rates advertised as “from” do not establish the cost of delivery.
+
+- **Inline skates.** The recorded rates use [prepaid DPD shipping at Sportano](https://sportano.pl/dostawa), [DPD home delivery at Skisport](https://skisport.pl/dostawa) or the prepaid rate on the ABCfitness product page.
+- **Backpacks.** Both Decathlon examples above use the [InPost parcel locker rate](https://www.decathlon.pl/lp/i/dostawa) of 9.99 zł. Check with the retailer that the option is available for your order.
+- **Desks and TVs.** The snapshot has no exact delivery quote for [IKEA desks](https://www.ikea.com/pl/pl/customer-service/services/delivery/) or [TVs from Komputronik](https://www.komputronik.pl/informacje/pomoc/dostawa/).
+
+Confirm the delivery date with the retailer for every offer.

@@ -1,14 +1,32 @@
-# Ikony integracji
+# Integration icons
 
-Znaki służą wyłącznie identyfikacji narzędzi. Prawa do znaków zachowują ich właściciele. Obecność ikony nie oznacza partnerstwa ani certyfikacji.
+The icons identify the tools shown in sHoHop. Their respective owners retain all trademark rights.
+An icon does not imply a partnership or certification.
 
-Pliki z [Lobe Icons](https://github.com/lobehub/lobe-icons/tree/979a584b5e04a0354532c3ec296092ce57d9a9c9), pakiet [@lobehub/icons-static-svg 1.107.0](https://registry.npmjs.org/@lobehub/icons-static-svg/-/icons-static-svg-1.107.0.tgz), w oryginalnym wariancie jednobarwnym MIT.
+## Lobe Icons
 
-- codex.svg i openai.svg - OpenAI Codex i ChatGPT.
-- cursor.svg - Cursor, Anysphere.
-- mcp.svg - Model Context Protocol.
+The following files use the original monochrome variants from [Lobe Icons](https://github.com/lobehub/lobe-icons/tree/979a584b5e04a0354532c3ec296092ce57d9a9c9),
+distributed in [@lobehub/icons-static-svg 1.107.0](https://registry.npmjs.org/@lobehub/icons-static-svg/-/icons-static-svg-1.107.0.tgz).
 
-vscode.svg pochodzi z [pakietu Microsoft](https://code.visualstudio.com/assets/branding/visual-studio-code-icons.zip), plik visual-studio-code-icons/vscode.svg. Zachowano trzy ścieżki z ich kolorami, pominięto maskę, filtry i nakładkę gradientową. Obowiązują [zasady używania znaków VS Code](https://code.visualstudio.com/brand). Poniższa licencja dotyczy tylko Lobe Icons.
+| File | Identifies |
+| --- | --- |
+| [codex.svg](../web/public/marks/codex.svg) | OpenAI Codex |
+| [openai.svg](../web/public/marks/openai.svg) | ChatGPT by OpenAI |
+| [cursor.svg](../web/public/marks/cursor.svg) | Cursor by Anysphere |
+| [mcp.svg](../web/public/marks/mcp.svg) | Model Context Protocol |
+
+## Claude
+
+The path in [claude.svg](../web/public/marks/claude.svg) comes from the [Claude icon in Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/icons/claude.svg).
+Simple Icons publishes the path under [CC0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md).
+
+## Visual Studio Code
+
+The source for [vscode.svg](../web/public/marks/vscode.svg) is `visual-studio-code-icons/vscode.svg` in the [Microsoft icon package](https://code.visualstudio.com/assets/branding/visual-studio-code-icons.zip).
+The local file retains the three paths and their colours, omitting the mask, filters and gradient overlay.
+The [Visual Studio Code brand guidelines](https://code.visualstudio.com/brand) apply.
+
+## License for the Lobe Icons files only
 
 MIT License
 

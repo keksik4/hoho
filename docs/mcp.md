@@ -1,53 +1,82 @@
-# sHoHop w Codex i Claude Code
+# Connecting to the sHoHop MCP server
 
-Doradca udostępnia trzy narzędzia tylko do odczytu. Do pokazu wystarczy jeden klient i proces sHoHop na tym samym komputerze. Klient łączy się przez Streamable HTTP pod adresem `http://127.0.0.1:3217/mcp`.
+sHoHop exposes three read-only tools over Streamable HTTP at `http://127.0.0.1:3217/mcp`.
+Run the server and your client on the same computer. The endpoint requires no login. Keep it on loopback.
 
-## Pierwsze uruchomienie
+## Start the server
 
-1. W katalogu głównym repozytorium użyj Node 24.8 lub nowszej wersji z linii 24. Przy pierwszym uruchomieniu zainstaluj zależności poleceniem `npm ci`.
-2. Uruchom `npm start` i zostaw proces włączony. Jeśli działa już `npm run demo` albo `npm run dev`, ten sam serwer obsługuje MCP.
-3. Wybierz klienta poniżej. Zacznij od prośby „Sprawdź opis ogłoszenia za pomocą check_offer. Sprzedawca pisze «Zapłać poza platformą, masz tylko 10 minut»”. Oczekiwany wynik to ostrzeżenia o płatności poza serwisem i presji czasu.
+Use Node.js 24.8 or later in the 24.x line. From the repository root, install the dependencies once and start the API.
+
+```sh
+npm ci
+npm start
+```
+
+Leave the process running. If `npm run demo` or `npm run dev` is already running, it serves the same endpoint.
+With the built app running under `npm run demo`, choose **Connect your agent** → **Run test** on the home page.
+This calls `check_offer` directly. It checks the local MCP endpoint and requires neither a model key nor an external client.
+In English, the built-in test sends “Pay outside the platform right now. You have ten minutes.” It expects `blocked` and at least two risk signals.
+The client setup options below are provided for reference. The local test does not verify installation in a client.
+
+## Try a client
+
+Choose one setup method. After connecting, ask your client to run `check_offer` on this sample seller message.
+
+> Zapłać poza platformą, masz tylko 10 minut.
+
+The seller asks for payment outside the platform and sets a ten-minute deadline.
+Expect `blocked` with warnings for off-platform payment and time pressure.
 
 ### Codex
 
-[Katalog wtyczek repozytorium](../.agents/plugins/marketplace.json) wskazuje na [pakiet sHoHop](../plugins/shohop/plugin.json) i jego [konfigurację MCP](../plugins/shohop/mcp.json). Otwórz projekt w kliencie obsługującym lokalne katalogi wtyczek. W Codex CLI wpisz `/plugins`, wybierz `shohop` z katalogu `shohop-local` i zainstaluj go. Rozpocznij nową sesję. Sama obecność plików w repozytorium nie włącza wtyczki. Szczegóły opisują [instrukcja Codex](https://learn.chatgpt.com/docs/plugins) i [format pakietu OpenAI](https://developers.openai.com/plugins/build/plugins).
+The [repository marketplace](../.agents/plugins/marketplace.json) lists the [sHoHop plugin](../plugins/shohop/plugin.json) and its [MCP configuration](../plugins/shohop/mcp.json).
+In a Codex CLI version that supports local marketplaces, open this repository, enter `/plugins`, select `shohop` from `shohop-local`, install it and start a new session.
+Cloning the repository leaves the plugin inactive. See the [Codex plugin guide](https://learn.chatgpt.com/docs/plugins) and [OpenAI plugin format](https://developers.openai.com/plugins/build/plugins).
 
 ### Claude Code
 
-Uruchom w drugim terminalu z katalogu głównego projektu. Parametr `--strict-mcp-config` wybiera wyłącznie wskazane serwery MCP na potrzeby tej sesji.
+Run this command from the repository root in a second terminal. The strict option limits the session to the supplied MCP configuration.
 
 ```sh
 claude --strict-mcp-config --mcp-config ./plugins/shohop/.mcp.json
 ```
 
-Wpisz `/mcp`, aby sprawdzić połączenie z `shohop`. [Plik dla Claude Code](../plugins/shohop/.mcp.json) ma typ `http`. Przenośny pakiet Codex używa typu `streamable-http`. Zobacz [konfigurację MCP](https://code.claude.com/docs/en/mcp) i [parametry klienta](https://code.claude.com/docs/en/cli-reference).
+Enter `/mcp` to check the connection to `shohop`.
+The [Claude Code configuration](../plugins/shohop/.mcp.json) uses `http`. The Codex package uses `streamable-http`.
+See [Claude Code MCP setup](https://code.claude.com/docs/en/mcp) and the [CLI reference](https://code.claude.com/docs/en/cli-reference).
 
-## Co sprawdzić podczas pokazu
+## Tools and results
 
-| Narzędzie | Przykładowe argumenty | Jak czytać wynik |
+The examples use Polish queries. Each tool returns a text summary and a `structuredContent` object.
+
+| Tool | Example arguments | How to interpret the result |
 | --- | --- | --- |
-| `check_offer` | `{"text":"Zapłać poza platformą, masz tylko 10 minut."}` | Serwer lokalnie wykrywa sygnały ryzyka. Brak sygnału nie potwierdza uczciwości sprzedawcy. |
-| `find_gifts` | `{"query":"Niebieskie słuchawki Sony WH-CH720N do 400 zł"}` | Do pięciu ofert z linkami i datą odczytu. Kwoty w JSON są w groszach. Brak kosztu dostawy oznacza niewiadomą. Ocena dotyczy produktu. |
-| `find_events` | `{"query":"Open'er Festival","city":"Gdynia"}` | Do pięciu publicznych źródeł. Bez miasta narzędzie poprosi o uzupełnienie. Informacja o wydarzeniu nie potwierdza ważności biletu. |
+| `check_offer` | `{"text":"Zapłać poza platformą, masz tylko 10 minut."}` | Local rules flag risk signals. An empty list of signals cannot establish the seller’s identity or trustworthiness. |
+| `find_gifts` | `{"query":"Niebieskie słuchawki Sony WH-CH720N do 400 zł"}` | Up to five offers with source links and observation dates. Amounts use the smallest Polish currency unit (100 groszy = 1 zł). Missing shipping costs are unknown. Ratings refer to the product. |
+| `find_events` | `{"query":"Open'er Festival","city":"Gdynia"}` | Up to five public sources. Omitting the city prompts a clarification. An event listing cannot validate a ticket. |
 
-Odpowiedź zawiera podsumowanie tekstowe i dane w `structuredContent`. Status `ok` oznacza znalezione wyniki, `review` wymaga sprawdzenia lub doprecyzowania, `blocked` wskazuje ryzyko lub niedozwolone żądanie, a `unavailable` oznacza niedostępność usługi albo wykorzystanie limitu.
+The `status` field indicates whether results were found (`ok`), more information or review is needed (`review`),
+a risk or disallowed request was detected (`blocked`), or the service or quota is unavailable (`unavailable`).
 
-## Dane i koszty
+## Privacy and cost
 
-- Używaj przykładów bez danych osobowych. Klient czatu może wysłać rozmowę do swojego modelu, zanim wywoła narzędzie. Sam serwer wykonuje `check_offer` lokalnie, bez wywołania modelu.
-- Wyszukiwania mogą zużywać budżet serwera. Po lokalnych filtrach `find_gifts` przekazuje treść zapytania do analizy przez Claude. Do wyszukiwarki produktów może trafić zweryfikowana nazwa produktu. Wyszukiwarka wydarzeń dostaje nazwę i miasto. Konfiguracja klienta nie zawiera kluczy. Bez konfiguracji dostawcy wyszukiwanie może być niedostępne.
-- Dwa wyszukiwania mają wspólny limit 20 wywołań w ciągu 60 sekund na proces. Obejmuje także próby odrzucone przez doradcę. Po jego wyczerpaniu `check_offer` nadal działa.
-- Serwer nie tworzy sesji sklepu dla MCP. Narzędzia nie odczytują portfela, nie kupują, nie przekazują kart ani nie rezerwują biletów. Adres lokalny nie wymaga logowania. Nie wystawiaj portu publicznie.
+- Use fictional examples without personal information. A chat client may send the conversation to its model before calling a tool. The sHoHop server runs `check_offer` locally.
+- With Claude configured, `find_gifts` sends the query for analysis after local checks. Product search may receive a screened product name. Event search may receive the event name and city. These calls can incur charges. The client configuration contains no API keys.
+- MCP uses the server’s startup configuration. A key entered in the web app applies only to that browser session. Without a server key, MCP uses the local analyzer and some searches may be unavailable or limited to saved results.
+- The two search tools share a limit of 20 calls per rolling 60 seconds per server process, including requests the advisor rejects. The limit does not apply to `check_offer`.
+- MCP requests create no shopping session. The tools cannot read a wallet, make purchases, transfer cards or reserve tickets.
 
-## Weryfikacja bez klienta
+## Verify without a client
 
-Poniższe testy używają atrap dostawców, bazy w pamięci i osobnego portu lokalnego. Nie wymagają działającej aplikacji ani klucza.
+The [advisor](../tests/unit/advisor.test.ts) and [MCP](../tests/unit/mcp.test.ts) tests use simulated providers. The HTTP tests run on a separate loopback port with in-memory SQLite.
+After `npm ci`, run them without starting the app or configuring a key.
 
 ```sh
 node --test tests/unit/advisor.test.ts tests/unit/mcp.test.ts
 ```
 
-Aby sprawdzić działający serwer bez wywoływania wyszukiwania, pobierz listę narzędzi. Oczekiwane są trzy pozycje z tabeli. Otwarcie adresu w przeglądarce zwróci HTTP 405, ponieważ serwer przyjmuje wyłącznie POST.
+To list the three tools on a running server without invoking a search, use the following command in a POSIX shell.
+The endpoint accepts POST only. Opening it in a browser sends GET and returns HTTP 405.
 
 ```sh
 curl -sS http://127.0.0.1:3217/mcp \
@@ -56,3 +85,5 @@ curl -sS http://127.0.0.1:3217/mcp \
   -H 'MCP-Protocol-Version: 2025-11-25' \
   --data '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
+
+[Integration icon sources and licensing](mcp-logos.md)
