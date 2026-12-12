@@ -105,7 +105,8 @@ function fits(query: string, product: WebOffer, label: string) {
 }
 
 const merchants = ['Komputronik', 'MediaMarkt', 'IKEA', 'Empik', 'Media Expert', 'RTV EURO AGD',
-  'x-kom', 'Decathlon', '4F', 'Nike', 'zooplus', 'JBL', 'Sony Centre', 'Thule', 'Czytio.pl', 'Alsen'];
+  'x-kom', 'Decathlon', '4F', 'Nike', 'zooplus', 'JBL', 'Sony Centre', 'Thule', 'Czytio.pl', 'Alsen',
+  'ABCfitness', 'Skisport', 'Sportano'];
 type Selection = {
   stores?: string[] | undefined; limitGrosz?: number | undefined; signal?: AbortSignal | undefined;
   delivery?: 'any' | 'known' | 'free';
@@ -128,10 +129,10 @@ export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
       const url = productUrl(hit.url);
       if (!url || !hosts.has(url.hostname) || selected.has(url.href)) continue;
       const count = perShop.get(url.hostname) ?? 0;
-      if (count > 1) continue;
+      if (count >= 4) continue;
       selected.set(url.href, hit.title);
       perShop.set(url.hostname, count + 1);
-      if (selected.size === 7) break;
+      if (selected.size === 15) break;
     }
     const now = Date.now();
     for (const [k, item] of cache) if (now >= item.expires) cache.delete(k);
@@ -161,7 +162,7 @@ export function webProducts(search: PublicSearch, get = webOffer): WebFinder {
       const offers = group.map(row => row.offer).filter((o, i, all) => all.findIndex(x => x.store === o.store) === i);
       const item = book.remember(title, brand, offers);
       if (item) items.push(item);
-      if (items.length === 5) break;
+      if (items.length === 30) break;
     }
     const best = items[0]?.offers[0];
     if (!best) return;

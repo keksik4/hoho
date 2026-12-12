@@ -1,4 +1,6 @@
 import { InspectorInvite } from './SafetyLine.tsx'
+import { CircleHelp } from 'lucide-react'
+import { useGiftGuide } from './GiftGuide.tsx'
 import { language, subscribeLanguage, t } from './i18n.ts'
 import { LanguageToggle } from './LanguageToggle.tsx'
 import { useSyncExternalStore, lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
@@ -57,6 +59,7 @@ export function App() {
     { value: 'verify', label: t('Bilety', 'Tickets'), icon: <ScanLine /> },
   ] as const
   const [example, setExample] = useState<Stop | undefined>(currentExample)
+  const guide = useGiftGuide()
   const [mode, setMode] = useState<Mode>('assist')
   const [productId, setProductId] = useState('headphones')
   const [itemId, setItemId] = useState('G200')
@@ -281,7 +284,7 @@ export function App() {
   const photo = featured ? <ProductPhoto product={featured} item={operation.focusItem} deal={deal} /> : undefined
   const dashboard = !!operation.family.active
   const guest = people[operation.family.slots.length ? operation.family.person : operation.focusItem?.suggestion?.personIndex ?? 0]
-  const inlineWallet = !receipt && (!!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer')
+  const inlineWallet = !receipt && (!!example || mode === 'transfer' || operation.result?.evidence.action === 'transfer')
   const awaitingIdea = !example && mode === 'assist' && !operation.result && !operation.error && !previewing
   const view = findingTickets ? 'events' : purchasing || showModels ? 'product' : dashboard ? 'results' : awaitingIdea && !operation.family.slots.length ? 'front'
     : !example && (operation.result?.catalog || operation.result?.references?.length) ? 'results' : 'task'
@@ -351,6 +354,14 @@ export function App() {
                 <Settings2 />{t('Ustawienia', 'Settings')}
               </button>
               <LanguageToggle />
+              <button type="button" disabled={!canStart || writing} onClick={() => {
+                if (example || mode !== 'assist' || operation.result || previewing) navigate()
+                setInside(false)
+                guide.restart()
+                window.scrollTo({ top: 0, behavior: 'instant' })
+              }}>
+                <CircleHelp />{t('Samouczek', 'Gift guide')}
+              </button>
               <Fullscreen expanded />
               <span className="lab-label">{t('Narzędzia testowe', 'Test tools')}</span>
               {examples.map(({ value, label, icon }) =>
@@ -392,7 +403,7 @@ export function App() {
                         {findingTickets ? <Suspense fallback={<Busy>{t('Wczytuję wyszukiwarkę…', 'Loading event search…')}</Busy>}>
                           <EventSearch key={user} user={snapshot.wallet.user} winter={winter} paused={paused}
                             onProgress={setTicketProgress} onLock={setTicketLocked} />
-                        </Suspense> : <Trade selected={people} setSelected={setPeople} paused={paused} preferences={prefs} draft={draft} onDraft={editDraft} preview={preview} presenting={!!showId}
+                        </Suspense> : <Trade guide={!example && !previewing ? guide : undefined} selected={people} setSelected={setPeople} paused={paused} preferences={prefs} draft={draft} onDraft={editDraft} preview={preview} presenting={!!showId}
                           key={step + user + (example ?? '') + showId} snapshot={snapshot} step={step} guided={!!example}
                           operation={operation} {...fields} switchTo={load} navigate={navigate} onOriginalChange={setOriginal} />}
                       </section>

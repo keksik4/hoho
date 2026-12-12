@@ -3,6 +3,7 @@ import { animalTopics, positiveTopics } from '../shared/giftTopics.ts';
 import { check, money } from './checks.ts';
 import { catalogStores, categories, market, selection, type PriceBook } from './market.ts';
 import { rankForProfile } from './productFit.ts';
+import { deskFilter } from './deskFit.ts';
 import type { Refresh } from './public-prices.ts';
 import type { SearchIntent } from './routing.ts';
 import { byOfferPrice, mixedShippingNotice, shippingNotice, simulatedTotal as total } from '../shared/shipping.ts';
@@ -120,6 +121,9 @@ const categoryNoun: Partial<Record<SearchIntent['category'], RegExp>> = {
   speaker: /\b(?:glosnik(?:a|i|ow|iem|u)?|speakers?)\b/g,
   headphones: /\b(?:sluchawk[iae]|sluchawek|headphones?|earphones?)\b/g,
   backpack: /\b(?:backpacks?|plecak(?:i|a|u|ow|iem)?)\b/g,
+  desk: /\b(?:biurk[oau]|biurek|desks?)\b/g,
+  tv: /\b(?:telewizor(?:a|y|ow)?|televisions?|tv)\b/g,
+  skates: /\b(?:(?:lyzwo)?rol(?:ki|ek|kach|kami)|(?:inline )?skates?)\b/g,
   bike: /\b(?:rower(?:u|y|ow|em)?|bikes?|bicycles?)\b/g,
   shoes: /\b(?:buty|butow|obuwie|obuwia|shoes?)\b/g,
   toaster: /\b(?:toster(?:a|y|ow)?|toasters?)\b/g,
@@ -188,14 +192,56 @@ export function shoeFilter(request: string) {
 // the whole variant when specified, even if the classifier omitted it.
 function toasterFilter(request: string, input: string) {
   const part = /\b(?:pokryw|czesc|zamiennik|torb|bateri|tack|ruszt|galk|uszczelk)\w* (?:\w+ ){0,3}(?:do|na) (?:toster|philips|hd ?\d)/;
-  if (part.test(request)) return () => false;
+  if (part.test(request) || /\b(?:do kanapek|sandwich|grill)/.test(request)) return () => false;
   const maker = /\b(?:bosch|tefal|smeg|russell hobbs|zelmer|braun|beko|breville|kitchenaid|amica|delonghi|severin|raven|vesta)\b/.exec(request)?.[0];
   // Use the original slash to distinguish HD2581/90 from "HD2581 90 zł".
   const codes = [...input.matchAll(/\bhd[\s-]*(\d{4})(?:(?:\s*[/-]\s*)?(\d+)|\s+(\d{2})(?!\s*(?:z[łl]|pln|dni)))?\b/gi)]
     .map(([, model, suffix, spaced]) => 'hd' + model + (suffix || spaced ? ' ' + (suffix ?? spaced) : ''));
   const watts = /\b(\d{3,4}) ?w\b/.exec(request)?.[1];
+  const suffix = codes.length ? undefined : /\b(\d{4,5})[-/](\d{2})\b/.exec(input);
+  const two = /\b(?:dwi[ea]|dwoch|dwa|2|two) (?:krom|tost|szczelin|slice)/.test(request);
+  const tray = /\b(?:tack|szuflad|crumb tray)/.test(request);
   return (title: string, desc: string) =>
-    (!maker || has(title, maker)) && codes.every(code => has(title, code)) && (!watts || has(desc, watts + ' w'));
+    (!maker || has(title, maker)) && codes.every(code => has(title, code)) && (!watts || has(desc, watts + ' w'))
+    && (!suffix || has(title, suffix[1] + ' ' + suffix[2]))
+    && (!two || /\b(?:dwie szczeliny|dwa tosty)\b/.test(desc)) && (!tray || /\btack/.test(desc));
+}
+
+// Match only documented skate specifications. A model number such as 80
+// is neither a shoe size nor evidence for an 80 mm wheel.
+function skatesFilter(request: string, input: string) {
+  if (/\b(?:drukar|papier|paragon|mebl|krzes|waliz|kase fiskal|wrotk|roller skates|zamienn|do bram)/.test(request)
+    || /\b(?:kolk|kola|hamul|lozysk|ochraniacz)\w* (?:do|na) (?:lyzwo)?rol/.test(request)) return () => false;
+  const requirements: [RegExp, RegExp][] = [
+    [/\b(?:damsk|women|female|dla kobiet|dla pan\b)/, /\bdamsk|\bdla doroslych unisex/],
+    [/\b(?:mesk|men|male|dla mezczyzn|dla panow)/, /\bmesk|\bdla doroslych unisex/],
+    [/\b(?:dziec|junior|kids?|child)/, /\bdla dzieci\b/],
+    [/\b(?:dorosl|adult)/, /\bdla doroslych\b/],
+    [/\b(?:dziewcz|girl)/, /\bdla (?:dziewczynek|dzieci unisex)\b/],
+    [/\b(?:chlop|boy)/, /\bdla (?:chlopcow|dzieci unisex)\b/],
+    [/\b(?:regulowan|adjustable)/, /\bregulowane\b/],
+    [/\b(?:miejsk|urban|street|do miasta)/, /\burban\b/],
+    [/\b(?:fitness|rekreacyjn)/, /\b(?:fitness|rekreacyjne)\b/],
+    [/\b(?:szybk|speed)/, /\bszybkiej jazdy\b/],
+    [/\b(?:freeride|freeskate)\b/, /\bfreeride\b/],
+    [/\b(?:ochraniacz|protector)/, /\bochraniacz/],
+    [/\b(?:led|swiecac)/, /\bled\b/],
+    [/\balumini/, /\baluminiow/],
+  ];
+  const must = requirements.filter(([phrase]) => phrase.test(request));
+  const wheels = /\b(\d{2,3}) ?mm\b/.exec(request)?.[1];
+  const size = /\b(?:rozmiar\w*|rozm\.?|size|eu)\s*(?:eu\s*)?(\d{2}(?:[.,]5)?)\b/i.exec(input)?.[1];
+  return (item: CatalogItem, desc: string) => {
+    if (!must.every(([, attribute]) => attribute.test(desc))) return false;
+    if (wheels && !item.features.some(f => f.startsWith('Kółka ') && has(normalize(f), wheels + ' mm'))) return false;
+    if (!size) return true;
+    const wanted = Number(size.replace(',', '.'));
+    const variants = item.features.find(f => f.startsWith('Rozmiary '))?.slice(9).replaceAll(',', '.');
+    return !!variants?.split(' / ').some(variant => {
+      const [from, to = from] = variant.split('-').map(Number);
+      return from !== undefined && to !== undefined && wanted >= from && wanted <= to;
+    });
+  };
 }
 
 // The model may suggest a category and literal keywords. It cannot supply prices, IDs or URLs.
@@ -211,6 +257,10 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
   const named = /\b(?:marki|marka|firmy|producenta) (\w+)/.exec(request)?.[1];
   const shoes = category === 'shoes' ? shoeFilter(request) : undefined;
   const toaster = category === 'toaster' ? toasterFilter(request, input) : undefined;
+  const skates = category === 'skates' ? skatesFilter(request, input) : undefined;
+  const desk = category === 'desk' ? deskFilter(request, input, titles) : undefined;
+  const inches = category === 'tv' ? /\b(\d{2,3})\s*(?:["″”]|cal\p{L}*|inches?|inch\b)/iu.exec(input)?.[1] : undefined;
+  const panel = category === 'tv' ? /\b(neo qled|mini led|oled|qled|uled|led)\b/.exec(request)?.[1] : undefined;
   const color = shoes ? [] : colors.filter(word => (' ' + request).includes(' ' + word));
   const types = bikes.filter(pattern => pattern.test(request));
   const needs = petNeeds.filter(pattern => pattern.test(request));
@@ -227,7 +277,8 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
       (!term.includes(' ') && (toy.test(term) || petNeeds.some(type => type.test(term))))))
     .map(compact).filter(Boolean).slice(0, 10);
   const models = request.match(/\b(?=[a-z\d]*[a-z])(?=[a-z\d]*\d)[a-z\d]{3,}\b/g) ?? [];
-  const exact = [...new Set([...keys, ...models.filter(x => !/^\d+(?:zl(?:ot\w*)?|pln|dni)$/.test(x))])];
+  const exact = [...new Set([...keys, ...models.filter(x => !/^\d+(?:zl(?:ot\w*)?|pln|dni)$/.test(x))])]
+    .filter(term => !desk?.handled.has(term));
   const series = [...request.matchAll(/\b([a-z]{2,}) \d+(?: \d\b)?\b(?! (?:zl(?:ot\w*)?|pln)\b)/g)]
     .filter(match => numberedSeries.has(match[1]!)).map(match => match[0]);
   return (item: CatalogItem) => {
@@ -236,6 +287,14 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
     if (mentioned.length && !mentioned.some(p => has(title, p.title))) return false;
     const desc = normalize([item.title, ...item.features].join(' '));
     if (toaster && !toaster(title, desc)) return false;
+    if (skates && !skates(item, desc)) return false;
+    if (desk && !desk.matches(title, desc)) return false;
+    if (category === 'tv') {
+      if (/\b(?:uchwyt\w*|pilot\w*|kabel|kabl\w*|stojak\w*|szafk\w*|anten\w*|dekoder\w*|wieszak\w*)\b/.test(request)) return false;
+      if (inches && !has(desc, inches)) return false;
+      if (panel && !has(desc, panel)) return false;
+      if (/\b4k\b/.test(request) && !has(desc, '4k')) return false;
+    }
     if (!required.every(pattern => pattern.test(desc))) return false;
     if (adultBike && !/\b(?:dorosl|mesk|damsk)/.test(desc)) return false;
     if (named && !brand.length && !has(normalize(item.brand), named)) return false;
@@ -251,7 +310,8 @@ function predicate(request: string, { category, terms }: SearchIntent, input: st
     if (noAnc && !withoutAnc.test(desc)) return false;
     if (needsAnc && (!anc.test(desc) || withoutAnc.test(desc))) return false;
     if (wireless && !/\b(?:bluetooth|bezprzewodow\w*|wireless|tws|airpods)\b/.test(desc)) return false;
-    if (!series.every(term => has(title, term))) return false;
+    const seriesTitle = skates ? title.replace(/\bf i t\b/g, 'fit') : title;
+    if (!series.every(term => has(seriesTitle, term))) return false;
     const corpus = compact(item.brand + ' ' + desc);
     return exact.every(term => corpus.includes(term));
   };
@@ -336,12 +396,12 @@ export async function search(
   const inBudget = ranked.filter(p => limitGrosz === undefined || total(p.offers[0]!) <= limitGrosz);
   const sources = [...counted].map(([store, count]) => ({ store, count }));
   // Personal preferences are evaluated locally, after collecting public price readings.
-  const shown = (profile ? rankForProfile(inBudget, profile, request) : inBudget).slice(0, 6);
+  const shown = (profile ? rankForProfile(inBudget, profile, request) : inBudget).slice(0, 30);
   const best = shown[0]?.offers[0];
   const nearest = ranked[0]?.offers[0];
   const reason = best ? 'CATALOG_MATCH' : 'NO_MATCH';
   const signals: string[] = [];
-  if (best && category === 'shoes') {
+  if (best && (category === 'shoes' || category === 'skates')) {
     const guest = best.store === 'Nike' && best.shippingGrosz !== undefined ? 'Dostawa Nike dla gościa. ' : '';
     signals.push(guest + 'Rozmiar i dostępność sprawdź na stronie sklepu.');
   }

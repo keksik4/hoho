@@ -13,6 +13,7 @@ export const categories = {
   toaster: 'Toster do grzanek ze szczelinami na pieczywo',
   skates: 'Rolki do jazdy, łyżworolki, inline skates',
   desk: 'Biurko do pracy, do komputera lub gamingowe, desk',
+  tv: 'Telewizor, television, TV (nie uchwyt, pilot ani akcesoria)',
   pets: 'Akcesorium, przysmak lub zabawka dla psa albo kota', mug: 'Kubek', blanket: 'Koc', boardgame: 'Gra planszowa',
   bottle: 'Termos lub butelka', book: 'Książka',
 } as const;
@@ -28,6 +29,10 @@ export const shops: Readonly<Record<string, string>> = Object.freeze({
   'Empik': 'www.empik.com', 'Kaufland / SuperTechPL': 'www.kaufland.pl',
   'ERLI / Smartovo': 'erli.pl', 'Alsen': 'www.alsen.pl',
   'MediaMarkt / Morele': 'mediamarkt.pl', 'Komputronik': 'www.komputronik.pl',
+  'MediaMarkt / Action S.A. PL': 'mediamarkt.pl', 'MediaMarkt / Clatronic PL': 'mediamarkt.pl',
+  'MediaMarkt / Fast Poland': 'mediamarkt.pl', 'MediaMarkt / Max Elektro': 'mediamarkt.pl',
+  'MediaMarkt / Mirapol Next': 'mediamarkt.pl',
+  Sportano: 'sportano.pl', Skisport: 'skisport.pl', ABCfitness: 'www.abcfitness.pl',
   zooplus: 'www.zooplus.pl', Nike: 'www.nike.com', adidas: 'www.adidas.pl',
 });
 export const imageOrigins: readonly string[] = [
@@ -40,6 +45,7 @@ export const imageOrigins: readonly string[] = [
   'https://contents.mediadecathlon.com', 'https://a.allegroimg.com', 'https://www.busiboutique.com',
   'https://assets.bosecreative.com', 'https://elektroshop.com.pl', 'https://abfoto.pl',
   'https://galador.b-cdn.net', 'https://funtech.pl',
+  'https://sportano.pl', 'https://images.aktivcdn.dk', 'https://www.abcfitness.pl',
 ];
 const secureUrl = z.url({ protocol: /^https$/ }).refine(value => {
   const url = new URL(value);
@@ -72,7 +78,7 @@ const source = z.array(z.strictObject({
   id: z.string().regex(/^[a-z0-9_-]{1,60}$/), category: z.enum(categoryIds),
   title: z.string().min(1).max(190), brand: z.string().min(1).max(60), features: z.array(z.string().min(1)),
   offers: z.array(offerSchema).min(1).max(12),
-})).min(1).parse(['market', 'desks', 'sports-kitchen'].flatMap(name => {
+})).min(1).parse(['market', 'desks', 'sports-kitchen', 'backpacks', 'televisions'].flatMap(name => {
   const rows: unknown = JSON.parse(readFileSync(new URL('./data/' + name + '.json', import.meta.url), 'utf8'));
   if (!Array.isArray(rows)) throw new Error('Nieprawidłowa struktura katalogu: ' + name);
   return rows as unknown[];

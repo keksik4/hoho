@@ -63,6 +63,7 @@ function requestedProduct(input: string, model: Assessment) {
     if (/^(?:biurko|desk)$/.test(word)) return 'desk';
     if (/^(?:rolki|łyżworolki|inline skates|rollerblades)$/.test(word)) return 'skates';
     if (/^(?:toster|toaster)$/.test(word)) return 'toaster';
+    if (/^(?:tv|telewizor(?:y)?|televisions?)$/.test(word)) return 'tv';
   }
   if (model.productId === 'pets' && !petInterests(input).length && petInterests(input, true).length) return 'unknown';
   return model.productId;

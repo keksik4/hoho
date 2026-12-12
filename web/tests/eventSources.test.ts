@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import test, { beforeEach } from 'node:test'
-import { eventLimits, isEventUrl } from '../../shared/events.ts'
+import { eventLimits, eventTiming, isEventUrl } from '../../shared/events.ts'
 import { savedEventSources } from '../src/eventSources.ts'
 
 beforeEach(t => {
@@ -40,7 +40,7 @@ test('wyniki odpowiadają kategoriom i nie zastępują odsprzedaży ani nieznany
     ['Sport', 'Gliwice', 'WWE'], ['Festiwale', 'Gdynia', 'Open’er'],
   ] as const) {
     const results = search(event, city)
-    assert.equal(results.length, 1)
+    assert.equal(results.length, city === 'Wrocław' ? 2 : 1)
     assert.ok(results[0]?.title.startsWith(title))
   }
   for (const event of ['opener odsprzedaż', 'Opener 2028', 'Opener wyprzedany', 'FW-101', 'mecz', '!!!']) {
@@ -51,7 +51,7 @@ test('wyniki odpowiadają kategoriom i nie zastępują odsprzedaży ani nieznany
 })
 
 test('w zapisie z 12 grudnia są tylko unikalne, dozwolone strony z datą i miastem', () => {
-  const cities = ['Chorzów', 'Gdańsk', 'Gdynia', 'Gliwice', 'Katowice', 'Kraków',
+  const cities = ['Bydgoszcz', 'Chorzów', 'Gdańsk', 'Gdynia', 'Gliwice', 'Katowice', 'Koszalin', 'Kraków',
     'Łódź', 'Poznań', 'Warszawa', 'Wrocław', 'Zakopane']
   const urls = new Set<string>()
   for (const city of cities) {
@@ -62,14 +62,41 @@ test('w zapisie z 12 grudnia są tylko unikalne, dozwolone strony z datą i mias
       assert.deepEqual(Object.keys(item).sort(), ['title', 'url'])
       assert.equal(item.title.split(' · ')[1], city)
       assert.ok(item.title.length <= eventLimits.title && item.title.endsWith('2027'))
+      assert.equal(eventTiming(item.title), 'dated', item.title)
       assert.ok(isEventUrl(item.url), item.url)
       assert.ok(!urls.has(item.url))
       urls.add(item.url)
     }
   }
-  assert.equal(urls.size, 25)
+  // Sopot also lists the shared venue with Gdańsk. Łódź has more than five entries.
+  for (const city of ['Sopot', 'Łódź']) for (const item of search('sanah', city)) {
+    assert.equal(item.title.split(' · ')[1], city)
+    assert.equal(eventTiming(item.title), 'dated')
+    assert.ok(isEventUrl(item.url))
+    assert.ok(!urls.has(item.url))
+    urls.add(item.url)
+  }
+  assert.equal(urls.size, 41)
   assert.equal(search('wydarzenia').length, eventLimits.sources)
   assert.equal(search('ZORZA').length, eventLimits.sources)
+})
+
+test('sprawdzone koncerty obejmują konkretne miasta, dwie daty i składy B2B', () => {
+  const b2b = search('B2B', 'Warsaw')
+  assert.equal(b2b[0]?.url, 'https://ra.co/events/2601490')
+  assert.match(b2b[0]!.title, /9 sty 2027/)
+  assert.deepEqual(search('B2B', 'Poznań'), [])
+  assert.deepEqual(search('Dawid Podsiadło', 'Łódź'), [])
+  assert.deepEqual(search('sanah 2026', 'Kraków'), [])
+  assert.match(search('sanah', 'Krakowie')[0]!.title, /4 lip 2027/)
+  const sopot = search('sanah', 'Sopocie')
+  assert.equal(sopot.length, 2)
+  assert.notEqual(sopot[0]!.url, sopot[1]!.url)
+  assert.deepEqual(sopot, search('sanah', 'Trójmiasto'))
+  assert.equal(search('Sting', 'Sopot')[0]?.url, search('Sting', 'Gdańsk')[0]?.url)
+  assert.match(search('Sobel', 'Trójmieście')[0]!.title, /13 lis 2027/)
+  assert.equal(search('Dire Straits Legacy', 'Bydgoszczy').length, 1)
+  assert.equal(search('Archive', 'Poznaniu').length, 1)
 })
 
 test('ostatni dzień wydarzenia upływa o północy w Warszawie latem i zimą', t => {

@@ -11,6 +11,9 @@ type Page = { canonical: string; meta: Map<string, string>; rows: Fields[] };
 const maxBytes = 3 * 1024 * 1024;
 const blocked = new Map<string, number>();
 const productPaths: Record<string, RegExp> = {
+  'sportano.pl': /^\/p\/\d{3,10}\/[a-z0-9-]{4,190}$/,
+  'skisport.pl': /^\/[a-z0-9-]{6,190}-\d{4,9}$/,
+  'www.abcfitness.pl': /^\/(?:[a-z0-9-]+-c\d+\/){1,5}[a-z0-9-]{6,190}-p\d{3,9}$/,
   'mediamarkt.pl': /^\/pl\/product\/_[\w-]+-\d{6,10}\.html$/,
   'www.komputronik.pl': /^\/product\/\d+\/[\w-]+\.html$/,
   'www.ikea.com': /^\/pl\/pl\/p\/[\w-]+-\d{8}\/$/,

@@ -2,7 +2,7 @@ import { serverText, t } from './i18n.ts'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import {
-  ArrowRight, ChevronLeft, ChevronRight, Gift, LoaderCircle, SearchX, Star, Ticket, ZoomIn, ZoomOut,
+  ArrowRight, ChevronLeft, ChevronRight, Gift, LoaderCircle, SearchX, Star, Ticket, ZoomIn, ZoomOut, BadgeCheck, Plus,
 } from 'lucide-react'
 import type { CatalogItem, CatalogOffer, CatalogSearch, GiftUse } from '../../shared/shop.ts'
 import { byOfferPrice, simulatedTotal as total } from '../../shared/shipping.ts'
@@ -268,8 +268,11 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
   const id = useId()
   const list = useRef<HTMLOListElement>(null)
   const [{ start, shown }, setRange] = useState({ start: 0, shown: 1 })
-  const items = catalog.items
+  const [cap, setCap] = useState(catalog.ideas ? 3 : 4)
+  const pendingStart = useRef<number | null>(null)
+  const items = catalog.items.slice(0, cap)
   const count = items.length
+  const more = catalog.items.length > count
 
   useLayoutEffect(() => {
     const node = list.current!
@@ -304,6 +307,21 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
     node.scrollTo({ left, behavior: still() ? 'instant' : 'smooth' })
   }
 
+  function expand() {
+    pendingStart.current = count
+    setCap(catalog.ideas ? count + 3 : catalog.items.length)
+  }
+  useLayoutEffect(() => {
+    if (pendingStart.current === null) return
+    const node = list.current!
+    const child = node.children[pendingStart.current] as HTMLElement | undefined
+    pendingStart.current = null
+    if (!child) return
+    node.scrollTo({ left: node.scrollLeft + child.getBoundingClientRect().left - node.getBoundingClientRect().left,
+      behavior: still() ? 'instant' : 'smooth' })
+    node.focus({ preventScroll: true })
+  }, [count])
+
   function key(event: KeyboardEvent<HTMLElement>) {
     if (!maximum || event.altKey || event.ctrlKey || event.metaKey || (event.target as Element).closest('dialog')) return
     const to = event.key === 'ArrowLeft' ? start - 1 : event.key === 'ArrowRight' ? start + 1
@@ -316,6 +334,14 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
 
   return (
     <section className="catalog-results" aria-label={t('Produkty', 'Products')} aria-roledescription={maximum > 0 ? t('karuzela', 'carousel') : undefined} onKeyDown={key}>
+      {count > 1 && <div className="catalog-selection">
+        <span aria-live="polite">{start === 0 ? <><BadgeCheck aria-hidden />{t('Mój wybór', 'Top pick')}</>
+          : <button type="button" onClick={() => move(0)}><ChevronLeft aria-hidden />{t('Mój wybór', 'Top pick')}</button>}</span>
+        {more ? <button className="catalog-expand" type="button" aria-controls={id} onClick={expand}>
+          <Plus aria-hidden />{catalog.ideas ? t('Więcej pomysłów', 'Show more ideas') :
+            t('Pokaż wszystkie', 'View all') + ' (' + catalog.items.length + ')'}
+        </button> : <small>{t('Porównaj', 'Compare')} · {count}</small>}
+      </div>}
       <ol className="catalog-strip" id={id} ref={list} data-count={count} data-ideas={items.some(item => item.suggestion) || undefined}
         tabIndex={maximum > 0 ? 0 : -1}
         aria-label={t('Wyniki wyszukiwania', 'Search results')}>
@@ -342,7 +368,7 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
           <button type="button" className="catalog-page" aria-label={t('Poprzedni produkt', 'Previous product')} aria-controls={id} aria-disabled={start === 0} onClick={() => move(start - 1)}>
             <ChevronLeft aria-hidden />
           </button>
-          <button type="button" className="catalog-page" aria-label={t('Następny produkt', 'Next product')} aria-controls={id} aria-disabled={end === count} onClick={() => move(start + 1)}>
+          <button type="button" className="catalog-page" aria-label={t('Następny produkt', 'Next product')} aria-controls={id} aria-disabled={end === count && !more} onClick={() => end === count && more ? expand() : move(start + 1)}>
             <ChevronRight aria-hidden />
           </button>
         </>}

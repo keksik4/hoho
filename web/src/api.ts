@@ -144,6 +144,7 @@ function isCatalogItem(v: unknown): v is CatalogItem {
 
 function isCatalog(v: unknown): v is CatalogSearch {
   return record(v) && amount(v.total) && list(v.items, isCatalogItem) && v.total >= v.items.length
+    && (v.ideas === undefined || typeof v.ideas === 'boolean')
     && (v.limitGrosz === undefined || amount(v.limitGrosz))
     && (v.maxDeliveryDays === undefined || (amount(v.maxDeliveryDays) && v.maxDeliveryDays > 0 && v.maxDeliveryDays <= 30))
     && (v.sources === undefined || (Array.isArray(v.sources)

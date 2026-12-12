@@ -32,13 +32,29 @@ test('model tostera rozpoznaje zapis skrócony, oddziela warianty, cechy i czę�
   assert.deepEqual(silver.items.map(item => item.id), ['philips-hd2516-90']);
   for (const message of [
     'Toster Philips HD2581/90 w sklepie internetowym', 'HD2511/90', 'HD 2511 / 90', 'HD2516/00',
-    'Toster HD2581/001', 'Czarny toster HD2581', 'Toster marki Bosch', 'Toster Tefal do 200 zł',
+    'Toster HD2581/001', 'Czarny toster HD2581', 'Toster marki Smeg', 'Toster Zelmer do 200 zł',
     'Pokrywa do tostera Philips HD2581', 'Toster na cztery kromki', 'Gofrownica Philips HD2581',
   ]) {
     const result = await find(message);
     assert.equal(result.total, 0, message);
     assert.deepEqual(result.sources, [], message);
   }
+});
+
+test('marka, wariant, kolor oraz potwierdzona moc dotyczą tego samego tostera', async () => {
+  const bosch = await find('Toster marki Bosch czerwony', { terms: ['Toster', 'Bosch'] });
+  assert.ok(bosch.items.length);
+  assert.ok(bosch.items.every(item => item.brand === 'Bosch' && item.features.includes('Czerwony')));
+  const tefal = await find('Toster Tefal do 200 zł', { limitGrosz: 20_000 });
+  assert.ok(tefal.items.length);
+  assert.ok(tefal.items.every(item => item.brand === 'Tefal'));
+  const power = await find('Czarny toster 870 W');
+  assert.ok(power.items.length);
+  assert.ok(power.items.every(item => item.features.includes('870 W')));
+  const exact = await find('Toster Russell Hobbs 23510-56');
+  assert.equal(exact.items.length, 1);
+  assert.match(exact.items[0]!.title, /23510-56/);
+  assert.equal((await find('Toster Russell Hobbs 23510-57')).total, 0);
 });
 
 test('liczniki źródeł dotyczą wybranego modelu także poniżej najtańszej ceny', async () => {
