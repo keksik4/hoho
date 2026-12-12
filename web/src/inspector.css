@@ -13,7 +13,23 @@
   font-size: 15px; color: var(--ink); line-height: 1.33; overflow-wrap: anywhere;
 }
 [data-inside="true"] .monitor { display: block; position: sticky; top: 16px }
+.monitor::before, .monitor::after { content: ''; pointer-events: none; position: absolute }
+.monitor::before {
+  inset: -7px -9px; border-radius: 17px;
+  background: linear-gradient(165deg, #fffffff5, #ffffffad 75%, #ffffff68);
+}
+.monitor::after {
+  --edge: var(--accent);
+  inset: 3px -9px 3px auto; width: 2px; border-radius: 4px;
+  background: linear-gradient(transparent, var(--edge) 11%, color-mix(in srgb, var(--edge) 35%, transparent) 73%, transparent);
+  opacity: .44;
+}
+.monitor.decision::after { --edge: var(--blue); right: auto; left: -9px }
+.monitor[data-busy=true]::after {
+  background-size: 100% 160%; animation: monitor-pulse 1.7s ease-in-out infinite alternate;
+}
 .monitor .monitor-body {
+  position: relative; z-index: 1;
   display: flex; flex-direction: column; gap: var(--gap-y); max-height: calc(100svh - var(--bar) - 48px);
   overflow: auto; scrollbar-color: var(--line) transparent; scrollbar-width: thin; padding: 3px 6px 6px 3px;
   background: none; border-radius: 0; animation: monitor-in .4s var(--ease) backwards;
@@ -30,7 +46,7 @@
 .monitor-wait, .monitor-note { display: flex; align-items: flex-start; gap: 7px; color: var(--body) }
 .monitor-note { font-size: .92em; font-weight: 540 }
 .monitor-wait svg, .monitor-note svg { flex: none; width: 1.15em; height: 1.15em; margin-top: .11em; color: var(--accent) }
-.monitor-wait svg, .monitor [data-status=active] .step-marker svg { animation: turn 1.1s linear infinite }
+.monitor-wait svg, .monitor [data-status=active][aria-current] .step-marker svg { animation: turn 1.1s linear infinite }
 
 .guard-summary {
   display: flex; gap: 8px; align-items: flex-start; border-radius: 14px; padding: 12px;
@@ -52,33 +68,52 @@
 .guard-list [data-status=block] > div > span, .monitor li[data-status=block] b { color: var(--tone); font-weight: 670 }
 .monitor .step-marker {
   display: grid; flex: none; place-items: center; border-radius: 50%; width: var(--dot); height: var(--dot);
-  color: var(--tone); background: var(--pale); animation: monitor-pop .4s var(--spring) backwards;
+  color: var(--tone); background: var(--pale); position: relative; animation: monitor-pop .32s var(--spring) backwards;
 }
 .monitor .step-marker svg { width: 65%; height: 65%; stroke-width: 2.5 }
-.monitor .store-preview { margin: 0; border-top: 1px solid var(--line); padding-top: 9px }
-.monitor-links, .monitor-ticket { border-top: 1px solid var(--line); padding-block: 4px }
-.monitor-ticket { display: grid; gap: 4px; padding-top: 10px; color: var(--body); font-size: .94em }
+.monitor .step-marker:not([data-marker=active])::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid currentColor;
+  border-top-color: transparent; opacity: 0; animation: monitor-ring .46s var(--ease);
+}
+.monitor .step-marker:not([data-marker=active]) svg { animation: monitor-pop .28s .29s var(--spring) backwards }
+.monitor .step-marker[data-marker=pass] svg path { stroke-dasharray: 26; animation: monitor-check .27s .34s var(--ease) backwards }
+.monitor-thinking { display: inline-flex; gap: 3px; align-items: center; vertical-align: middle; margin-left: 5px; color: var(--accent) }
+.monitor-thinking i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: monitor-think 1.05s ease-in-out infinite }
+.monitor-thinking i:nth-child(2) { animation-delay: .14s }
+.monitor-thinking i:nth-child(3) { animation-delay: .28s }
+.guard-detail { color: var(--ink); line-height: 1.3 }
+.guard-detail summary {
+  display: flex; align-items: flex-start; gap: 7px; padding: 8px; border-radius: 12px;
+  color: var(--tone); background: color-mix(in srgb,var(--pale) 75%,white); list-style: none;
+  transition: background .25s, transform .3s var(--spring);
+}
+.guard-detail summary:hover { background: var(--pale) }
+.guard-detail summary:active { transform: scale(.985) }
+.guard-detail summary::-webkit-details-marker { display: none }
+.guard-detail summary small, .guard-detail summary b, .guard-detail summary div span { display: block }
+.guard-detail summary small { font-size: .86em; font-weight: 635; margin-bottom: 2px }
+.guard-detail summary div span { font-size: .92em; margin-top: 2px }
+.guard-detail summary > svg { width: 15px; height: 15px; margin: 3px 0 0 auto; flex: none; transition: transform .33s var(--spring) }
+.guard-detail[open] summary > svg { transform: rotate(180deg) }
+.guard-detail > p, .guard-detail .guard-list { margin-top: 9px; font-size: .94em }
+.guard-detail > p { color: var(--body) }
+.guard-detail[open] { padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+.monitor .guard-detail .step-marker { width: 17px; height: 17px; margin-top: 2px; color: white; background: var(--tone) }
+.monitor-ticket { border-top: 1px solid var(--line); display: grid; gap: 4px; padding-top: 10px; color: var(--body); font-size: .94em }
 .monitor-ticket h3 { color: var(--ink) }
-.monitor-links summary { min-height: 37px; display: flex; align-items: center; gap: 7px; color: var(--accent); font-weight: 685; list-style: none }
-.monitor-links summary::-webkit-details-marker { display: none }
-.monitor-links summary:focus-visible, .monitor .trace-controls button:focus-visible { outline-offset: -2px }
-.monitor-links svg { width: 17px; height: 17px; flex: none }
-.monitor-links svg:last-child { margin-left: auto; transition: transform .33s var(--spring) }
-.monitor-links[open] svg:last-child { transform: rotate(180deg) }
-.monitor-links .supplier { font-size: .94em; background: transparent; padding: 8px 0; animation: monitor-in .3s var(--ease) backwards }
-.monitor-links .supplier + .supplier { border-top: 1px solid var(--line) }
-.monitor-links .supplier .merchant { min-width: 0; font-size: inherit; gap: 6px }
-.monitor-links .supplier[data-selected=true] { color: var(--accent) }
-.monitor-links .supplier > span { display: block; color: var(--body); margin-top: 3px }
-
+.monitor .trace-controls button:focus-visible { outline-offset: -2px }
+.monitor .step-name { display: grid; align-items: baseline; grid-template-columns: minmax(0,1fr) max-content; column-gap: 5px }
+.monitor .step-name small { font-size: 12px; color: var(--body); font-weight: 550 }
+.monitor .stream li > div { flex: 1; min-width: 0 }
+.monitor .stream li[aria-current] { border-radius: 12px; animation: monitor-in .38s var(--ease), monitor-flash 1.2s ease-out }
+@keyframes monitor-flash { from { background: var(--pale) } }
 .monitor .monitor-body > .progress-log { display: flex; flex-direction: column; gap: 8px; min-height: 118px; flex: 0 1 auto }
 .monitor .trace-controls { min-height: 32px; font-size: 13px; font-weight: 580; color: var(--body); font-variant-numeric: tabular-nums }
 .monitor .trace-controls button { border-radius: 10px; background: var(--muted); min-height: 32px; padding-inline: 9px; font-size: 13px; font-weight: 675; color: var(--accent); gap: 5px }
 .monitor .trace-controls button:hover { color: white; background: var(--accent) }
 .monitor .trace-controls button svg { width: 15px; height: 15px; transition: transform .44s var(--spring) }
 .monitor .trace-controls button:hover svg { transform: rotate(-24deg) }
-.monitor-live { display: flex; align-items: center; gap: 7px; color: var(--accent) }
-.monitor-live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: monitor-beat 1.4s infinite }
+.monitor-live { color: var(--accent) }
 .monitor .stream { overflow-y: auto; overflow-x: clip; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain }
 .monitor .stream li { padding: 2px 3px var(--gap-y) 0; animation: monitor-in .32s var(--ease) backwards }
 .monitor .stream li:last-child { padding-bottom: 4px }
@@ -91,15 +126,28 @@
 @keyframes monitor-in { from { opacity: 0; transform: translateY(7px) } }
 @keyframes monitor-pop { from { opacity: 0; transform: scale(.3) } }
 @keyframes monitor-extend { from { transform: scaleY(0) } }
-@keyframes monitor-beat { 0%,100% { opacity: .58; transform: scale(.82) } 48% { opacity: 1; transform: scale(1.15) } }
+@keyframes monitor-think { 0%,62%,100% { opacity: .42; transform: scale(.85) } 31% { opacity: 1; transform: translateY(-3px) scale(1.2) } }
+@keyframes monitor-pulse { from { opacity: .26; background-position: 0 100% } to { opacity: .85; background-position: 0 0 } }
+@keyframes monitor-check { from { stroke-dashoffset: 26 } to { stroke-dashoffset: 0 } }
+@keyframes monitor-ring { from { opacity: 1; transform: rotate(0) } 70% { opacity: .9 } to { opacity: 0; transform: rotate(300deg) } }
+.monitor[data-paused=true], .monitor[data-paused=true] *, .monitor[data-paused=true] *::before,
+.monitor[data-paused=true]::after { animation: none !important; transition: none !important }
+
+@media (max-width: 1023px) {
+  .monitor::before { inset-inline: -4px }
+  .monitor::after { right: -4px }
+  .monitor.decision::after { left: -4px }
+}
 
 @container monitor (max-width: 267px) {
   .monitor-body { --dot: 21px; font-size: 14px; --gap-y: 10px }
   .guard-summary { padding: 10px 9px; gap: 6px }
   .guard-summary svg { width: 16px; height: 16px }
-  .monitor .trace-controls button { padding-inline: 6px; font-size: 12px }
-  .monitor .store-preview-product { padding: 9px; gap: 7px }
-  .monitor .store-preview-head { flex-wrap: wrap }
+  .monitor .trace-controls { flex-wrap: wrap; gap: 4px; font-size: 12px }
+  .monitor .trace-controls button { padding-inline: 5px; font-size: 12px }
+  .monitor .trace-controls button svg { width: 13px; height: 13px }
+  .guard-detail summary { padding: 6px 5px; gap: 5px }
+  .guard-detail summary > svg { width: 13px; height: 13px }
 }
 @media (max-width: 879px) {
   [data-inside="true"] .bench { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px }
@@ -108,6 +156,7 @@
   .app[data-inside=true] .monitor .monitor-body { max-height: clamp(166px,32svh,278px); gap: 10px; padding-inline: 3px }
   .monitor h2 { font-size: 20px }
   .monitor .trace-controls button { min-height: 36px }
+  .monitor .stream { overscroll-behavior: auto }
 }
 @media (max-width: 600px) {
   [data-inside="true"] .bench { display: flex; flex-direction: column; gap: 10px }
@@ -115,5 +164,6 @@
   [data-inside="true"] .user-view { order: 2 }
   [data-inside="true"] .sources { order: 3 }
   [data-inside="true"] .decision { order: 1 }
-  .monitor .monitor-body { border-block: 1px solid var(--line); padding-block: 11px }
+  .monitor .monitor-body { padding-block: 11px }
+  .monitor::before { inset: 0 -4px }
 }

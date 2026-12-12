@@ -1,7 +1,11 @@
-import type { Check, Result } from '../../shared/shop.ts'
+import type { CatalogItem, CatalogOffer, Deal, Result } from '../../shared/shop.ts'
 import type { TraceStep } from '../../shared/trace.ts'
 
-export type Step = Pick<TraceStep, 'label' | 'value' | 'status'>
+import { deliveryUnknown } from '../../shared/shipping.ts'
+import { paymentNames } from './checkout.ts'
+import { pln } from './logic.ts'
+
+export type Step = Pick<TraceStep, 'label' | 'value' | 'status'> & { source?: TraceStep['source'] }
 const priority = { active: 0, pass: 1, warn: 2, block: 3 }
 
 function checksOf(result?: Result) {
@@ -9,7 +13,7 @@ function checksOf(result?: Result) {
 }
 
 // Keep the evidence, without internal identifiers, revision numbers or card codes.
-function readable({ label, value, status }: Check): Step {
+function readable({ label, value, status, source }: Step): Step {
   if (label === 'Podpis Ed25519') label = 'Podpis wystawcy'
   if (label === 'Oferta / wstęp') label = 'Cena w ofercie / wstęp'
   if (label === 'Wersja dokumentu') {
@@ -19,8 +23,12 @@ function readable({ label, value, status }: Check): Step {
   if (label === 'Twoja karta' && status === 'pass') value = 'Potwierdzono dostęp'
   if (label === 'Twój dostęp' && status === 'pass') value = 'Poprzednia karta wygasła'
   if (label === 'Odbiorca') value = value.replace(/ · wersja \d+$/i, '')
-  if (label === 'Zamówienie') value = value.replace(/^.+? · /, '')
-  return { label, value, status }
+  if (label === 'Zamówienie') value = value.split(' · ').slice(1).join(' · ')
+  if (label === 'Symulacja promocji') value = value.replace(/ · .+ · /, ' · ')
+  if (source === 'wallet' && value.startsWith('Zmienione wpisy')) value = ''
+  if (label === 'Wpis na liście sprawdzonych') label = 'Dodano do sprawdzonych'
+  if (label === 'Sesja') label = 'Dostęp do konta'
+  return { label, value, status, source }
 }
 
 export function securityChecks(result: Result): Step[] {
@@ -46,7 +54,7 @@ export function protection(result: Result): Step {
     case 'TRANSFERRED': return { status, label: 'Karta przekazana', value: '' }
     case 'CANCELLED': return { status: 'warn', label: 'Anulowano', value: unchanged }
     case 'REGISTRY_MATCH': return { status, label: 'Wejściówka potwierdzona', value: 'Sprawdzenie nie przenosi prawa do wejścia.' }
-    case 'UNVERIFIED_SELLER': return { status, label: 'Nie kupuj tej wejściówki', value: 'Nie potwierdzono prawa do wejścia.' }
+    case 'UNVERIFIED_SELLER': return { status, label: 'Oferta odrzucona', value: 'Nie potwierdzono prawa do wejścia.' }
     case 'TERMS_CHANGED': return { status, label: 'Zmiana warunków', value: result.explanation }
     case 'OVER_BUDGET': return { status, label: 'Cena przekracza limit', value: unchanged }
     default: return { status, label: status === 'block' ? 'Zatrzymano' : status === 'warn' ? 'Sprawdź szczegóły' : 'Potwierdzono',
@@ -54,58 +62,55 @@ export function protection(result: Result): Step {
   }
 }
 
-// The right column follows the original order. Fold adjacent checks of the
-// same kind into one step. The left column keeps their individual outcomes.
-function stage({ label, value, status }: Step): Step {
-  if (/^(Podpis |Wersja dokumentu|Uprawnienia|Źródło|Wejściówka)/.test(label)) label = 'Sprawdzenie dokumentu'
-  else if (/^(Oceny · |Opinie · )/.test(label)) label = 'Porównanie opinii'
-  else if (label.startsWith('Karta ')) label = 'Dopasowanie karty'
-  else if (label === 'Twoja karta' || label === 'Twój dostęp') label = 'Dostęp do karty'
-  else if (label === 'Oferta / wstęp' || label === 'Wstęp do strefy') label = 'Koszt wejścia'
-  else if (label === 'Symulacja promocji') label = 'Termin promocji'
-  else if (label === 'Zamówienie') label = 'Potwierdzenie zamówienia'
-  else if (label === 'Wariant' || label === 'Kategoria' || label === 'Ceny' || label === 'Porównane sklepy'
-    || label === 'Osoby z dopasowaniem' || label === 'Źródła' || label === 'Opinie' || value.includes('dostawa')
-    || value.startsWith('Dostawa ')) return { label, value, status }
-  return { label, value: '', status }
+// A displayed receipt is evidence of a simulated payment. A proposal is not.
+function payment(result?: Result): Step | undefined {
+  const receipt = result?.receipt
+  if (result?.evidence.reason !== 'PURCHASED' || !receipt?.simulated) return
+  const { gift, method } = receipt
+  const value = paymentNames[method] + ' · ' + pln(gift?.dueGrosz && method !== 'gift' ? gift.dueGrosz : receipt.totalGrosz)
+  return { label: 'Płatność w symulacji', source: 'wallet', status: 'pass',
+    value: gift && method !== 'gift' ? 'Karta ' + pln(gift.appliedGrosz) + ' + ' + value : value }
 }
 
-function append(items: Step[], step: Step) {
-  const last = items.at(-1)
-  if (last && last.label === step.label && last.value === step.value) {
-    if (priority[step.status] > priority[last.status]) last.status = step.status
-  } else items.push(step)
+// Replay only the current run. Never splice in a previous search or infer
+// a missing event from how long a request has been running.
+export function traceSteps(entries: TraceStep[], result?: Result): Step[] {
+  const items = entries.map(readable)
+  const last = entries.at(-1)
+  if (last?.phase === 'finish' && last.source === 'wallet' && last.status === 'pass' && last.action === 'confirm') {
+    const paid = payment(result)
+    if (paid && !items.some(s => s.label.startsWith('Płatność'))) items[items.length - 1] = paid
+  }
+  return items
 }
 
 export function responseSteps(result: Result): Step[] {
-  const items: Step[] = []
-  for (const check of checksOf(result)) append(items, stage(check))
+  const items = checksOf(result).map(readable)
+  const paid = payment(result)
+  if (paid && !items.some(s => s.label.startsWith('Płatność'))) items.push(paid)
   if (result.catalog) items.push({ label: result.catalog.total ? 'Znaleziono produkty' : 'Brak dopasowań',
     value: result.catalog.total ? 'Wyniki · ' + result.catalog.total : '', status: result.catalog.total ? 'pass' : 'warn' })
   if (!items.length) items.push(protection(result))
   return items
 }
 
-export function traceSteps(entries: TraceStep[]): Step[] {
-  const items: Step[] = []
-  for (const item of entries) {
-    const { status, label, value } = item
-    if (item.phase === 'finish') {
-      // A wallet finish includes a database write count, not a user-facing action.
-      append(items, { label: label === 'Wpis na liście sprawdzonych' ? 'Dodano do sprawdzonych' : label,
-        value: item.source === 'wallet' ? '' : value, status })
-    } else if (item.phase === 'start') {
-      append(items, { label: 'Sprawdzenie dostępu', value: '', status })
-    } else if (item.source === 'model' && label === 'Rozpoznano') {
-      if (items.at(-1)?.status === 'active') items.pop()
-      append(items, { label: 'Cel prośby', value, status })
-    } else if (item.source === 'store') {
-      const previous = items.at(-1)
-      if (previous?.label === 'Porównanie ofert') {
-        previous.value += ' · ' + label
-        if (priority[status] > priority[previous.status]) previous.status = status
-      } else items.push({ label: 'Porównanie ofert', value: label, status })
-    } else append(items, stage(item))
-  }
-  return items
+// Restrict the browser to the quoted deal during checkout. No guessed
+// links, cross-product photos or invented shipping for unknown fulfilment.
+function listing(d: Deal): CatalogOffer[] {
+  if (!d.checkedAt || !d.url || d.safety?.status === 'blocked') return []
+  return [{ store: d.merchant, priceGrosz: d.baseGrosz, url: d.url, checkedAt: d.checkedAt,
+    imageUrl: d.imageUrl, rating: d.rating, safety: d.safety,
+    ...(!deliveryUnknown(d) && { shippingGrosz: d.shippingGrosz }) }]
+}
+
+export function previewItem(result?: Result, focus?: CatalogItem): CatalogItem | undefined {
+  const { product, proposal, receipt, catalog } = result ?? {}
+  if (catalog) return catalog.items.find(item => item.id === focus?.id) ?? catalog.items[0]
+  if (!product) return focus
+  const selected = proposal?.deal ?? (receipt && product.deals.find(d =>
+    d.merchant === receipt.merchant && d.url === receipt.url && d.totalGrosz === receipt.totalGrosz))
+  const offers = selected ? listing(selected) : receipt ? [] : product.deals.flatMap(listing)
+  if (!offers.length) return
+  const original = focus?.id === product.id && focus.title === product.title ? focus : undefined
+  return { ...(original ?? { category: '', brand: '', features: [] }), id: product.id, title: product.title, offers }
 }
