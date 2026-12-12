@@ -96,6 +96,7 @@ test('HTTP odrzuca obce źródło, nieznane pola i stary identyfikator sesji', a
     body: JSON.stringify(data),
   });
   assert.equal((await post('agent', verify('suspect'), 'https://other.invalid')).status, 403);
+  assert.equal((await post('agent', verify('suspect'), 'http://127.0.0.1:1')).status, 403);
   assert.equal((await post('agent', { ...verify('suspect'), user: 'leo' })).status, 400);
   assert.equal((await post('session', { user: 'leo' })).status, 400);
   const switched = await post('session', { user: 'ola' });
