@@ -7,8 +7,8 @@ import './agent-connect.css'
 const apps = { codex: 'Codex', claude: 'Claude Code', cursor: 'Cursor', vscode: 'VS Code', openai: 'ChatGPT' }
 type Client = keyof typeof apps
 const clients = Object.keys(apps) as Client[]
-const endpoint = 'http://127.0.0.1:3217/mcp'
-const sample = 'Zapłać poza platformą, masz tylko 10 minut.'
+const endpoint = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(location.origin)
+  ? location.origin + '/mcp' : 'http://127.0.0.1:3217/mcp'
 
 function mark(app: Client) {
   return <img key={app} src={'/marks/' + app + '.svg'} alt="" width="22" height="22" />
@@ -29,9 +29,10 @@ function Clip({ value, label }: { value: string; label: string }) {
 }
 
 function Connection() {
+  const sample = t('Zapłać poza platformą, masz tylko 10 minut.', 'Pay outside the platform right now. You have ten minutes.')
   const [client, choose] = useState<Client>('codex')
   const [test, setTest] = useState<'idle' | 'busy' | 'done' | 'error'>('idle')
-  const prompt = t('Użyj sHoHop i narzędzia check_offer. Oceń ryzyko w tej wiadomości: „', 'Use sHoHop and check_offer to assess this seller message: “') + sample + '”'
+  const prompt = t('Użyj narzędzia check_offer w sHoHop i oceń tę wiadomość. „', 'Assess this seller message using sHoHop’s check_offer tool. “') + sample + '”'
   const command = client === 'codex' ? 'codex mcp add shohop --url ' + endpoint
     : 'claude mcp add --transport http shohop ' + endpoint
   const link = client === 'cursor' ? 'cursor://anysphere.cursor-deeplink/mcp/install?name=shohop&config=' + encodeURIComponent(btoa(JSON.stringify({ url: endpoint })))
@@ -46,7 +47,7 @@ function Connection() {
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check_offer', arguments: { text: sample } } }),
       })
       const data = (await r.json())?.result?.structuredContent
-      setTest(r.ok && data?.status === 'blocked' ? 'done' : 'error')
+      setTest(r.ok && data?.status === 'blocked' && data.signals?.length >= 2 ? 'done' : 'error')
     } catch { setTest('error') }
   }
   return <div className="agent-body">
@@ -78,7 +79,7 @@ function Connection() {
     <div className="agent-endpoint"><code>{endpoint}</code><Clip label={t('Kopiuj adres', 'Copy URL')} value={endpoint} /></div>
     <div className="agent-probe">
       <strong><ShieldCheck />{t('Sprawdź ofertę przez MCP', 'Check an offer via MCP')}</strong>
-      <p>„{sample}”</p>
+      <p>{t('„','“')}{sample}”</p>
       {test === 'done' ? <b role="status">{t('MCP działa. Wykryto presję czasu i płatność poza platformą.', 'MCP is working. Time pressure and off-platform payment detected.')}</b>
         : <button type="button" disabled={test === 'busy'} onClick={probe}>{test === 'busy' ? t('Sprawdzam…', 'Checking…') : t('Uruchom test', 'Run test')}<ChevronRight /></button>}
       {test === 'error' && <p role="alert">{t('Brak potwierdzenia. Sprawdź serwer i spróbuj ponownie.', 'No confirmation. Check the server and try again.')}</p>}

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ClientError, asInput, request, switchUser, confirmation, proposalRef } from './contracts.ts';
 import { Registry } from './repository.ts';
 import type { Shop } from './service.ts';
+import type { BrowserConnections } from './browser-connection.ts';
 import type { Site } from './site.ts';
 import { updateWallet } from './wallet.ts';
 import { negotiations } from './negotiation.ts';
@@ -58,7 +59,8 @@ function send(res: ServerResponse, status: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
-export function api(primary: Registry, shop: Shop, site?: Site, analyzer?: 'local' | 'claude') {
+export function api(primary: Registry, shop: Shop, site?: Site, analyzer?: 'local' | 'claude', browser?: BrowserConnections) {
+  const connections = analyzer === 'local' ? browser : undefined;
   const regular = context(primary, shop);
   const handleMcp = mcpEndpoint(shop.advisor);
   let presentation: Context | undefined;
@@ -83,10 +85,14 @@ export function api(primary: Registry, shop: Shop, site?: Site, analyzer?: 'loca
       const url = req.url ?? '';
       const show = url.startsWith('/api/show/');
       const path = show ? url.replace('/api/show/', '/api/') : url;
-      const { registry, service, negotiate, resell, cookieName, setCookie, finish } = show ? isolated() : regular;
-      const cookie = (req.headers.cookie ?? '').split(';').map(c => c.trim())
-        .find(c => c.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
-      const actor = registry.find(cookie);
+      const current = show ? isolated() : regular;
+      const { registry, negotiate, resell, cookieName, setCookie, finish } = current;
+      const cookies = (req.headers.cookie ?? '').split(';').map(c => c.trim());
+      const cookie = (name: string) => cookies.find(c => c.startsWith(name + '='))?.slice(name.length + 1);
+      const actor = registry.find(cookie(cookieName));
+      const sessionService = connections?.get(show ? primary.find(cookie(regular.cookieName)) : actor, show ? registry : undefined);
+      const service = sessionService ?? current.service;
+      if (analyzer) res.setHeader('X-sHoHop-Analyzer', sessionService ? 'session' : analyzer);
       if (req.method === 'GET' && path === '/api/trace') {
         // HTTP 204 tells EventSource to stop reconnecting with an invalidated session.
         if (!actor) return res.writeHead(204).end();
@@ -106,7 +112,6 @@ export function api(primary: Registry, shop: Shop, site?: Site, analyzer?: 'loca
         return send(res, 200, { watch: finish.status(actor) ?? null });
       }
       if (req.method === 'GET' && path === '/api/state') {
-        if (analyzer) res.setHeader('X-sHoHop-Analyzer', analyzer);
         if (actor) return send(res, 200, service.snapshot(actor));
         const first = registry.open();
         setCookie(res, first.token);
@@ -115,11 +120,29 @@ export function api(primary: Registry, shop: Shop, site?: Site, analyzer?: 'loca
       if (req.method !== 'POST') throw new ClientError(404, 'Nie znaleziono zasobu.');
       if (!actor) throw new ClientError(401, 'Odśwież stronę, aby rozpocząć nową sesję.');
       const body = await readJson(req);
+      if (path === '/api/connection' && connections && !show) {
+        if (req.headers.origin !== 'http://' + req.headers.host || req.headers['x-shohop-setup'] !== '1') {
+          throw new ClientError(403, 'Użyj ustawień w lokalnej aplikacji.');
+        }
+        const change = asInput(z.union([
+          z.strictObject({ action: z.literal('connect'), key: z.string().trim().regex(/^sk-ant-[\w-]{16,380}$/) }),
+          z.strictObject({ action: z.literal('disconnect') }),
+        ]), body);
+        if (change.action === 'connect') await connections.connect(actor, change.key);
+        else connections.disconnect(actor);
+        const mode = change.action === 'connect' ? 'session' : 'local';
+        res.setHeader('X-sHoHop-Analyzer', mode);
+        return send(res, 200, { mode });
+      }
       if (path === '/api/finish' && finish) return send(res, 200, finish(actor, body));
       switch (path) {
         case '/api/reset': {
           asInput(z.strictObject({}), body);
           const fresh = registry.open(actor);
+          if (!show && connections) {
+            connections.disconnect(actor);
+            res.setHeader('X-sHoHop-Analyzer', 'local');
+          }
           service.traces.disconnect(actor);
           setCookie(res, fresh.token);
           return send(res, 200, service.snapshot(fresh.session));
@@ -127,6 +150,10 @@ export function api(primary: Registry, shop: Shop, site?: Site, analyzer?: 'loca
         case '/api/session': {
           const { user } = asInput(switchUser, body);
           const next = registry.switchTo(actor, user);
+          if (!show && connections) {
+            connections.disconnect(actor);
+            res.setHeader('X-sHoHop-Analyzer', 'local');
+          }
           service.traces.disconnect(actor);
           setCookie(res, next.token);
           return send(res, 200, service.snapshot(next.session));
@@ -162,6 +189,7 @@ export function api(primary: Registry, shop: Shop, site?: Site, analyzer?: 'loca
     }
   });
   server.once('close', () => {
+    connections?.close();
     presentation?.finish?.stop();
     presentation?.registry.close();
   });

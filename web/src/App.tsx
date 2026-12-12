@@ -1,6 +1,8 @@
 import { InspectorInvite } from './SafetyLine.tsx'
 import { CircleHelp } from 'lucide-react'
-import { useGiftGuide } from './GiftGuide.tsx'
+import { FullGuide, useGiftGuide } from './GiftGuide.tsx'
+import { ConnectionStart } from './Connection.tsx'
+import { analysisMode, choseDemo, rememberDemo, watchMode } from './analysisMode.ts'
 import { language, subscribeLanguage, t } from './i18n.ts'
 import { LanguageToggle } from './LanguageToggle.tsx'
 import { useSyncExternalStore, lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
@@ -84,6 +86,13 @@ export function App() {
   ] as const
   const [example, setExample] = useState<Stop | undefined>(currentExample)
   const guide = useGiftGuide()
+  const analyzer = useSyncExternalStore(watchMode, analysisMode)
+  const [demo, setDemo] = useState(choseDemo)
+  const needsChoice = analyzer === 'local' && !demo
+  function enterDemo() {
+    rememberDemo()
+    setDemo(true)
+  }
   const [mode, setMode] = useState<Mode>('assist')
   const [productId, setProductId] = useState('headphones')
   const [itemId, setItemId] = useState('G200')
@@ -262,6 +271,7 @@ export function App() {
   }
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (needsChoice || !snapshot || guide.course) return
     const target = shortcut(event)
     if (!target || event.defaultPrevented) return
     if (show) {
@@ -341,6 +351,9 @@ export function App() {
 
   const monitor = { active: inside, paused, snapshot, step, operation, trace, tickets: findingTickets ? ticketProgress : undefined, ...fields }
 
+  if (!snapshot && !failure && !show) return <Busy>{t('Uruchamiam sHoHop…', 'Starting sHoHop…')}</Busy>
+  if (needsChoice && snapshot && !show) return <ConnectionStart enter={enterDemo} winter={winter} paused={paused} />
+
   if (show) return <Suspense fallback={<Busy>{t('Wczytuję pokaz…', 'Loading demo…')}</Busy>}>
     <GuidedShow key={show + replay} story={show} winter={winter} onSeason={toggleSeason} onExit={exitShow} />
   </Suspense>
@@ -395,16 +408,11 @@ export function App() {
                   toolsToggle.current?.focus({ preventScroll: true })
                 }
               }}>
-              <button type="button" aria-haspopup="dialog" disabled={writing || !snapshot} onClick={() => setSetup('editing')}>
+              <button type="button" aria-haspopup="dialog" disabled={writing || !snapshot || !!operation.phase || ticketLocked} onClick={() => setSetup('editing')}>
                 <Settings2 />{t('Ustawienia', 'Settings')}
               </button>
               <LanguageToggle />
-              <button type="button" disabled={!canStart || writing} onClick={() => {
-                if (example || mode !== 'assist' || operation.result || previewing) navigate()
-                setInside(false)
-                guide.restart()
-                window.scrollTo({ top: 0, behavior: 'instant' })
-              }}>
+              <button type="button" disabled={!canStart || writing} onClick={guide.openIndex}>
                 <CircleHelp />{t('Samouczek', 'Gift guide')}
               </button>
               <Fullscreen expanded />
@@ -436,6 +444,11 @@ export function App() {
       </header>
       {latest && view === 'front' && !operation.phase && <PurchaseNotice receipt={latest}
         open={() => setWalletOpen(latest.orderId)} dismiss={() => setPurchase(undefined)} />}
+      <FullGuide guide={guide} onQuickStart={() => {
+        if (example || mode !== 'assist' || operation.result || previewing) navigate()
+        setInside(false)
+        window.scrollTo({ top: 0, behavior: 'instant' })
+      }} />
       <main id="content">
         {failure ? <Issue message={failure} retry={() => void load()} /> : !snapshot
           ? <Busy>{t('Odczytuję karty i zamówienia…', 'Loading cards and orders…')}</Busy> : (
@@ -508,7 +521,7 @@ export function App() {
           message={t('Dla Ciebie, Olu! Zobacz ', 'For you, Ola! Take a look at ') + present.giftPlan.title + '.'}
           onDone={() => { setUnwrap(undefined); setWalletOpen(true) }} paused={paused} />
       </Modal>}
-      {setup && user && <PreferencesDialog winter={winter} first={false} user={user} value={prefs}
+      {setup && user && <PreferencesDialog winter={winter} user={user} value={prefs} enterDemo={enterDemo}
         close={closeSettings} save={saveSettings} paused={paused} />}
       {choosing && (
         <Modal title={t('Wybierz przykład', 'Choose a demo')} close={() => setChoosing(false)}>

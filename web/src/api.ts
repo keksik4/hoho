@@ -242,7 +242,7 @@ export async function request<T>(path: string, validate: Validator<T>, body?: ob
       ...(body ? { body: JSON.stringify(body) } : {}),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-    if (path === 'state') trackMode(response.headers)
+    if (!path.startsWith('show/') && response.ok) trackMode(response.headers)
     data = await response.json()
   } catch {
     if (timeout.aborted) throw new Error('Serwer nie odpowiedział na czas.')

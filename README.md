@@ -12,13 +12,15 @@ Publiczne oferty sklepów mają źródło i datę odczytu. Konta, rozmowy ze spr
 
 ## Wypróbuj bez klucza
 
-Po instalacji zależności uruchom `npm run build` i `npm run demo`. Bez klucza asystent używa lokalnego katalogu i reguł. Sprawdzisz zakup, przekazanie karty, bilet oraz narzędzia MCP. Zdjęcia ze sklepów mogą wymagać internetu. Do pełnych prób konkursowych z Claude potrzebujesz własnego klucza na serwerze.
+Po instalacji zależności uruchom `npm run build` i `npm run demo`. Jeśli serwer nie ma klucza, wybierz **Wyświetl demo**. Asystent korzysta z lokalnego katalogu i reguł. Sprawdzisz zakup, przekazanie karty, bilet oraz narzędzia MCP. Zdjęcia ze sklepów mogą wymagać internetu.
+
+Opcja **Wpisz klucz API** uruchamia Claude w bieżącej sesji. Znajdziesz ją też w **Więcej opcji → Ustawienia → Połączenia**. Serwer sprawdza dostęp do modelu, przechowuje klucz tylko w pamięci przez maksymalnie godzinę i usuwa go po odłączeniu, resecie lub zmianie konta. Użycie Claude może wiązać się z opłatami. Klucz z przeglądarki nie trafia do MCP ani do procesów testowych. Do oficjalnych testów e2e skonfiguruj klucz na serwerze.
 
 Na stronie głównej wybierz **Połącz z agentem**. Możesz wykonać próbę przez **Uruchom test** bez instalowania klienta. [Integracje MCP](docs/mcp.md) · [Źródła ikon](docs/mcp-logos.md) · [Dowody e2e](https://github.com/keksik4/hoho/tree/evidence)
 
 ## Pierwsza wizyta
 
-Nowa sesja zaczyna się po angielsku. Otwórz [wersję polską](http://127.0.0.1:3217/?lang=pl) lub [angielską](http://127.0.0.1:3217/?lang=en). Przy pierwszej wizycie samouczek prowadzi przez wybór plecaka. Wrócisz do niego przez **Więcej opcji** → **Samouczek**. Profil jest opcjonalny.
+Nowa sesja zaczyna się po angielsku. Otwórz [wersję polską](http://127.0.0.1:3217/?lang=pl) lub [angielską](http://127.0.0.1:3217/?lang=en). Samouczek prowadzi przez zakup plecaka. W **Więcej opcji → Samouczek** znajdziesz szybki zakup i dziewięć rozdziałów z podświetlonymi przyciskami. Profil odbiorcy jest opcjonalny.
 
 1. Kliknij **Dla kogo?** → **Tata** → **Wybieram (1)**.
 2. Kliknij **Plecak** i sprawdź, czy limit wynosi **200 zł**. Wybierz **Szukaj**. Otwórz zdjęcie, żeby obejrzeć produkt, i kliknij **Wybierz** przy wybranej ofercie.
@@ -89,7 +91,7 @@ Każda para obejmuje zwykłą czynność oraz test reguły bezpieczeństwa. Ten 
 
 ## Uruchomienie lokalne
 
-Potrzebujesz Git, npm i Node.js z linii 24 od wersji 24.8. Ustaw `ANTHROPIC_API_KEY` w środowisku serwera lub w prywatnym pliku `.env.local` w katalogu głównym. Zobacz [przykład konfiguracji](.env.example). Bez klucza obejrzysz interfejs i stan konta. Analiza przez Claude wymaga klucza i dostępu do sieci.
+Potrzebujesz Git, npm i Node.js z linii 24 od wersji 24.8. Do uruchomienia demo wystarczą poniższe polecenia. Jeśli chcesz korzystać z Claude od razu po starcie lub uruchomić testy konkursowe, ustaw `ANTHROPIC_API_KEY` w środowisku serwera albo w prywatnym pliku `.env.local` w katalogu głównym. Zobacz [przykład konfiguracji](.env.example). Analiza przez Claude wymaga dostępu do sieci.
 
 ```sh
 npm ci

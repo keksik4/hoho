@@ -74,3 +74,59 @@
   .app .gift-coach-fill svg { display: none }
   .app .gift-coach div span { font-size: 12px }
 }
+
+.tour-index, .tour-cue {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+  text-align: left;
+}
+.tour-index p { margin: 8px 0 14px; color: var(--body) }
+.tour-index button, .tour-cue button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 14px;
+  line-height: 1.25;
+  border-radius: 12px;
+}
+.tour-index button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px 10px;
+}
+.tour-index button span {
+  width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center;
+  color: #075641; background: #eaf6ef; font-size: 12px; flex: none;
+}
+.tour-index button svg:last-child { margin-left: auto; width: 17px; flex: none }
+.tour-index button:hover, .tour-cue button:hover { background: #ecf7f0; color: #075641 }
+.tour-index button.tour-quick, .tour-actions button:last-child { background: #075641; color: white; padding: 10px 14px }
+.tour-index .tour-quick { margin-bottom: 6px }
+.tour-index .tour-skip { justify-content: center; color: var(--body); margin-top: 6px }
+.tour-cue {
+  position: fixed; z-index: 110; bottom: 14px; right: 16px;
+  width: min(390px, calc(100vw - 32px)); max-height: 48dvh; overflow-y: auto;
+  padding: 7px 15px 13px;
+  border: 1px solid #b6d7c6; border-radius: 20px; background: #fff;
+  box-shadow: 0 8px 36px #06281d24;
+}
+.tour-cue[data-edge=top] { top: 10px; bottom: auto }
+.tour-cue strong { font: 720 18px/1.2 var(--display) }
+.tour-cue p { margin: 5px 0 9px; color: var(--body) }
+.tour-cue small { display: block; margin-bottom: 7px; color: #79500e }
+.tour-cue svg { width: 16px; height: 16px }
+.tour-handle, .tour-actions { display: flex; align-items: center; justify-content: space-between }
+.tour-handle { margin-bottom: 3px; color: #075641 }
+.tour-handle span { margin-left: auto; font-size: 12px; font-weight: 720 }
+.tour-handle button:last-child { width: 40px; margin-right: -6px }
+.tour-handle button { font-size: 13px }
+.tour-actions button { padding: 7px 10px }
+.app [data-tour-target] { outline: 3px solid #07815c !important; outline-offset: 3px }
+@media (max-width: 550px) {
+  .tour-index button, .tour-cue button { min-height: 44px }
+  .tour-cue { font-size: 13px; bottom: max(10px, env(safe-area-inset-bottom)) }
+  .tour-cue[data-edge=top] { top: max(10px, env(safe-area-inset-top)) }
+}

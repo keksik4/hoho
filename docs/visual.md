@@ -27,21 +27,26 @@
 
 **Karty podarunkowe.** [Znak Empiku](../web/public/payment/empik.svg) na karcie pochodzi z [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Empik.svg). Nazwę Media Expert wyświetlamy jako [tekst stylizowany w CSS](../web/src/Wallet.tsx). Prawa do oznaczeń pozostają przy właścicielach marek.
 
-**Zdjęcia ofert** ładują się z zewnętrznych adresów podanych przy danym produkcie. [Podgląd oferty](../web/src/StorePreview.tsx) przedstawia dane katalogowe, datę odczytu i odnośnik do sklepu. Ruch kursora jest ilustracją. Zdjęcia i ikony witryn nie mają w repozytorium odrębnej licencji na publikację.
+**Zdjęcia ofert** ładują się z zewnętrznych adresów podanych przy danym produkcie. [Podgląd oferty](../web/src/StorePreview.tsx) przedstawia dane katalogowe, datę odczytu i odnośnik do sklepu. Ruch kursora jest ilustracją. Zdjęcia i ikony sklepów nie mają w repozytorium odrębnej licencji na publikację.
 
-[StoreMark](../web/src/StoreMark.tsx) zawiera 17 lokalnych kopii ikon witryn, pobranych bez zmian 12 grudnia. Przy ofertach sprzedawców na platformach ikona oznacza platformę. Gdy brakuje ikony lub domena się nie zgadza, pojawia się monogram.
+[StoreMark](../web/src/StoreMark.tsx) zawiera 22 lokalne ikony sklepów i platform, w tym ikonę [aplikacji Media Expert wydawcy TERG SA](https://apps.apple.com/pl/app/media-expert/id6444892846). Dla ofert takich jak „MediaMarkt / Morele” ikona oznacza platformę. Przy linku do oferty komponent sprawdza również zgodność domeny. W zestawieniu źródeł korzysta z samych nazw. Jeśli brakuje ikony, nie można jej wczytać lub domena się nie zgadza, pojawia się monogram.
 
 | Źródła ikon | Bezpośrednie odnośniki do plików |
 | --- | --- |
-| 4F–Empik | [4F](https://4f.com.pl/assets/icons/favicon-32x32.png) · [Allegro](https://allegro.pl/favicon.ico) · [Alsen](https://www.alsen.pl/img/layout/template_alsen/alsen_favicon.png) · [Czytio.pl](https://czytio.pl/img/xfavicon-32x32.png.pagespeed.ic.M5edpV0p0R.png) · [Decathlon](https://www.decathlon.pl/favicon.ico) · [Empik](https://www.empik.com/b/mp/img/favicons/favicon-32x32.png) |
-| ERLI–Loombard | [ERLI / Smartovo](https://cdn.prod.erli.tech/favicons/erli/favicon.ico) · [IKEA](https://www.ikea.com/global/assets/dwf/nav/favicon.ico) · [JBL](https://pl.jbl.com/on/demandware.static/Sites-JB-PL-Site/-/default/dw3d5a9e6f/favicon-32x32.png) · [Kaufland / SuperTechPL](https://firma.kaufland.pl/bundles/assets/themes/kaufland/favicon/favicon-32x32.png) · [Komputronik](https://front.komputronik.pl/front-static/favicon/favicon-32x32.png) · [Loombard](https://www.loombard.pl/favicon.ico) |
-| MediaMarkt–Thule | [MediaMarkt i MediaMarkt / Morele](https://mediamarkt.pl/assets/manifest/favicon-Media-48x48.png) · [refurbed](https://www.refurbed.pl/assets/favicons/favicon-32x32.png) · [RTV EURO AGD](https://www.euro.com.pl/static-assets/favicon.b4d3.ico) · [Sony Centre](https://scentre.pl/gfx/favicon.ico) · [Thule](https://www.thule.com/favicon.ico?v=4) |
+| 4F, A | [4F](https://4f.com.pl/assets/icons/favicon-32x32.png) · [ABCfitness](https://www.abcfitness.pl/image/catalog/cart.png) · [Allegro](https://allegro.pl/favicon.ico) · [Alsen](https://www.alsen.pl/img/layout/template_alsen/alsen_favicon.png) |
+| C, D, E | [Czytio.pl](https://czytio.pl/img/xfavicon-32x32.png.pagespeed.ic.M5edpV0p0R.png) · [Decathlon](https://www.decathlon.pl/favicon.ico) · [Empik](https://www.empik.com/b/mp/img/favicons/favicon-32x32.png) · [ERLI](https://cdn.prod.erli.tech/favicons/erli/favicon.ico) |
+| I, J, K, L | [IKEA](https://www.ikea.com/global/assets/dwf/nav/favicon.ico) · [JBL](https://pl.jbl.com/on/demandware.static/Sites-JB-PL-Site/-/default/dw3d5a9e6f/favicon-32x32.png) · [Kaufland](https://firma.kaufland.pl/bundles/assets/themes/kaufland/favicon/favicon-32x32.png) · [Komputronik](https://front.komputronik.pl/front-static/favicon/favicon-32x32.png) · [Loombard](https://www.loombard.pl/favicon.ico) |
+| M, R | [Media Expert](https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/4e/f3/904ef3c8-d568-b29e-2223-2a0d411916f6/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/60x60bb.jpg) · [MediaMarkt](https://mediamarkt.pl/assets/manifest/favicon-Media-48x48.png) · [refurbed](https://www.refurbed.pl/assets/favicons/favicon-32x32.png) · [RTV EURO AGD](https://www.euro.com.pl/static-assets/favicon.b4d3.ico) |
+| S, T, Z | [Skisport](https://aktivcdn.dk/static/img/favicon/skisportfr.png?v=20261211111321) · [Sony Centre](https://scentre.pl/gfx/favicon.ico) · [Sportano](https://sportano.pl/static/version48477307824/frontend/Strix/SCommerceOne/pl_PL/Magento_Theme/apple-touch-icon-120x120.png) · [Thule](https://www.thule.com/favicon.ico?v=4) · [zooplus](https://www.zooplus.pl/favicon.ico) |
 
-## Rozmowa demonstracyjna · DE / PL
+## Dwie rozmowy o bilecie
 
-Scenariusz i napisy przygotował zespół. W [ElevenLabs](https://elevenlabs.io/text-to-speech) użyliśmy modelu Eleven v4 i głosów syntetycznych „Emily – Natural & Likable” oraz „Jonas – Deep, Clear”. [Warunki nagrań](../web/public/dialogue/NOTICE.txt) przewidują wyłącznie niekomercyjny pokaz z oznaczeniem ElevenLabs. Przed użyciem komercyjnym należy zastąpić nagrania.
+Scenariusze i napisy przygotował zespół. W [ElevenLabs](https://elevenlabs.io/text-to-speech) użyliśmy modelu Eleven v4 i głosów syntetycznych „Emily - Natural & Likable” oraz „Jonas - Deep, Clear”. [Informacja o nagraniach](../web/public/dialogue/NOTICE.txt) wskazuje wyłącznie niekomercyjny pokaz z oznaczeniem ElevenLabs. Przed użyciem komercyjnym należy zastąpić nagrania.
 
-[Odtwarzacz](../web/src/Player.tsx) synchronizuje cztery lokalne pliki MP3 z [dziewięcioma fragmentami napisów](../web/public/dialogue/manifest.json). W pokazie `Alt+3` pytanie o zrzut ekranu może uruchomić jednokrotne sprawdzenie oferty. Powtórka nie ponawia zapytania. Po zmianie oferty lub jej treści nagranie znika.
+[Odtwarzacz](../web/src/Player.tsx) korzysta z przygotowanych wcześniej plików MP3. Nie używa mikrofonu ani nie nawiązuje połączenia telefonicznego.
+
+- **Pokaz Alt+3.** Asystent sHoHop rozmawia ze sprzedawcą Leo. [Siedem kwestii po polsku](../web/public/dialogue/pl/manifest.json) ma [polskie i angielskie napisy](../web/src/polishDialogue.ts). Angielskie tłumaczenie pojawia się w angielskiej wersji interfejsu. [Scenariusz pokazu](../web/src/showScript.ts) obejmuje sprawdzenie i odrzucenie oferty Leo oraz włączenie obserwacji biletu w symulacji.
+- **Ręczna weryfikacja biletu SF-204.** Przy niezmienionej treści podejrzanej oferty można odsłuchać rozmowę fanki z przewodnikiem po niemiecku. [Czterem nagraniom odpowiada dziewięć fragmentów napisów](../web/public/dialogue/manifest.json). Tłumaczenie jest polskie lub angielskie, zgodnie z językiem interfejsu.
 
 ## Inspiracje
 

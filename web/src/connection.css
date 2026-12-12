@@ -1,0 +1,81 @@
+.connection-start, .preferences {
+  --connection-accent: #075941;
+  --connection-bright: #b31f3d;
+  --connection-surface: #fffaf4;
+}
+[data-season=classic]:is(.connection-start,.preferences) {
+  --connection-accent: #2745c7;
+  --connection-bright: #2745c7;
+  --connection-surface: #fff;
+}
+.connection-start { min-height:100svh; isolation:isolate; display:grid; grid-template-rows:auto 1fr; background:var(--connection-surface); padding:0 clamp(16px,5vw,68px) 32px }
+.connection-start > header { display:flex; align-items:center; justify-content:space-between; padding:24px 0 10px; max-width:1420px; width:100%; margin-inline:auto }
+.connection-start .brand { font-size:clamp(20px,2.1vw,27px) }
+.connection-start .season-snow { opacity:.55; mask-image:linear-gradient(90deg,black,transparent 38% 62%,black) }
+.connection-start .language-toggle { display:flex; position:relative; font-size:14px; padding:0 12px; color:var(--body); border:1px solid var(--line); background:white; border-radius:28px }
+.connection-start main { width:min(100%,760px); min-width:0; justify-self:center; align-self:center; text-align:center; padding-bottom:3svh }
+.connection-scene { position:relative; width:100%; height:clamp(130px,26svh,240px); margin:0 auto 15px; pointer-events:none; mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent) }
+.connection-scene .agent-journey { position:absolute; inset:0; width:100%; height:100% }
+.connection-start h1 { font-size:clamp(34px,4.5vw,58px); color:var(--connection-accent); font-weight:740; letter-spacing:-.05em; text-wrap:balance }
+.connection-start h1 em { font-style:normal; color:var(--connection-bright) }
+.connection-start main > p { max-width:525px; margin:15px auto 24px; color:var(--body); font-size:clamp(15px,1.3vw,18px); line-height:1.45; text-wrap:balance }
+.connection-controls { display:grid; min-width:0; gap:11px; text-align:left }
+.connection-controls form { display:grid; gap:9px; text-align:left; min-width:0 }
+.connection-controls label { font-size:16px; font-weight:700 }
+.connection-controls input { min-width:0; width:100%; height:50px; border-radius:14px; padding:9px 14px; background:white; border:1px solid var(--line); font-size:16px }
+.connection-start .connection-controls { width:min(100%,454px); margin:auto }
+.connection-start .connection-controls:not(:has(form)) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.connection-controls :is(.connect-primary,.connect-demo), .connection-settings .connect-agent { font-size:16px; min-height:50px; border-radius:28px; padding:10px 14px; line-height:1.2; width:100%; border:1px solid var(--connection-accent); font-weight:680 }
+.connection-controls .connect-primary { background:var(--connection-accent); color:white }
+.connection-controls .connect-demo,.connection-settings .connect-agent { background:var(--connection-surface); color:var(--connection-accent) }
+.connection-controls :is(.connect-primary,.connect-demo):enabled:hover,.connection-settings .connect-agent:hover { transform:translateY(-2px); box-shadow:0 5px 12px #16413718 }
+.connection-controls button.connect-back { justify-self:start; font-size:14px; min-height:32px; color:var(--connection-accent) }
+.connection-controls p,.connection-settings p { margin:0; color:var(--body); line-height:1.4; font-size:15px; text-wrap:pretty }
+.connection-controls #connection-hint { display:flex; gap:8px; align-items:flex-start; font-size:14px; margin:3px 0 7px }
+.connection-controls #connection-hint svg { margin-top:1px; width:17px; height:17px; flex:none }
+.connection-controls .connection-error { color:#9b1a2e; background:#ffebed; border-radius:12px; padding:10px 12px; grid-column:1/-1 }
+.connection-status { display:flex; align-items:center; color:var(--connection-accent); font-weight:680; gap:7px; font-size:16px }
+.connection-status svg { width:20px; height:20px }
+.connection-settings { min-width:0; display:grid; gap:12px }
+.connection-settings h3 { font-size:21px }
+.connection-settings h3:not(:first-child) { border-top:1px solid var(--line); padding-top:21px; margin-top:6px }
+.connection-settings .connect-agent { font-size:14px; flex-wrap:wrap; gap:6px; min-height:46px; padding:7px }
+.preferences .pref-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; background:color-mix(in srgb,var(--connection-accent) 7%,white); padding:4px; border-radius:16px }
+.preferences .pref-switch button { min-width:0; font-size:15px; gap:6px; color:var(--body) }
+.preferences .pref-switch button[aria-pressed=true] { color:var(--connection-accent); background:white; box-shadow:0 1px 5px #251c121c }
+.preferences .pref-switch button svg { width:18px; height:18px }
+.preferences[data-season] .pref-form { align-content:start; gap:17px }
+.preferences[data-season] .pref-form legend { font-size:17px; margin-bottom:8px; letter-spacing:-.015em }
+.preferences[data-season] .pref-choices button { min-height:64px; border:1px solid color-mix(in srgb, var(--connection-accent) 14%,transparent); border-radius:14px }
+.preferences[data-season] .pref-choices.categories button { min-height:56px }
+.preferences[data-season] .pref-heading .plain { min-width:42px; padding:0 10px }
+.preferences[data-season] .pref-form:has(.connection-settings) { min-height:500px }
+@media (max-width:760px) {
+  .preferences[data-season] .pref-form { gap:14px; padding:16px }
+  .preferences[data-season] .pref-form:has(.connection-settings) { min-height:0 }
+  .preferences[data-season] .pref-heading .plain { background:var(--connection-surface); min-height:40px }
+  .preferences[data-season] .pref-choices.categories button { min-height:44px }
+  .connection-settings .connect-agent svg { display:none }
+}
+@media (max-width:560px) {
+  .preferences[data-season] .connection-settings .connect-agent { font-size:13px; gap:4px; padding-inline:4px }
+  .connection-settings .connect-agent img { width:23px; height:23px; padding:3px }
+  .connection-settings .connect-agent b { padding:3px }
+  .connection-start main { padding:0 0 4svh }
+  .connection-start header { padding-top:16px }
+  .connection-start .connection-controls:not(:has(form)) { grid-template-columns:1fr }
+  .connection-start .connection-controls { width:min(100%,355px) }
+  .connection-scene { height:clamp(118px,37vw,190px); margin-bottom:20px }
+  .connection-start main > p { max-width:355px }
+  .connection-start h1 { font-size:clamp(34px,9vw,44px) }
+  .connection-start h1 em { display:block }
+}
+@media (max-height:690px) {
+  .connection-start:has(form) .connection-scene { display:none }
+  .connection-start:has(form) main > p { margin-block:10px }
+  .connection-start:has(form) h1 { font-size:30px }
+  .connection-start:has(form) h1 em { display:inline }
+}
+@media (prefers-reduced-motion:reduce) {
+  .connection-controls button, .connection-settings button { transition:none }
+}

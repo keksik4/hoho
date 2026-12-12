@@ -62,8 +62,7 @@ function ordinaryRequest(message: string, model: Assessment) {
 }
 
 export function shop(registry: Registry, analyze: Analyzer, guards = protections, refresh?: Refresh, discover?: Discover,
-  webFinder?: WebFinder, events?: PublicSearch) {
-  const traces = new TraceBus();
+  webFinder?: WebFinder, events?: PublicSearch, traces = new TraceBus()) {
   return {
     advisor: publicAdvisor(analyze, refresh, webFinder, events),
     ...forRegistry(registry, traces, analyze, guards, refresh, discover, webFinder, events),

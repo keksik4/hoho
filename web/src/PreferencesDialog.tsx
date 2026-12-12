@@ -1,9 +1,10 @@
 import { t } from './i18n.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, Backpack, BookOpen, Check, Gift, Headphones, LampDesk, ShoppingBag, Speaker, Ticket, WandSparkles } from 'lucide-react'
+import { ArrowRight, Backpack, BookOpen, Check, Gift, Headphones, LampDesk, Plug, ShoppingBag, Speaker, Ticket, X } from 'lucide-react'
 import type { Account, Stop } from './logic.ts'
 import type { Category, Preferences } from './preferences.ts'
-import { defaults, sampleSettings } from './preferences.ts'
+import { defaults } from './preferences.ts'
+import { ConnectionSettings } from './Connection.tsx'
 import { Brand } from './Season.tsx'
 import { FamilyPortrait } from './FamilyPortrait.tsx'
 import { AgentJourney } from './art/AgentJourney.tsx'
@@ -11,7 +12,7 @@ import { ChoiceArt, choiceArtDetails } from './art/ChoiceArt.tsx'
 import './preferences.css'
 
 type Props = {
-  first: boolean
+  enterDemo: () => void
   user: Account
   value: Preferences
   save: (next: Preferences) => void
@@ -72,7 +73,8 @@ function toggle<T extends string>(choices: T[], id: T) {
   return choices.includes(id) ? choices.filter(value => value !== id) : [...choices, id]
 }
 
-export function PreferencesDialog({ first, user, value, save, close, paused, winter = true }: Props) {
+export function PreferencesDialog({ enterDemo, user, value, save, close, paused, winter = true }: Props) {
+  const [connections, setConnections] = useState(false)
   const activities = [
     { id: 'buy', label: t('Zakupy', 'Shopping'), Icon: ShoppingBag },
     { id: 'transfer', label: t('Karty', 'Cards'), Icon: Gift },
@@ -100,7 +102,8 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
     setProduct(next.interests[0])
   }
   return (
-    <dialog className="preferences" aria-labelledby="pref-title" ref={box} onCancel={close}
+    <dialog className="preferences" aria-labelledby="pref-title" ref={box}
+      onCancel={event => { if (event.target === event.currentTarget) close() }}
       data-season={winter ? 'winter' : 'classic'} data-paused={paused}>
       <div className="pref-layout">
         <div className="pref-start">
@@ -108,11 +111,11 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
           <div className="brand"><Brand /></div>
           <div className="pref-welcome">
             <h2 id="pref-title" className={winter ? 'winter-title' : undefined}>
-              {winter ? <>{first ? t('Od czego', 'Where do we') : t('Twoje', 'Your')} <em>{first ? t('zaczynamy?', 'start?') : t('ustawienia', 'settings')}
+              {winter ? <>{t('Twoje', 'Your')} <em>{t('ustawienia', 'settings')}
                 <svg aria-hidden="true" viewBox="0 0 280 20" fill="none" preserveAspectRatio="none">
                   <path d="M4 16Q122-2 276 9M92 13Q152 8 198 13" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
                 </svg>
-              </em></> : first ? t('Od czego zaczynamy?', 'Where do we start?') : t('Twoje ustawienia', 'Your settings')}
+              </em></> : t('Twoje ustawienia', 'Your settings')}
             </h2>
             {!winter && <p>{t('Wybierz skróty i podpowiedzi dla swojego asystenta. Możesz je później zmienić w ustawieniach.', 'Choose shortcuts and suggestions for your assistant. You can change them later in settings.')}</p>}
           </div>
@@ -124,11 +127,16 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
         </div>
         <div className="pref-form">
           <div className="pref-heading row">
-            <span>{first ? winter ? t('Skróty', 'Shortcuts') : t('Personalizacja', 'Personalize') : t('Profil · ', 'Profile · ') + (user === 'max' ? 'Max' : 'Ola')}</span>
-            <button type="button" className="plain" onClick={close}>{first ? t('Pomiń', 'Skip') : t('Anuluj', 'Cancel')}</button>
+            <span>{t('Profil · ', 'Profile · ') + (user === 'max' ? 'Max' : 'Ola')}</span>
+            <button type="button" className="plain" aria-label={t('Zamknij ustawienia', 'Close settings')} onClick={close}><X /></button>
           </div>
+          <div className="pref-switch" role="group" aria-label={t('Sekcja ustawień', 'Settings section')}>
+            <button type="button" aria-pressed={!connections} onClick={() => setConnections(false)}><ShoppingBag />{t('Zakupy', 'Shopping')}</button>
+            <button type="button" aria-pressed={connections} onClick={() => setConnections(true)}><Plug />{t('Połączenia', 'Connections')}</button>
+          </div>
+          {connections ? <ConnectionSettings enter={enterDemo} /> : <>
           <fieldset>
-            <legend className={winter ? 'sr-only' : undefined}>{t('Co chcesz robić najczęściej?', 'What will you use most often?')}</legend>
+            <legend>{t('Ulubione działania', 'Favourite actions')}</legend>
             <div className="pref-choices">
               {activities.map(({ id, label, Icon }) => (
                 <button key={id} type="button" aria-pressed={choices.actions.includes(id)} onClick={() => {
@@ -143,7 +151,7 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
             </div>
           </fieldset>
           <fieldset>
-            <legend>{winter ? t('Kategorie', 'Categories') : t('Jakie produkty Cię interesują?', 'What products interest you?')}</legend>
+            <legend>{t('Skróty pod wyszukiwarką', 'Search shortcuts')}</legend>
             <div className="pref-choices categories">
               {interests.map(({ id, label, Icon }) => (
                 <button key={id} type="button" aria-pressed={choices.interests.includes(id)} onClick={() => {
@@ -162,16 +170,15 @@ export function PreferencesDialog({ first, user, value, save, close, paused, win
             <input type="checkbox" checked={choices.includeUsed} onChange={event => {
               setChoices({ ...choices, includeUsed: event.currentTarget.checked })
             }} />
-            <span><span className={winter ? 'sr-only' : undefined}>{t('Uwzględnij produkty ', 'Include items that are ')}</span>{t('używane i odnowione', 'used or refurbished')}</span>
+            <span>{t('Uwzględnij używane i odnowione', 'Include used and refurbished items')}</span>
           </label>
           <div className="pref-actions">
             <button className="pref-save" type="button" onClick={() => save(choices)}>
-              {first ? t('Przejdź do asystenta', 'Go to assistant') : t('Zapisz ustawienia', 'Save settings')}<ArrowRight />
+              {t('Zapisz ustawienia', 'Save settings')}<ArrowRight />
             </button>
-            {first ? <button className="plain" type="button" onClick={() => apply(sampleSettings)}>
-              <WandSparkles />{t('Wypełnij przykładowymi danymi', 'Use sample settings')}
-            </button> : <button className="plain" type="button" onClick={() => apply(defaults)}>{t('Przywróć ustawienia początkowe', 'Restore defaults')}</button>}
+            <button className="plain" type="button" onClick={() => apply(defaults)}>{t('Przywróć domyślne', 'Restore defaults')}</button>
           </div>
+          </>}
         </div>
       </div>
     </dialog>
