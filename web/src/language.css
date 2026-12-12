@@ -1,0 +1,20 @@
+.masthead .language-toggle {
+  position: relative; display: inline-flex; gap: 5px; align-items: center; justify-content: center;
+  font: 680 13px/1 'DM Sans Variable', sans-serif; min-height: 36px; border-radius: 22px;
+  min-width: 39px; color: var(--body); padding-inline: 8px; white-space: nowrap;
+}
+.masthead .language-toggle svg { width: 16px; height: 16px }
+.masthead .language-toggle:hover { background: color-mix(in srgb,var(--blue) 8%,transparent); color: var(--blue) }
+.masthead .language-toggle[data-tip]::after { left: 0; right: auto }
+.masthead .utility-menu .language-toggle { display: none }
+@media (max-width: 1160px) {
+  .masthead .language-toggle svg { display: none }
+  .masthead .language-toggle { min-width: 30px; padding-inline: 4px }
+}
+@media (max-width: 510px) {
+  .mast-inner .signature .language-toggle { display: none }
+  .masthead .utility-menu .language-toggle { display: flex; padding: 7px 12px; justify-content: flex-start }
+  .masthead .utility-menu .language-toggle span { display: none }
+  .masthead .utility-menu .language-toggle svg { display: inline }
+  .masthead .utility-menu .language-toggle::before { content: attr(aria-label); order: 2 }
+}

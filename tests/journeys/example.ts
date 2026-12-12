@@ -4,15 +4,13 @@ import { observe } from '../observations.ts';
 
 // Each e2e test opens its own browser session. No shared purchases, gifts or approvals.
 export async function openExample(app: App, browser: Browser, screen: Screen, index: 1 | 2 | 3) {
-  const start = await observe(browser, 'state', () => app.open('/'));
+  const start = await observe(browser, 'state', () => app.open('/?lang=pl#example-' + index));
   const cards = screen.getByTestId('cards');
   await cards.waitFor();
   expect(start.wallet.user).toBe('max');
   expect(start.receipts).toEqual([]);
   expect(start.events).toHaveLength(0);
   await expect(cards).toContainText('Moje karty');
-  await screen.getByRole('button', 'Przykłady').click();
-  await screen.getByRole('button', 'Przykład ' + index).click();
   return start;
 }
 

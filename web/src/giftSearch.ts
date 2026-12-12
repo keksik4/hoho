@@ -1,5 +1,7 @@
-import type { GiftInterest, RequestBody, Result } from '../../shared/shop.ts'
+import type { CatalogItem, CatalogSearch, GiftInterest, Item, RequestBody, Result } from '../../shared/shop.ts'
+import { simulatedTotal } from '../../shared/shipping.ts'
 import { api, describeError } from './api.ts'
+import { validCredit } from './checkout.ts'
 import { inspirationRequest } from './presentation.ts'
 
 export type GiftSlot = {
@@ -7,6 +9,61 @@ export type GiftSlot = {
   request: RequestBody
   result?: Result
   error?: string
+}
+
+function withoutCredit(item: CatalogItem): CatalogItem {
+  if (!item.suggestion) return item
+  const suggestion = { ...item.suggestion }
+  delete suggestion.gift
+  return { ...item, suggestion }
+}
+
+// Keep the original API responses intact when revisiting a search after checkout.
+export function walletCatalog(catalog: CatalogSearch, cards: Item[]): CatalogSearch {
+  const used = new Set<string>()
+  const items = catalog.items.map(item => {
+    const gift = item.suggestion?.gift
+    if (!gift) return item
+    const [card, duplicate] = cards.filter(item => item.id === gift.itemId)
+    if (!used.has(gift.itemId) && !duplicate && card?.kind === 'gift' &&
+      card.version === gift.version && card.merchant === gift.merchant && card.valueGrosz === gift.valueGrosz &&
+      item.offers.some(offer => offer.safety?.status !== 'blocked' && validCredit(gift, simulatedTotal(offer), offer.store))) {
+      used.add(gift.itemId)
+      return item
+    }
+    return withoutCredit(item)
+  })
+  return { ...catalog, items }
+}
+
+export function familyCatalogs(slots: GiftSlot[], cards: Item[]) {
+  const assigned = new Map<string, number>()
+  let earlierPending = false
+  const catalogs = slots.map(({ status, result }, index) => {
+    if (status === 'loading') earlierPending = true
+    if (status !== 'ready' || !result?.catalog) return
+    // Keep products usable as they arrive. Take turns in selection order, not
+    // network order, so one recipient doesn't claim every matching card.
+    const catalog = walletCatalog(result.catalog, earlierPending ? [] : cards)
+    for (const item of catalog.items) {
+      const gift = item.suggestion?.gift
+      if (!gift || assigned.has(gift.itemId)) continue
+      assigned.set(gift.itemId, index)
+      break
+    }
+    return catalog
+  })
+  return catalogs.map((catalog, index) => {
+    if (!catalog) return
+    const items = catalog.items.map(item => {
+      const gift = item.suggestion?.gift
+      if (!gift) return item
+      // Only offer spare cards as alternatives after everyone has had a turn.
+      if (!earlierPending && !assigned.has(gift.itemId)) assigned.set(gift.itemId, index)
+      return assigned.get(gift.itemId) === index ? item : withoutCredit(item)
+    })
+    return { ...catalog, items }
+  })
 }
 
 type Recipient = { interests: GiftInterest[]; description?: string; name?: string }

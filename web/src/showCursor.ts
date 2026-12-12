@@ -12,19 +12,26 @@ function planScroll(target: HTMLElement, point: Point) {
   const { ownerDocument: doc } = target
   const header = doc.querySelector('.show-header')
   const inset = header && !header.contains(target) ? header.getBoundingClientRect().height : 0
+  const bounds = target.getBoundingClientRect()
   let { x, y } = point
   const steps = []
   for (let node = target.parentElement; node; node = node.parentElement) {
     const viewport = node === doc.scrollingElement
     const box = viewport ? { left: 0, top: 0 } : node.getBoundingClientRect()
     const style = getComputedStyle(node)
-    const offset = (coord: number, size: number, pos: number, limit: number, overflow: string) =>
-      (!viewport && !/^(auto|scroll|hidden|overlay)$/.test(overflow)) ||
-        (coord > 12 && coord < size - 12) ? 0 : clamp(coord - size / 2, -pos, limit - size - pos)
+    const offset = (coord: number, size: number, pos: number, limit: number, overflow: string, before = 0, after = 0) => {
+      if (!viewport && !/^(auto|scroll|hidden|overlay)$/.test(overflow)) return 0
+      if (coord - before >= 10 && coord + after <= size - 10) return 0
+      // When a receipt and its illustration cannot both fit, keep the full
+      // lower part of the receipt visible instead of centering the artwork.
+      const aim = before + after > size - 20 ? Math.max(12, size - after - 10) : size / 2
+      return clamp(coord - aim, -pos, limit - size - pos)
+    }
     const { scrollLeft: left, scrollTop: top } = node
     const dx = offset(x - box.left, node.clientWidth, left, node.scrollWidth, style.overflowX)
     const pad = viewport ? inset : 0
-    const dy = offset(y - box.top - pad, node.clientHeight - pad, top, node.scrollHeight - pad, style.overflowY)
+    const dy = offset(y - box.top - pad, node.clientHeight - pad, top, node.scrollHeight - pad, style.overflowY,
+      point.y - bounds.top, bounds.bottom - point.y)
     if (dx || dy) steps.push({ node, left, top, dx, dy })
     x -= dx
     y -= dy

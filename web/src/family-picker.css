@@ -113,12 +113,16 @@ dialog.family-dialog {
 .family-edit-head { gap:24px; align-items:center }
 .family-edit-head label { flex:1; min-width:0 }
 .family-edit-figure { width:clamp(60px,10dvh,88px); align-self:center }
+.family-attributes { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:12px }
+.family-attributes label { min-width:0 }
 .family-form label,.family-form legend { font-weight:700; color:var(--ink) }
-.family-form input,.family-form textarea {
-  width:100%; margin-top:8px; display:block; height:52px; font-size:17px; font-weight:500;
+.family-form input,.family-form textarea,.family-form select {
+  min-width:0; width:100%; margin-top:8px; display:block; height:52px; font-size:17px; font-weight:500;
   border-radius:14px; color:var(--ink); background:var(--soft); border:1px solid var(--stroke); padding:0 14px;
 }
-.family-form :is(input,textarea):focus { outline:2px solid var(--accent); outline-offset:2px }
+.family-form select { appearance:auto; cursor:pointer }
+.family-form select option { color:CanvasText; background:Canvas }
+.family-form :is(input,textarea,select):focus { outline:2px solid var(--accent); outline-offset:2px }
 .family-form :is(input,textarea)::placeholder { color:var(--body) }
 .family-form textarea { min-height:86px; height:clamp(92px,13dvh,124px); resize:vertical; padding:11px 14px; font-family:inherit; line-height:1.4 }
 .family-feedback { display:flex; align-items:baseline; gap:12px; justify-content:space-between; color:var(--body); font-size:13px; line-height:1.4; margin-top:7px }
@@ -130,6 +134,22 @@ dialog.family-dialog {
 .family-form fieldset svg { width:17px }
 .family-form .family-actions { justify-content:space-between; gap:10px; flex-wrap:wrap }
 .family-form .family-primary { margin-left:auto }
+.family-history { min-width:0; color:var(--body); font-size:14px }
+.family-history summary { cursor:pointer; padding-block:8px; color:var(--ink); font-weight:650 }
+.family-history summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px }
+.family-history ol { margin:2px 0 0; padding:0; list-style:none }
+.family-history li { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; padding:3px 0 }
+.family-dialog .family-history button { min-height:38px; font-size:14px; padding:0; text-decoration:underline; text-underline-offset:3px }
+.family-history svg { width:15px; height:15px }
+@media (max-height:820px), (max-width:620px) {
+  .family-dialog .family-form { gap:13px; padding-block:14px max(16px,env(safe-area-inset-bottom)) }
+  .family-edit-head { gap:15px }
+  .family-form :is(input,textarea,select) { font-size:16px; height:44px; margin-top:5px; padding-inline:10px }
+  .family-form textarea { min-height:68px; height:70px }
+  .family-dialog .family-form legend { margin-bottom:8px }
+  .family-dialog .family-form fieldset { gap:6px }
+  .family-dialog .family-form fieldset button { min-height:39px; padding:6px 11px; font-size:14px }
+}
 .family-dialog p.family-warning { color:#ffb19b; font-weight:700; font-size:14px; padding:0 var(--family-pad) 16px; text-align:center }
 .family-dialog[data-exit=true] { pointer-events:none; animation:none; background:transparent }
 .family-dialog[data-exit=true] .family-inner { background:transparent }

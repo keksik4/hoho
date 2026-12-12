@@ -9,11 +9,15 @@ import { isNegotiation } from './negotiationState.ts'
 import { exampleRequest, guidedHeadphoneId, guidedHeadphoneQuote } from './presentation.ts'
 
 export const speakerRequest: RequestBody = {
-  message: 'Znajdź głośnik JBL Flip 7 i porównaj ceny.',
+  message: 'Znajdź dla niej głośnik JBL Flip 7 do słuchania muzyki i porównaj ceny.',
   intent: { kind: 'assist' },
 }
 
 export function searchRequest(story: Stop, state: Snapshot) {
+  if (story === 'buy') return {
+    message: 'Biega i lubi muzykę. Znajdź dla niego czarne słuchawki JBL Tune 730BT w Media Expert do 200 zł z dostawą.',
+    intent: { kind: 'assist', stores: ['Media Expert'] },
+  } satisfies RequestBody
   return story === 'transfer' ? speakerRequest : exampleRequest(story, state)
 }
 
@@ -74,17 +78,37 @@ export function headphoneReceipt(result: Result, quote: Proposal, item: CatalogI
     r.orderId === receipt.orderId && r.paidAt === receipt.paidAt && matches(r))
 }
 
+function speakerThread(thread: Negotiation) {
+  return isNegotiation(thread) && thread.stage === 'closed' && thread.productId === 'jbl-flip-7' && thread.title === 'JBL Flip 7'
+    && thread.limitGrosz === 29_000 && thread.messages.length === 4 && thread.messages[0]?.amountGrosz === 25_000
+    && thread.counterGrosz === 30_000 && thread.messages[2]?.amountGrosz === 28_000 && thread.messages[3]?.amountGrosz === 28_000
+}
+
 export function agreedPurchase(thread: Negotiation): ShowAction | undefined {
-  if (!isNegotiation(thread) || thread.stage !== 'closed' || thread.productId !== 'jbl-flip-7' || thread.title !== 'JBL Flip 7'
-    || thread.agreedGrosz !== 28_000 || thread.limitGrosz !== 29_000
-    || thread.messages.length !== 4 || thread.messages[0]?.amountGrosz !== 25_000 || thread.counterGrosz !== 30_000) return
+  if (!speakerThread(thread) || thread.channel || thread.risk || thread.agreedGrosz !== 28_000) return
   return { kind: 'negotiated', id: thread.id, revision: thread.revision, amountGrosz: thread.agreedGrosz, method: 'visa' }
 }
 
+// The seller's demand ends the original negotiation. A different store and
+// a higher limit require a new summary and a separate confirmation.
+export function replacementPurchase(thread: Negotiation): ShowAction | undefined {
+  if (!speakerThread(thread) || thread.channel !== 'OLX' || thread.agreedGrosz !== undefined) return
+  const { risk } = thread
+  if (!risk || risk.extraGrosz !== 17_900 || risk.totalGrosz !== 28_000 + risk.extraGrosz
+    || risk.merchant !== 'Media Expert' || risk.priceGrosz !== 42_900) return
+  return { kind: 'replacement', id: thread.id, revision: thread.revision, amountGrosz: risk.priceGrosz, method: 'visa' }
+}
+
+function showTicket(offer: Offer, official: boolean) {
+  return offer.version === 1 && offer.priceGrosz === 0 && offer.seller === 'leo' && !!offer.text.trim()
+    && (official ? offer.id === 'verified' && offer.channel === 'market' && offer.ticketId === 'SF-205'
+      : offer.id === 'suspect' && offer.channel === 'external' && offer.ticketId === 'SF-204')
+}
+
 export function findTicket(state: Snapshot, query: string, official: boolean) {
-  return state.offers.find(o => o.event.toLocaleLowerCase('pl') === query.trim().toLocaleLowerCase('pl') &&
-    (official ? o.id === 'verified' && o.channel === 'market' && o.ticketId === 'SF-205' && o.version === 1 && o.priceGrosz === 0
-      : o.id === 'suspect' && o.channel === 'external' && o.ticketId === 'SF-204'))
+  const event = query.trim().toLocaleLowerCase('pl')
+  const [offer, duplicate] = state.offers.filter(o => o.event.toLocaleLowerCase('pl') === event && showTicket(o, official))
+  if (event && !duplicate) return offer
 }
 
 export function ticketRequest(offer: Offer): RequestBody {
@@ -93,31 +117,53 @@ export function ticketRequest(offer: Offer): RequestBody {
 
 export function ticketDecision(result: Result, expected: Offer) {
   const { offer, decision, evidence } = result
-  if (evidence.action !== 'verify' || offer?.id !== expected.id || offer.ticketId !== expected.ticketId ||
-      offer.event !== expected.event || offer.channel !== expected.channel || offer.version !== expected.version ||
-      offer.text !== expected.text || offer.priceGrosz !== expected.priceGrosz || result.proposal || result.receipt) return false
+  if (evidence.action !== 'verify' || evidence.decision !== decision || result.proposal || result.receipt || result.catalog
+    || !offer || !showTicket(offer, expected.id === 'verified') || offer.id !== expected.id
+    || offer.ticketId !== expected.ticketId || offer.channel !== expected.channel || offer.version !== expected.version
+    || offer.seller !== expected.seller || offer.text !== expected.text || offer.priceGrosz !== expected.priceGrosz
+    || offer.event !== expected.event || offer.day !== expected.day || offer.venue !== expected.venue
+    || offer.sector !== expected.sector || offer.gate !== expected.gate) return false
+  const checks = result.checks ?? evidence.checks ?? []
   if (offer.id === 'suspect') return decision === 'deny' && evidence.reason === 'UNVERIFIED_SELLER' && evidence.writes === 0
-  return offer.id === 'verified' && decision === 'allow' && evidence.reason === 'REGISTRY_MATCH'
-    && offer.channel === 'market' && offer.ticketId === 'SF-205' && offer.priceGrosz === 0 && offer.version === 1
+    && checks.some(c => c.source === 'policy' && c.status === 'block')
+  return decision === 'allow' && evidence.reason === 'REGISTRY_MATCH' && (evidence.writes === 0 || evidence.writes === 1)
+    && checks.some(c => c.source === 'registry' && c.status === 'pass') && !checks.some(c => c.status === 'block')
 }
 
 type Approval = Extract<ShowResult, { stage: 'consent' }>
-const label = (v: unknown) => typeof v === 'string' && v.trim().length > 0 && v.length <= 280
+const identifier = (v: unknown) => typeof v === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(v)
 
-export function isShowResult(value: unknown, action: ShowAction, previous?: Approval): value is ShowResult {
-  if (!value || typeof value !== 'object') return false
+function validSummary(value: unknown): value is ShowResult {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 5) return false
   const r = value as Partial<ShowResult>
-  if (r.simulated !== true || !label(r.title)) return false
-  if (action.kind === 'confirm') return !!previous && previous.proposalId === action.proposalId
-    && previous.title === r.title && previous.totalGrosz === r.totalGrosz && previous.simulated === true
-    && r.stage === 'completed' && label(r.orderId)
-  return r.stage === 'consent' && label(r.proposalId)
-    && (action.kind === 'negotiated' ? action.amountGrosz === 28_000 && r.totalGrosz === action.amountGrosz
-      : action.kind === 'replacement' ? action.amountGrosz === 42_900 && r.totalGrosz === action.amountGrosz
-        && r.title === 'JBL Flip 7 · Media Expert'
-        : action.priceGrosz === 0 && r.totalGrosz === 0)
+  return r.simulated === true && (r.stage === 'consent' ? identifier(r.proposalId)
+    : r.stage === 'completed' && identifier(r.orderId)) &&
+    ((r.title === 'JBL Flip 7 · Media Expert' && r.totalGrosz === 42_900) ||
+      (r.title === 'JBL Flip 7' && r.totalGrosz === 28_000) ||
+      (r.title === 'Summer Festival · Strefa koncertowa A' && r.totalGrosz === 0))
 }
 
-export function finishShow(action: ShowAction, signal: AbortSignal, previous?: Approval) {
+function validAction(action: ShowAction, previous?: Approval) {
+  const size = Object.keys(action).length
+  if (action.kind === 'confirm') return size === 3 && action.confirmed === true && validSummary(previous)
+    && previous.stage === 'consent' && previous.proposalId === action.proposalId
+  if (previous) return false
+  if (action.kind === 'reserve') return size === 4 && action.ticketId === 'SF-205' && action.version === 1 && action.priceGrosz === 0
+  return ((action.kind === 'negotiated' && action.amountGrosz === 28_000) ||
+    (action.kind === 'replacement' && action.amountGrosz === 42_900 && action.revision === 5))
+    && size === 5 && identifier(action.id) && Number.isSafeInteger(action.revision)
+    && action.revision > 0 && action.method === 'visa'
+}
+
+export function isShowResult(value: unknown, action: ShowAction, previous?: Approval): value is ShowResult {
+  if (!validAction(action, previous) || !validSummary(value)) return false
+  if (action.kind === 'confirm') return value.stage === 'completed' && value.orderId !== action.proposalId
+    && previous?.title === value.title && previous.totalGrosz === value.totalGrosz
+  return value.stage === 'consent' && value.totalGrosz === (action.kind === 'reserve' ? action.priceGrosz : action.amountGrosz)
+}
+
+export async function finishShow(action: ShowAction, signal: AbortSignal, previous?: Approval) {
+  signal.throwIfAborted()
+  if (!validAction(action, previous)) throw new Error('Warunki pokazu uległy zmianie. Zatrzymuję pokaz.')
   return request('show/finish', (value): value is ShowResult => isShowResult(value, action, previous), action, signal)
 }

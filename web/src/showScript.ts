@@ -40,7 +40,11 @@ export async function playShow({ story, root, signal, paused, caption, message, 
     target.click()
   }
   try {
-    const field = await until('.show-query textarea')
+    const [person, name] = story === 'buy' ? ['dad', 'taty'] : story === 'transfer' ? ['ola', 'Oli'] : ['mom', 'mamy']
+    await click('.show-query .family-plus', 'Wybieram osobę', 580)
+    await click('.family-dialog .family-actor[data-person="' + person + '"]', 'Szukam prezentu dla ' + name, 940)
+    await click('.family-dialog .family-primary', 'Sprawdzam zainteresowania', 1740)
+    const field = await until('.show-query[data-person="' + person + '"] textarea')
     if (!(field instanceof HTMLTextAreaElement)) throw new Error('Brakuje pola wyszukiwania.')
     caption(story === 'verify' ? 'Wyszukuję wydarzenie' : 'Wpisuję pytanie')
     await pointer.tap(field)

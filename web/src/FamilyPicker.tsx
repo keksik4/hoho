@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, BookOpen, Cat, Check, Cpu, Gamepad2, Heart, House, Music2, PawPrint, Pencil, Plane, Plus, Sparkles, Trash2, Trophy } from 'lucide-react'
 import { giftInterests, type GiftInterest } from '../../shared/shop.ts'
@@ -6,16 +6,20 @@ import { FamilyPortrait, type PortraitId } from './FamilyPortrait.tsx'
 import { FamilyFigure } from './FamilyFigure.tsx'
 import { FamilyPine } from './FamilyPine.tsx'
 import { giftProfile } from './giftProfile.ts'
+import { clearProductHistory, forgetProducts, recentProducts } from './giftHistory.ts'
 import { focusLabels } from '../../shared/giftTopics.ts'
 import './family-picker.css'
 import './family-scene.css'
 
+const genders = ['Kobieta', 'Mężczyzna', 'Inna'] as const
 export type GiftPerson = {
   id: string
   name: string
   person: PortraitId
   interests: GiftInterest[]
   description?: string
+  age?: number
+  gender?: typeof genders[number]
 }
 type Props = {
   selected: GiftPerson[]
@@ -24,6 +28,7 @@ type Props = {
   disabled?: boolean
   paused?: boolean
   owner?: 'max' | 'ola'
+  presentation?: { controls: ReactNode; host: HTMLElement }
 }
 
 const tags = {
@@ -43,19 +48,43 @@ const family: GiftPerson[] = [
   { id: 'grandpa', name: 'Dziadek', person: 'grandpa', interests: ['gaming', 'home'] },
 ]
 const empty: GiftPerson = { id: '', name: '', person: 'add', interests: [] }
-const describe = (person: GiftPerson) => person.description || person.interests.map(t => tags[t][0]).join(' · ')
+// Only this cast is used for automatic presentations. Never show the presenter's
+// own edits or write the sample profile back into their local family.
+const cast: GiftPerson[] = family.map(person => {
+  if (person.id === 'dad') return { ...person, interests: ['sport', 'music'], description: 'Biega i słucha muzyki' }
+  if (person.id === 'mom') return { ...person, interests: ['music'], description: 'Lubi koncerty i festiwale' }
+  if (person.id === 'ola') return { ...person, description: 'Uwielbia muzykę i gry' }
+  return person
+})
+const plurals = new Intl.PluralRules('pl-PL')
+function describe(person: GiftPerson) {
+  const { age, gender, description, interests } = person
+  const years = age === undefined ? undefined : age + (age === 1 ? ' rok' : plurals.select(age) === 'few' ? ' lata' : ' lat')
+  const topics = description || interests.map(t => tags[t][0]).join(' · ') || 'Różne pomysły'
+  return [years, gender, topics].filter(Boolean).join(' · ')
+}
+
+// Keep optional personal details in the local editor. General suggestions are
+// a search fallback, never saved as interests the person selected.
+function searchProfile(person: GiftPerson): GiftPerson {
+  const { id, person: portrait, name, description, interests } = person
+  return {
+    id, name, person: portrait, description,
+    interests: interests.length || description?.trim() ? interests : ['home', 'gaming', 'music', 'reading'],
+  }
+}
 const maxSelected = 8
 // Per-tab, per-profile only. No local names are sent to merchants or the model.
 const groups = new Map<string, GiftPerson[]>()
-export function clearGiftProfiles() { groups.clear() }
+export function clearGiftProfiles() { groups.clear(); clearProductHistory() }
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 'max', paused = false }: Props) {
+export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 'max', paused = false, presentation }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const [opened, open] = useState(false)
   const [closing, close] = useState(false)
   function done(people?: GiftPerson[], suggest = false) {
-    if (people) (suggest && onSuggest ? onSuggest : onChange)(people)
+    if (people) (suggest && onSuggest ? onSuggest : onChange)(people.map(searchProfile))
     close(false)
     open(false)
     requestAnimationFrame(() => {
@@ -75,23 +104,25 @@ export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 
       <Plus aria-hidden />
     </button>
     {opened && !disabled && createPortal(
-      <FamilyScreen key={owner} owner={owner} selected={selected} closing={closing}
+      <FamilyScreen key={owner} owner={owner} selected={selected} closing={closing} presentation={presentation}
         paused={paused} done={done} beginClose={() => close(true)} anchor={button.current} />,
-      document.body)}
+      presentation?.host ?? document.body)}
   </>
 }
 
-function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anchor }: {
-  selected: GiftPerson[]; owner: string; paused: boolean; closing: boolean; beginClose: () => void
+function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anchor, presentation }: {
+  selected: GiftPerson[]; owner: 'max' | 'ola'; paused: boolean; closing: boolean; beginClose: () => void
   done: (people?: GiftPerson[], suggest?: boolean) => void; anchor: HTMLButtonElement | null
+  presentation?: Props['presentation']
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLDivElement>(null)
   const title = useId()
-  const [people, store] = useState(() => groups.get(owner) ?? family)
+  const [people, store] = useState(() => presentation ? cast : groups.get(owner) ?? family)
   const [ids, setIds] = useState(() => selected.map(p => p.id))
   const [active, focus] = useState<string>()
   const [edit, setEdit] = useState<GiftPerson>()
+  const [recent, setRecent] = useState<readonly string[]>([])
   const profile = edit && giftProfile(edit)
   const [warning, warn] = useState('')
   const [deleted, setDeleted] = useState(false)
@@ -129,6 +160,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   }
   function editor(person?: GiftPerson) {
     setEdit(person)
+    setRecent(person?.id ? recentProducts(owner, person.id) : [])
     warn('')
     setDeleted(false)
   }
@@ -137,7 +169,9 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
     const name = edit.name.trim().replace(/\s+/gu, ' ')
     const description = edit.description?.trim().replace(/\s+/gu, ' ') ?? ''
     if (!name) return warn('Wpisz imię lub pseudonim.')
-    if (!description && !edit.interests.length) return warn('Opisz, co lubi ta osoba, albo wybierz zainteresowanie.')
+    if (edit.age !== undefined && (!Number.isSafeInteger(edit.age) || edit.age < 0 || edit.age > 120)) {
+      return warn('Wpisz wiek od 0 do 120 lat albo zostaw puste pole.')
+    }
     if (people.some(p => p.id !== edit.id && p.name.toLocaleLowerCase('pl') === name.toLocaleLowerCase('pl'))) {
       return warn('Taką osobę już masz. Wpisz inny pseudonim.')
     }
@@ -151,6 +185,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   function remove() {
     if (!edit) return
     if (!deleted) return setDeleted(true)
+    forgetProducts(owner, edit.id)
     store(people.filter(p => p.id !== edit.id))
     setIds(ids.filter(id => id !== edit.id))
     editor()
@@ -158,7 +193,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   }
   function finish(suggest = false) {
     if (closing) return
-    groups.set(owner, people)
+    if (!presentation) groups.set(owner, people)
     if (still || !anchor || !section.current || !chosen.length) return done(chosen, suggest)
     const target = anchor.getBoundingClientRect()
     const sources = [...section.current.querySelectorAll<HTMLElement>('[aria-pressed=true]')]
@@ -180,25 +215,43 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   const mainCast = people.slice(0, family.length)
   const custom = people.slice(family.length)
   return <dialog className="family-dialog" ref={dialog} aria-labelledby={title} data-still={still} data-exit={closing}
-    onCancel={e => { e.preventDefault(); back() }}>
+    data-presentation={!!presentation} onCancel={e => { e.preventDefault(); if (!presentation) back() }}>
     <div className="family-inner">
       <header className="family-header">
-        <button type="button" className="family-back" onClick={back} disabled={closing}
-          aria-label={edit ? 'Wróć do bliskich' : 'Wróć do czatu bez zmian'}><ArrowLeft aria-hidden />Wróć</button>
+        {presentation ? presentation.controls : <button type="button" className="family-back" onClick={back} disabled={closing}
+          aria-label={edit ? 'Wróć do bliskich' : 'Wróć do czatu bez zmian'}><ArrowLeft aria-hidden />Wróć</button>}
         <div>
           <h2 id={title} tabIndex={-1}>{edit
             ? edit.id ? 'Edytuj profil' : 'Dodaj osobę'
             : <>Dla kogo szukasz <em>prezentu?</em></>}</h2>
-          <p>{edit ? 'Imię i opis pozostają w tej karcie przeglądarki.' : 'Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.'}</p>
+          <p>{presentation ? 'Pokaz · wybór osoby i jej zainteresowań' : edit ? 'Wystarczy imię lub pseudonim. Dane profilu zostają w tej karcie.' : 'Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.'}</p>
         </div>
         <span className="family-total" aria-live="polite"><Heart aria-hidden fill={ids.length ? 'currentColor' : 'none'} />{ids.length} / {maxSelected}</span>
       </header>
-      {edit ? <form className="family-form" onSubmit={e => { e.preventDefault(); save() }}>
+      {edit ? <form className="family-form" onSubmit={e => { e.preventDefault(); e.stopPropagation(); save() }}>
         <div className="family-edit-head">
           <div className="family-edit-figure"><FamilyFigure person={edit.person} /></div>
           <label>Imię lub pseudonim
-            <input value={edit.name} maxLength={24} placeholder="np. Ania" autoComplete="off"
+            <input value={edit.name} maxLength={24} placeholder="np. Ania" autoComplete="off" aria-required="true"
               onChange={e => { warn(''); setEdit({ ...edit, name: e.target.value }) }} />
+          </label>
+        </div>
+        <div className="family-attributes">
+          <label>Wiek
+            <input type="number" min={0} max={120} step={1} value={edit.age ?? ''} inputMode="numeric"
+              placeholder="W latach" autoComplete="off" onChange={event => {
+                warn('')
+                setEdit({ ...edit, age: event.target.value ? event.target.valueAsNumber : undefined })
+              }} />
+          </label>
+          <label>Płeć
+            <select value={edit.gender ?? ''} autoComplete="off" onChange={event => {
+              warn('')
+              setEdit({ ...edit, gender: genders.find(value => value === event.target.value) })
+            }}>
+              <option value="">Nie podano</option>
+              {genders.map(value => <option key={value}>{value}</option>)}
+            </select>
           </label>
         </div>
         <div className="family-description">
@@ -208,14 +261,14 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
             placeholder="Np. Czyta kryminały, uwielbia kawę i weekendy w górach."
             onChange={e => { warn(''); setEdit({ ...edit, description: e.target.value }) }} />
           <div className="family-feedback">
-            <span id="family-match">{!edit.description?.trim() ? 'Wpisz opis albo wybierz tematy poniżej.'
+            <span id="family-match">{!edit.description?.trim() && !edit.interests.length ? 'Bez opisu i tematów zaproponuję różne prezenty.'
               : profile?.general ? 'Nie rozpoznaję tematu. Zaproponuję różne prezenty.'
               : profile?.focus.length ? 'Sprawdzę m.in. ' + profile.focus.map(f => focusLabels[f]).join(', ') + '.'
               : 'Wybrane tematy · ' + profile?.interests.map(t => tags[t][0].toLocaleLowerCase('pl')).join(', ')}</span>
             <span aria-hidden>{edit.description?.length ?? 0}/360</span>
           </div>
         </div>
-        <fieldset><legend>Tematy <small>Wybierz do 4</small></legend>
+        <fieldset><legend>Tematy <small>Opcjonalnie, do 4</small></legend>
           {giftInterests.map(t => {
             const [label, Icon] = tags[t]
             const on = edit.interests.includes(t)
@@ -226,6 +279,13 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
             </button>
           })}
         </fieldset>
+        {!!recent.length && <details className="family-history">
+          <summary>Ostatnie wyszukiwania ({recent.length})</summary>
+          <ol>{recent.map(product => <li key={product} title={product}>{product}</li>)}</ol>
+          <button type="button" onClick={() => { forgetProducts(owner, edit.id); setRecent([]) }}>
+            <Trash2 aria-hidden />Wyczyść historię
+          </button>
+        </details>}
         <div className="family-actions">
           {edit.id && edit.person === 'add' && <button type="button" className="family-delete" onClick={remove}>
             <Trash2 />{deleted ? 'Potwierdź usunięcie' : 'Usuń'}</button>}
@@ -246,8 +306,8 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
               const id = person.id || 'add'
               const chosen = ids.includes(id)
               return <div key={id} className="family-cell" data-slot={id} data-lit={active === id}
-                onPointerEnter={e => { if (e.pointerType !== 'touch') focus(id) }}
-                onPointerLeave={e => { if (e.pointerType !== 'touch') focus(undefined) }}
+                onPointerEnter={e => { if (!presentation && e.pointerType !== 'touch') focus(id) }}
+                onPointerLeave={e => { if (!presentation && e.pointerType !== 'touch') focus(undefined) }}
                 onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) focus(undefined) }}
                 style={{ '--ff-delay': i * -.73 + 's',
                   animationDelay: still ? '0ms' : Math.abs(i - 4.5) * 47 + 'ms' } as CSSProperties}>
@@ -262,8 +322,8 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
                 </button>
                 {!add && active === id && !closing && <div className="family-hint">
                   <div><strong>{person.name}</strong><span>{describe(person)}</span></div>
-                  <button type="button" onClick={() => editor(person)} aria-label={'Edytuj profil ' + person.name}>
-                    <Pencil aria-hidden />Edytuj</button>
+                  {!presentation && <button type="button" onClick={() => editor(person)} aria-label={'Edytuj profil ' + person.name}>
+                    <Pencil aria-hidden />Edytuj</button>}
                 </div>}
               </div>
             })}
@@ -279,17 +339,17 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
             {detail ? <>
               <span><FamilyPortrait person={detail.person} /></span>
               <div><strong>{detail.name}</strong><p>{describe(detail)}</p></div>
-              <button type="button" className="family-edit" aria-label={'Edytuj osobę ' + detail.name} onClick={() => editor(detail)}>
-                <Pencil aria-hidden />Edytuj</button>
+              {!presentation && <button type="button" className="family-edit" aria-label={'Edytuj osobę ' + detail.name} onClick={() => editor(detail)}>
+                <Pencil aria-hidden />Edytuj</button>}
             </> : <p>{active === 'add' ? 'Dodaj bliską osobę i wybierz, co lubi.' : 'Wskaż osobę, żeby poznać jej zainteresowania.'}</p>}
           </div>
           <div className="family-actions">
-            {!!ids.length && <>
+            {!!ids.length && !presentation && <>
               <button type="button" className="family-clear" onClick={() => { setIds([]); focus(undefined); warn('') }}>Wyczyść</button>
               <button type="button" className="family-suggest" disabled={closing} onClick={() => finish(true)}>
                 <Sparkles aria-hidden />Podsuń pomysły</button>
             </>}
-            <button type="button" className="family-primary" disabled={closing}
+            <button type="button" className="family-primary" disabled={closing || (!!presentation && ids.length !== 1)}
               onClick={() => finish()}>{ids.length ? 'Wybieram (' + ids.length + ')' : 'Wróć do czatu'}<ArrowRight aria-hidden /></button>
           </div>
         </footer>

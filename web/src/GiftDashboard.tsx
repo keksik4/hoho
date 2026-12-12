@@ -4,7 +4,8 @@ import type { GiftPerson } from './FamilyPicker.tsx'
 import type { Operation } from './useOperation.ts'
 import type { Item } from '../../shared/shop.ts'
 import { GiftTabs } from './GiftTabs.tsx'
-import { CatalogResults } from './CatalogResults.tsx'
+import { CatalogResults, type PrepareProduct } from './CatalogResults.tsx'
+import { familyCatalogs } from './giftSearch.ts'
 import { References } from './References.tsx'
 import { Issue } from './ui.tsx'
 import './gift-dashboard.css'
@@ -14,13 +15,14 @@ type Props = {
   operation: Operation
   cards: Item[]
   edit: () => void
-  prepare: (id: string, title: string, limitGrosz: number) => void
+  prepare: PrepareProduct
 }
 
 export function GiftDashboard({ people, operation, cards, edit, prepare }: Props) {
   const id = useId()
   const dashboard = useRef<HTMLElement>(null)
   const { person, slots, select, retry, active } = operation.family
+  const catalogs = familyCatalogs(slots, cards)
   const states = slots.map(slot => slot.status)
   const finished = states.filter(state => state !== 'loading').length
   const failed = states.filter(state => state === 'error').length
@@ -45,16 +47,8 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
       const current = index === person
       const guest = people[index]
       const budget = request.intent.kind === 'assist' ? request.intent.inspiration?.limitGrosz : undefined
-      // An earlier suggestion can outlive a purchase. Never show credit from
-      // a card that was transferred or spent since the search returned.
-      const catalog = result?.catalog
+      const catalog = catalogs[index]
       const limit = catalog?.limitGrosz && budget ? Math.min(catalog.limitGrosz, budget) : catalog?.limitGrosz ?? budget
-      const items = catalog?.items.map(item => {
-        const gift = item.suggestion?.gift
-        if (!gift || cards.some(card => card.id === gift.itemId && card.kind === 'gift' && card.version === gift.version &&
-          card.merchant === gift.merchant && card.valueGrosz === gift.valueGrosz)) return item
-        return { ...item, suggestion: { ...item.suggestion!, gift: undefined } }
-      })
       return <div key={guest?.id ?? index} id={id + '-panel-' + index} role="tabpanel"
         aria-labelledby={id + '-tab-' + index} aria-busy={status === 'loading'} hidden={!current}
         className="gift-panel" data-state={status}>
@@ -62,8 +56,8 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
           <div className="gift-loading" aria-hidden><i /><i /><i /></div>
           <span className="sr-only">Szukam propozycji dla wybranej osoby.</span>
         </div> : error ? <Issue message={error} retry={retry} />
-          : status === 'ready' && catalog && items?.length ? (
-            <CatalogResults catalog={{ ...catalog, items, limitGrosz: limit }} prepare={prepare}
+          : status === 'ready' && catalog && catalog.items.length ? (
+            <CatalogResults catalog={{ ...catalog, limitGrosz: limit }} prepare={prepare}
               onFocusItem={current ? operation.focusListing : undefined} people={guest ? [guest.name] : undefined}
               disabled={!current || operation.refresh} explanation={result?.explanation} />
           ) : status === 'ready' && result?.references?.length ? <References items={result.references} edit={edit} />

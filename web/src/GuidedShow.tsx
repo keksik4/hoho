@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SyntheticEvent } from 'react'
+import { Pause, Play, Square } from 'lucide-react'
+import type { GiftPerson } from './FamilyPicker.tsx'
 import type { Negotiation as Thread } from '../../shared/negotiation.ts'
 import type { ShowAction, ShowResult } from '../../shared/show.ts'
 import type { CatalogItem, Offer, Proposal, Snapshot } from '../../shared/shop.ts'
@@ -59,7 +61,7 @@ function useIsolatedSession() {
 // Cursor events are scoped to this view. The presenter can always use the toolbar,
 // the inspector and Escape, but cannot accidentally edit or submit a running example.
 function scripted(event: SyntheticEvent) {
-  if (!event.isTrusted || (event.target instanceof Element && event.target.closest('.show-exit'))) return
+  if (!event.isTrusted || (event.target instanceof Element && event.target.closest('.show-exit,.cast-controls'))) return
   event.preventDefault()
   event.stopPropagation()
 }
@@ -71,6 +73,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const [hidden, setHidden] = useState(document.hidden)
   const [caption, setCaption] = useState('Przygotowuję sesję testową')
   const [draft, setDraft] = useState('')
+  const [person, setPerson] = useState<GiftPerson>()
   const [item, select] = useState<CatalogItem>()
   const [offer, selectOffer] = useState<Offer>()
   const [negotiating, negotiate] = useState(false)
@@ -79,7 +82,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const [finish, setFinish] = useState<ShowResult>()
   const [pending, setPending] = useState(false)
   const [quote, holdQuote] = useState<Proposal>()
-  const stage = useRef<HTMLDivElement>(null)
+  const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const isPaused = useRef(false)
   const request = useRef<AbortController | null>(null)
   const trace = useTrace(snapshot?.wallet.user, true)
@@ -113,7 +116,6 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     }
   }, [onExit])
   useEffect(() => {
-    const root = stage.current
     if (!root || !message || failure) return
     const controller = new AbortController()
     request.current = controller
@@ -125,10 +127,17 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
       })
     }, 0)
     return () => { clearTimeout(timer); controller.abort(); request.current = null }
-  }, [story, message, failure, fail])
+  }, [root, story, message, failure, fail])
+
+  function chooseRecipient(people: GiftPerson[]) {
+    const [guest] = people
+    const expected = story === 'buy' ? 'dad' : story === 'transfer' ? 'ola' : 'mom'
+    if (people.length !== 1 || !guest || guest.id !== expected) return fail('Brakuje wybranej osoby w pokazie.')
+    setPerson(guest)
+  }
 
   function search() {
-    if (!snapshot || !intent || !message || draft !== message || phase || frozen) return
+    if (!snapshot || !intent || !message || !person || draft !== message || phase || frozen) return
     if (story === 'verify') {
       const match = findTicket(snapshot, draft, false)
       if (!match) return fail('Brak pasującej oferty w rejestrze.')
@@ -187,14 +196,21 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const status = failure ? 'Pokaz zatrzymany' : phase ? task : negotiating && progress?.busy
     ? 'Czekam na odpowiedź sprzedawcy' : caption
   const step = story === 'verify' ? 'verify' : proposal || receipt ? 'buy' : 'assist'
+  const negotiated: NegotiationProgress | undefined = agreement && progress ? {
+    ...progress, summary: done ? 'Zamówienie zapisane' : 'Cena po negocjacjach',
+    checks: [...progress.checks.filter(c => c.label !== 'Płatność'), { source: 'policy', label: 'Płatność',
+      value: done ? 'Visa · testowa' : 'Osobna zgoda na zakup', status: done ? 'pass' : 'warn' }],
+    steps: [...progress.steps, { label: 'Zamówienie', value: done ? 'Zapisano' : 'Do potwierdzenia', status: done ? 'pass' : 'warn' }],
+  } : progress
   const monitor = { active: inside, paused: frozen, step, operation, trace, offer,
-    product: result?.product, negotiating: negotiating || !!agreement, negotiation: progress }
+    product: result?.product, negotiating: negotiating || !!agreement, negotiation: negotiated }
+  const delivery = { frozen, winter, guest: person, exit: onExit }
 
   function content(state: Snapshot) {
     if (failure) return <div className="show-failure"><Issue message={failure} />
       <button type="button" className="small show-exit" onClick={onExit}>Zakończ pokaz</button></div>
-    if (receipt && purchased) return <ShowComplete proof={{ receipt }} item={item} exit={onExit} />
-    if (finish?.stage === 'completed') return <ShowComplete proof={{ order: finish }} item={item} ticket={offer} exit={onExit} />
+    if (receipt && purchased) return <ShowComplete proof={{ receipt }} item={item} {...delivery} />
+    if (finish?.stage === 'completed') return <ShowComplete proof={{ order: finish }} item={item} ticket={offer} {...delivery} />
     if (agreement || finish) return <section className={'show-product' + (offer ? ' show-reserve' : '')}>
       {item && <ShowPhoto item={item} />}
       <ShowCheckout ticket={offer} title={finish?.title ?? agreement!.title} amount={finish?.totalGrosz ?? agreement!.agreedGrosz!}
@@ -217,7 +233,13 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     </section>
     const visible = listing ?? item
     if (visible) return <ShowListing item={visible} choose={choose} pending={!!phase} forNegotiation={story === 'transfer'} />
-    return <ShowSearch story={story} draft={draft} pending={!!phase} feedback={task} search={search} winter={winter} frozen={frozen} />
+    return root && <ShowSearch story={story} draft={draft} pending={!!phase} feedback={task} search={search}
+      winter={winter} frozen={frozen} person={person} choose={chooseRecipient} host={root}
+      controls={<span className="cast-controls">
+        <button type="button" aria-label={paused ? 'Wznów pokaz' : 'Pauza'} onClick={() => setPaused(v => !v)}>
+          {paused ? <Play /> : <Pause />}</button>
+        <button type="button" aria-label="Stop" onClick={onExit}><Square /></button>
+      </span>} />
   }
 
   return <div className={'app guided-show' + (frozen ? ' paused' : '')} data-season={winter ? 'winter' : 'classic'}
@@ -229,7 +251,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     <main>
       <div className="bench">
         {snapshot && <Inspector {...monitor} snapshot={snapshot} step={step} side="sources" />}
-        <div ref={stage} className="user-view" onClickCapture={scripted} onBeforeInputCapture={scripted}
+        <div ref={setRoot} className="user-view" onClickCapture={scripted} onBeforeInputCapture={scripted}
           onPointerDownCapture={scripted} onSubmitCapture={scripted}>
           {snapshot ? content(snapshot) : failure ? <Issue message={failure} /> : <Busy>Otwieram sesję testową…</Busy>}
         </div>

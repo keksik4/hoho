@@ -38,9 +38,9 @@ import type { NegotiationProgress } from './negotiationState.ts'
 const EventSearch = lazy(() => import('./EventSearch.tsx').then(module => ({ default: module.EventSearch })))
 const GuidedShow = lazy(() => import('./GuidedShow.tsx'))
 const examples = [
-  { value: 'buy', label: 'Przykład 1', icon: <Headphones /> },
-  { value: 'transfer', label: 'Przykład 2', icon: <Gift /> },
-  { value: 'verify', label: 'Przykład 3', icon: <Ticket /> },
+  { value: 'buy', label: 'Test zakupu Sony', icon: <Headphones /> },
+  { value: 'transfer', label: 'Test przekazania karty', icon: <Gift /> },
+  { value: 'verify', label: 'Test oferty biletu', icon: <Ticket /> },
 ] as const
 const modes = [
   { value: 'assist', label: 'Asystent', icon: <MessageCircle /> },
@@ -323,6 +323,11 @@ export function App() {
                 <Settings2 />Ustawienia
               </button>
               <Fullscreen expanded />
+              <span className="lab-label">Narzędzia testowe</span>
+              {examples.map(({ value, label, icon }) =>
+                <button key={value} type="button" disabled={writing || !snapshot} onClick={() => navigate(value)}>
+                  {icon}{label}
+                </button>)}
               <button type="button" disabled={!snapshot || writing} onClick={() => setReset(true)}>
                 <RotateCcw />Przywróć stan początkowy
               </button>
@@ -417,7 +422,7 @@ export function App() {
         close={closeSettings} save={saveSettings} paused={paused} />}
       {choosing && (
         <Modal title="Wybierz przykład" close={() => setChoosing(false)}>
-          <Examples go={navigate} start={startShow} gift={() => startShow('transfer', true)} disabled={writing} canStart={canStart} />
+          <Examples start={startShow} gift={() => startShow('transfer', true)} canStart={canStart && !ticketLocked} />
         </Modal>
       )}
       {showNotice && <Modal title="Nie udało się uruchomić pokazu" close={() => setShowNotice('')}>

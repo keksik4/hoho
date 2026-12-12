@@ -3,7 +3,7 @@
   .app[data-inside=true] main .bench { gap: 12px }
   .mobile-inspector {
     --monitor-accent: var(--pine, var(--blue));
-    order: 1;
+    order: -2;
     width: 100%;
     min-width: 0;
   }

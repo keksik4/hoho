@@ -11,8 +11,10 @@ import type { Preferences } from './preferences.ts'
 import { shortcuts, suggestion as placeholder } from './preferences.ts'
 import { FamilyPicker, type GiftPerson } from './FamilyPicker.tsx'
 import { FamilyPortrait } from './FamilyPortrait.tsx'
-import { giftPrompt, purchasePrompt } from './presentation.ts'
-import { giftRequests, mentionsRecipient } from './giftSearch.ts'
+import { christmasRequest, giftPrompt, purchasePrompt } from './presentation.ts'
+import { catalogPurchase, holidaySearch } from './catalogChoice.ts'
+import { giftRequests, mentionsRecipient, walletCatalog } from './giftSearch.ts'
+import { rememberProduct } from './giftHistory.ts'
 import { GiftDashboard } from './GiftDashboard.tsx'
 import { Consent } from './Consent.tsx'
 import { CatalogResults } from './CatalogResults.tsx'
@@ -124,7 +126,9 @@ export function Trade(props: Props) {
   const holidayShow = props.presenting && step === 'transfer' && wallet.user === 'max'
   const suggestion = step === 'buy' ? purchasePrompt(product?.title ?? 'produkt', amount, days)
     : step === 'transfer' && gift ? giftPrompt(gift.id, gift.valueGrosz, recipient) : ''
-  const plan = result?.giftPlan
+  const originalGift = holidayShow && operation.submitted?.intent.kind === 'assist' &&
+    operation.submitted.intent.occasion === 'christmas' && operation.submitted.message === christmasRequest
+  const plan = originalGift ? result?.giftPlan : undefined
   const message = step === 'assist' ? props.draft : edited ?? suggestion
   const verified = step === 'verify'
   const done = result?.decision === 'allow' && ['PURCHASED', 'TRANSFERRED'].includes(result.evidence.reason)
@@ -136,7 +140,8 @@ export function Trade(props: Props) {
   const named = byProduct && mentionsRecipient(giftProduct, selected)
   const inspiration = personal ? giftRequests(selected, budget(personalLimit), giftProduct) : undefined
   const { family } = operation
-  const invalid = (personal ? !inspiration : !message.trim()) || refresh || (buy && (!product || !limit)) || (step === 'transfer' && !gift)
+  const invalid = (personal ? !inspiration : !message.trim()) || refresh || (buy && (!product || !limit)) ||
+    (step === 'transfer' && !editingGift && !gift)
   const stats = snapshot.catalogStats
   const listing = (own || (guided && buy) || (holidayShow && operation.submitted?.intent.kind === 'assist')) ? result?.catalog : undefined
   const risky = result?.decision === 'deny' && result.evidence.reason !== 'CANCELLED'
@@ -191,9 +196,8 @@ export function Trade(props: Props) {
     })
   }
 
-  function prepare(id: string, title: string, limitGrosz: number) {
-    ask({ message: 'Przygotuj zakup ' + (id.startsWith('web-') ? 'wybranego produktu' : title) + ' do ' + pln(limitGrosz) + '.',
-      intent: { kind: 'buy', productId: id, limitGrosz } })
+  function prepare(id: string, title: string, limitGrosz: number, maxDeliveryDays?: number) {
+    ask(catalogPurchase(id, title, limitGrosz, maxDeliveryDays))
   }
 
   function submit() {
@@ -210,11 +214,12 @@ export function Trade(props: Props) {
     if (personal && inspiration) {
       if (byProduct || inspiration.length > 1) {
         family.start(inspiration)
+        if (byProduct) rememberProduct(wallet.user, selected.map(person => person.id), giftProduct)
         return
       }
       body = inspiration[0]!
     } else if (holidayShow && editingGift) {
-      body = { message, intent: { kind: 'assist', occasion: 'christmas' } }
+      body = holidaySearch(message)
     } else if (buy && product && limit) {
       body = { message, intent: { kind: 'buy', productId: product.id, limitGrosz: limit,
         ...(days ? { maxDeliveryDays: Number(days) } : {}) } }
@@ -227,7 +232,8 @@ export function Trade(props: Props) {
     ask(body)
   }
 
-  const fieldLabel = own ? 'Czego szukasz?' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Czego szukać dla Oli?' : buy ? 'Prośba o zakup' : 'Prośba o przekazanie'
+  const giftSearch = holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist')
+  const fieldLabel = own || giftSearch ? 'Czego szukasz?' : buy ? 'Prośba o zakup' : 'Prośba o przekazanie'
   const action = personal && !byProduct ? 'Podsuń pomysły' : own || editingGift ? 'Szukaj' : buy ? 'Sprawdź cenę' : 'Przygotuj przekazanie'
   const loading = operation.syncing ? 'Odczytuję stan…' : own ? 'Analizuję prośbę…' : buy ? 'Porównuję ceny…' : 'Sprawdzam dostęp…'
   const choose = (p: Product) => {
@@ -295,8 +301,8 @@ export function Trade(props: Props) {
             <h2>{listing.total ? personal ? 'Pomysły na prezenty' : 'Znalezione oferty' : 'Brak pasujących ofert'}</h2>
             <button type="button" className="plain" onClick={editRequest}><CornerDownLeft /> Zmień prośbę</button>
           </div>
-          {holidayShow && !plan && <p className="signal">Nie udało się potwierdzić karty i terminu promocji dla tego prezentu. Możesz zmienić prośbę.</p>}
-          <CatalogResults catalog={listing} onFocusItem={operation.focusListing} explanation={result.explanation}
+          {originalGift && !plan && <p className="signal">Nie udało się potwierdzić karty i terminu promocji dla tego prezentu. Możesz zmienić prośbę.</p>}
+          <CatalogResults catalog={walletCatalog(listing, wallet.items)} onFocusItem={operation.focusListing} explanation={result.explanation}
             people={personal ? selected.map(person => person.name) : undefined} disabled={!!phase || refresh} prepare={prepare} />
         </section>
       ) : !verified && result ? (
@@ -317,13 +323,13 @@ export function Trade(props: Props) {
         <form className={'task entry' + (own ? ' prompt' : '')} onSubmit={event => { event.preventDefault(); submit() }}>
           {!own && (
             <div className="task-title">
-              <h2>{buy ? 'Wybierz produkt' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Prezent dla Oli' : 'Wskaż odbiorcę karty'}</h2>
+              <h2>{buy ? 'Wybierz produkt' : giftSearch ? message === christmasRequest ? 'Prezent dla Oli' : 'Szukaj prezentu' : 'Wskaż odbiorcę karty'}</h2>
             </div>
           )}
           {step === 'transfer' && wallet.user === 'ola' && (
             <button className="small back-max" type="button" onClick={() => switchTo('max')}>Wróć do Maxa <ArrowRight /></button>
           )}
-          {step === 'transfer' && !wallet.items.some(item => item.kind === 'gift') ? (
+          {step === 'transfer' && !giftSearch && !wallet.items.some(item => item.kind === 'gift') ? (
             <p className="empty" role="status">Nie masz kart do przekazania. Możesz zmienić konto.</p>
           ) : (
             <>
@@ -349,7 +355,7 @@ export function Trade(props: Props) {
                 </div>
                 <Budget value={amount} change={value => { change(); setAmount(value) }} />
               </>}
-              {step === 'transfer' && !gift && <p className="hint" role="status">Wybrana karta jest niedostępna. Wskaż kartę ponownie.</p>}
+              {step === 'transfer' && !giftSearch && !gift && <p className="hint" role="status">Wybrana karta jest niedostępna. Wskaż kartę ponownie.</p>}
               {step === 'transfer' && !editingGift && operation.submitted?.intent.kind !== 'assist' && (
                 <div className="pair">
                   <label>Karta

@@ -9,7 +9,7 @@ import './player.css'
 
 const speakers = { fan: 'Fanka', guide: 'Przewodnik' }
 type Playback = 'start' | 'playing' | 'paused' | 'finished' | 'failed'
-type Guided = { paused: boolean; onDone: () => void }
+type Guided = { paused: boolean; onDone: () => void; onCue?: (index: number) => void }
 type PlayerProps = { autoplay?: boolean; onQuestion?: () => void; guided?: Guided }
 
 export function Player({ autoplay = false, onQuestion, guided }: PlayerProps) {
@@ -25,6 +25,7 @@ const clips = recorded.lines.map((line, i, lines) => {
   return { ...line, speaker, start, end: start + line.durationMs }
 })
 const duration = clips.at(-1)!.end
+const cueTimes = clips.flatMap(clip => clip.cues.map(cue => clip.start + cue.atMs))
 const question = clips.find(clip => clip.id === 'fan-2')
 const questionTime = question ? question.start + (question.cues[1]?.atMs ?? 0) : duration
 
@@ -39,15 +40,16 @@ const Voice = memo(function Voice({ person, active }: { person: DialogueLine['sp
   </span>
 })
 
-function GuidedPlayer({ paused, onDone, onQuestion }: Guided & Pick<PlayerProps, 'onQuestion'>) {
+function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<PlayerProps, 'onQuestion'>) {
   const audio = useRef<HTMLAudioElement>(null)
   const clock = useRef(0)
-  const sent = useRef({ question: false, done: false })
+  const sent = useRef({ cue: -1, question: false, done: false })
   const [time, setTime] = useState(0)
   const [silent, setSilent] = useState(false)
   const [hidden, setHidden] = useState(document.hidden)
   const clip = clips.findLast(entry => entry.start <= time)!
   const cue = caption(clip, time - clip.start)
+  const cueIndex = cueTimes.findLastIndex(at => at <= time)
   const finished = time >= duration
   const playing = !paused && !hidden && !finished
 
@@ -112,6 +114,10 @@ function GuidedPlayer({ paused, onDone, onQuestion }: Guided & Pick<PlayerProps,
 
   useEffect(() => {
     if (paused || hidden || document.hidden) return
+    if (onCue && cueIndex > sent.current.cue) {
+      sent.current.cue = cueIndex
+      onCue(cueIndex)
+    }
     if (time >= questionTime && !sent.current.question && onQuestion) {
       sent.current.question = true
       onQuestion()
@@ -120,7 +126,7 @@ function GuidedPlayer({ paused, onDone, onQuestion }: Guided & Pick<PlayerProps,
       sent.current.done = true
       onDone()
     }
-  }, [time, paused, hidden, finished, onQuestion, onDone])
+  }, [time, paused, hidden, finished, onQuestion, onDone, onCue, cueIndex])
 
   return <section className="radio guided-radio" aria-label="Rozmowa demonstracyjna" data-speaker={clip.speaker}
     data-playing={playing} data-silent={silent} data-finished={finished}>
