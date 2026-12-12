@@ -227,6 +227,53 @@ a.catalog-store:hover { text-decoration-color: currentColor }
 .catalog-page[aria-disabled=false]:hover { color: var(--blue); background: #eef2ff }
 .catalog-sources { min-height: 36px; border-radius: 8px; font-size: 14px; padding: 0 6px; color: var(--blue) }
 .catalog-sources:hover { background: #eef2ff }
+.catalog-footprint {
+  margin-top: 9px;
+  border-top: 1px solid var(--line);
+  padding: 6px 0 2px;
+}
+.footprint-label, .footprint-label button, .catalog-footprint li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.footprint-label { justify-content: space-between; font-size: 15px }
+.footprint-label button { gap: 1px; padding-right: 0; background: transparent; font-weight: 630 }
+.footprint-label svg { width: 16px; height: 16px }
+.catalog-footprint ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(158px,100%),1fr));
+  gap: 7px;
+  max-height: 154px;
+  overflow: auto;
+  padding: 0;
+  margin: 3px 0 7px;
+}
+.catalog-footprint li {
+  --store-size: 22px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  min-width: 0;
+  min-height: 45px;
+  padding: 7px 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 610;
+}
+.catalog-footprint li span:not(.store-mark) { overflow-wrap: anywhere }
+.catalog-footprint b { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--pine, #075641) }
+.catalog-footprint small { color: var(--body); font-size: 12px; font-weight: 530 }
+@container products (min-width: 451px) {
+  .catalog-footprint ul:has(> li:nth-child(10)) { gap: 5px 7px }
+  .catalog-footprint ul:has(> li:nth-child(10)) li { min-height: 34px; padding-block: 4px }
+}
+@container products (max-width: 450px) {
+  .catalog-footprint ul { grid-template-columns: 1fr; gap: 0; max-height: none }
+  .catalog-footprint li { min-height: 36px; border: 0; background: transparent; padding: 5px 0 }
+  .footprint-label button { min-height: 44px }
+}
 .catalog-counts { color: var(--ink); margin: 20px 0 0; font-size: 16px; font-weight: 490 }
 .catalog-counts > div { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-block: 10px; gap: 10px }
 .catalog-counts dt { display: flex; align-items: center; gap: 9px; overflow-wrap: anywhere; min-width: 0 }
@@ -314,7 +361,7 @@ a.catalog-store:hover { text-decoration-color: currentColor }
   .catalog-copy h3 { font-size: 17px }
   .catalog-choose { min-height: 38px }
   .catalog-nav .catalog-page { width: 39px; min-height: 39px }
-  .catalog-nav:has(.catalog-page):has(.catalog-sources) .catalog-limit { display: none }
+  .catalog-nav:has(.catalog-page) .catalog-limit { display: none }
   .catalog-nav { gap: 5px; font-size: 13px }
   .catalog-sources { font-size: 13px }
 }

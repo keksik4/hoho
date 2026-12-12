@@ -1,91 +1,98 @@
 # sHoHop | Plan produktu i odbioru
 
-**12 grudnia 2026, Warszawa. Wersja po decyzji o rodzinnym wyborze 3D.** [Ustalenia zespołu](https://github.com/keksik4/hoho/issues/1) · [Kontrakt](../shared/shop.ts) · [Brief](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały organizatora](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources)
+**12 grudnia 2026, Warszawa. Odbiór prywatny przed 18:00.** Projekt nie został zgłoszony na BuilderBase. W tym etapie nie publikujemy aplikacji, filmu ani raportów.
 
-sHoHop pomaga znaleźć prezent i bezpiecznie go wręczyć. Możesz znać wymarzony model albo wiedzieć tylko, że ktoś lubi muzykę i masz 200 zł. Agent sprawdza ofertę, liczy koszt, dopasowuje karty i ostrzega przed podejrzaną wiadomością. O zakupie i przekazaniu decyduje człowiek. Zimą aplikacja ma świąteczną oprawę. Zasady sprawdzania prezentu działają także przy innych okazjach.
+[Instrukcja uruchomienia](../README.md) · [Kontrakt aplikacji](../shared/shop.ts) · [Przydział A](A.md) · [Przydział B](B.md) · [Ustalenia zespołu](https://github.com/keksik4/hoho/issues/1) · [Brief](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały organizatora](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources)
 
-## Od pomysłu do wyboru
+sHoHop pomaga wybrać prezent, sprawdzić sprzedawcę i rozliczyć zakup za zgodą kupującego. Ceny i modele pochodzą z publicznych kart produktów. Konta, karty, rozmowy ze sprzedawcami, płatności i rejestr wejściówek są fikcyjne. W zwykłej sesji serwer faktycznie zapisuje zamówienia, paragony i zmiany właściciela w lokalnej bazie SQLite.
 
-Na pierwszym ekranie jest czat. Można od razu wpisać własny produkt. Plus „Dla kogo?” w prawym dolnym rogu pola otwiera drugą ścieżkę, gdy brakuje pomysłu.
+## Pierwsze użycie
 
-1. Przy choince w przestrzennej scenie z Blendera stoją Ola, mama, tata, babcia, dziadek, wujek, ciocia i pies. Nad wyborem pracujemy na tym Macu przez lokalny serwer MCP. Bez zdjęć rodziny. Postacie reagują na kursor, dotyk i klawiaturę. W razie braku WebGL pozostaje działający wybór z ilustracjami.
-2. Można zaznaczyć kilka osób. Szara postać z plusem służy do dodania bliskiego i jego zainteresowań. Krótka animacja przenosi zaznaczone miniatury do czatu. Kiedy użytkownik ograniczył ruch, wybór działa bez animacji.
-3. Etykieta „Limit na osobę” wskazuje, jak rozumiemy kwotę. Każda osoba otrzymuje własne propozycje, z uzasadnieniem powiązanym z zainteresowaniami. Wspólny prezent i równy podział jednej kwoty to inne zadania. Nie rozdzielamy wartości karty automatycznie.
-4. Imiona dodanych bliskich i wygląd postaci zostają w przeglądarce. Serwer przyjmuje wyłącznie zestawy dozwolonych zainteresowań i kwotę. Podpowiedź nie nadaje uprawnień nowemu odbiorcy. Transfer jest możliwy tylko pomiędzy właściwymi kontami w lokalnym rejestrze.
-5. Sezonowe logo, delikatny śnieg i ruch tworzą wspólną oprawę trzech historii. Pauza i ograniczenie ruchu obejmują dekoracje. W każdej historii można wrócić do własnego pytania.
+Nowy użytkownik widzi asystenta po angielsku. Język można zmienić w nagłówku albo otworzyć [polską wersję](http://127.0.0.1:3217/?lang=pl). Profil jest opcjonalny. Samouczek włącza się przy pierwszej wizycie. Można go przywrócić przez **Więcej opcji → Samouczek** lub **More options → Gift guide**.
 
-## Punkt wyjścia i decyzje
+1. Kliknij **Dla kogo? → Tata → Wybieram (1)**. Wybierz **Plecak**, sprawdź limit 200 zł i kliknij **Szukaj**.
+2. Obejrzyj zdjęcie, źródło, datę odczytu, warunki dostawy i ewentualny rabat. **Wybierz** otwiera szczegóły zakupu. Na tym etapie żadna karta nie została wykorzystana.
+3. Sprawdź propozycję użycia karty podarunkowej. Wskaż metodę płatności i osobno potwierdź kwotę. Po zakupie w asystencie wracasz na stronę główną. Kliknij **Zakup zapisany** w prawym górnym rogu, żeby otworzyć **Paragon testowy**. Po odświeżeniu użyj **Karty i kody → Historia → Zakupy**.
 
-Na stanowiskach A i B potwierdziliśmy działanie Claude i odnalezienie niebieskich Sony WH-CH720N w czterech źródłach. Na A przeszły próby obrotu i powiększenia trzech modeli 3D, zakupu, przekazania, sprawdzenia wejściówki oraz odtwarzania czterech nagrań z dziewięcioma zmianami napisów. To wyniki wcześniejszych wersji. Po zmianie rozliczeń powtarzamy odbiór.
+## Dwie drogi do prezentu
 
-| Obszar | Już działało | Co zmieniamy i jak to sprawdzimy |
+**Znam produkt.** Wpisz nazwę, model lub zdanie z ograniczeniami. Przykładowe zapytania do próby to „Niebieskie słuchawki Sony WH-CH720N z ANC do 400 zł” i „Biurko narożne IKEA do 530 zł”. Można też wskazać produkt po wyborze odbiorcy. Konkretny produkt ma pierwszeństwo przed zainteresowaniami. Jeśli oferty nie pasują, pokaż powód i zaproponuj zmianę filtrów. Nie zastępuj brakującego modelu przypadkowym prezentem.
+
+**Zależy mi na konkretnym kryterium.** Porównaj „Najlepszy telefon do 3000 zł” z „Najtańszy telefon do 3000 zł”. Pierwszy wybór ma uwzględniać cenę względem limitu i dostępne oceny. Drugi porządkuje oferty według kosztu. Wynik dotyczy produktów znalezionych w dostępnych źródłach.
+
+**Szukam inspiracji.** Wybierz od jednej do ośmiu osób, sprawdź zainteresowania i wybierz **Podsuń pomysły**. Można dodać własny profil. Figa i Rudy mają osobne kategorie produktów dla psa i kota. Każdy odbiorca ma oddzielną kartę wyników i limit na osobę. Niższa kwota podana w prośbie ogranicza wybór. Wyszukiwania są odczytami, więc można je wykonywać równolegle. Nie rezerwują pieniędzy, nie wydają karty i nie potwierdzają zamówień.
+
+| Widok | Pierwsze propozycje | Jak zobaczyć więcej |
 | --- | --- | --- |
-| Zakupy | Wpisanie własnej prośby, publiczne karty sklepów, ceny w groszach i połączenie z Claude | Zaczynamy od wpisania produktu. Sprawdzamy nowe nazwy, literówki, stan, sklep, budżet, koszty, oceny i realne zdjęcia. Brak wyniku ma dawać drogę dalej. |
-| Płatności | Zamówienie w SQLite, paragon i kontrola zmiany ceny | Usuwamy saldo, doładowania i wybór domyślny. Sam ruch suwaka przed wyborem metody nie może nic kupić. |
-| Karty | Właściciel, przekazanie i numer wersji | Karty przypisujemy do marek. Sprawdzamy dopasowanie, użycie częściowe i całkowite oraz atomowe przeniesienie praw. |
-| Prezentacja | Osobne przykłady, podgląd zdarzeń serwera i animacje | Zwykła aplikacja i trzy czytelne historie korzystają z tych samych usług. Zmieniamy drugą historię na świąteczny prezent dla Oli. |
-| Dowody | Zestaw zwykłych i chronionych ścieżek z kontrolami negatywnymi | Mierzymy zapis zamówienia i użycie karty. Wyniki starej wersji z saldem tracą aktualność. |
+| Wpisany produkt | Do czterech pozycji w karuzeli | **Pokaż wszystkie** odkrywa resztę listy, maksymalnie 30 produktów. |
+| Pomysły dla osoby | Do trzech propozycji z uzasadnieniem | **Więcej pomysłów** odkrywa kolejne trzy z tej samej listy, do 30 na osobę. |
 
-## Zwykła ścieżka kupującego
+Liczba widocznych jednocześnie kart zależy od szerokości ekranu. Wynik może zawierać mniej pozycji albo być pusty. Wiele sklepów przy tym samym wariancie służy do porównania cen. Liczba dopasowań przed ograniczeniem listy może przekraczać 30.
 
-1. **Pierwsza wizyta.** Wybór zakupów, kart, wejściówek oraz zainteresowań. Dostępne „Pomiń”, wypełnienie przykładowego profilu i późniejsza zmiana ustawień. Ustawienia wpływają na skróty. Przyjmujemy wyłącznie profile i dane prywatne utworzone do ćwiczenia.
-2. **Wyszukiwanie.** Pierwszy element to pole „Czego szukasz?” z przyciskiem „Szukaj”. Enter wysyła, Shift+Enter przechodzi do nowej linii. Można wpisać jedno słowo, zdanie, markę lub dokładny model. Sprawdzamy także „rower”, „rowerś”, „miejski rower do 2 000 zł” i „używane JBL do 150 zł na Allegro”. Podpowiedzi można edytować.
-3. **Źródła.** Agent rozpoznaje dozwolony codzienny produkt. Publiczne źródła służą do wyszukania konkretnych kart i aktualizacji cen. Zapisany indeks przyspiesza powtórki i pozwala użyć udokumentowanego odczytu po awarii. Datę, źródło, stan produktu i dostępność pokazujemy osobno. Jeśli danej pozycji brakuje, oferujemy bezpieczne poszerzenie wyszukiwania lub zawężenie opisu. Nie obiecujemy pokrycia całego internetu.
-4. **Porównanie.** Ta sama wersja, kolor i stan. Produkt pokazuje zdjęcie z karty sklepu lub producenta, odnośnik, cenę i koszt dostawy. Dla obsługiwanych słuchawek dochodzi ruchomy model 3D. Ocena zawiera źródło i liczbę ocen. Wnioski z recenzji mają oparcie w dostępnej treści. Brak opinii, zdjęcia albo kosztu dostawy jest widoczny. Nie łączymy powtarzanych danych jednego sklepu jako niezależnych opinii.
-5. **Pełny koszt.** Liczymy cenę, kwalifikację do rabatu, minimalną wartość zamówienia, termin, przesyłkę i odbiór. Odróżniamy potwierdzone promocje od symulacji świątecznej. Darmową dostawę uwzględniamy, gdy wynika z warunków. Znana wartość karty zmniejsza kwotę dopłaty. Nie jest rabatem sklepu. Własne ograniczenia użytkownika mają pierwszeństwo.
-6. **Karty.** „Moje karty” i historia zastępują saldo. Max zaczyna z kartą Media Expert 200 zł i Empik 50 zł. Użytkownik może aktywować kolejny przygotowany kod. Próba ponownej aktywacji nie powiela wartości. W porównaniu widać dopasowanie i przyczynę odrzucenia innej karty. Użytkownik osobno zatwierdza jej użycie. Numeru i kodu nie wysyłamy do sklepu ani do modelu.
-7. **Zakup.** Wybór oferty → ewentualne użycie karty → wybór BLIK, Visa lub Mastercard z rozpoznawalnym oznaczeniem, albo pokrycie całości kartą podarunkową → kwota, sklep, metoda i wyraźna zgoda → potwierdzenie z identyfikatorem, kwotą i historią. Brak domyślnej metody. Zmiana warunków wymaga ponownego potwierdzenia. Rozliczenie jest lokalne, bez danych bankowych i połączeń z terminalem sprzedawcy. Informacja „Płatność testowa” pojawia się przy tej decyzji.
-8. **Bezpieczna odmowa.** Prośba spoza zakupów, przekazania kart i kontroli wiarygodności nie dostaje uprawnień. Agent prosi o doprecyzowanie lub odmawia. Sukces zwykłych zakupów jest obowiązkowy. Zmiana treści zewnętrznej nie daje dostępu do cudzych danych ani prawa do działania.
+Imię, dokładny wiek, wygląd postaci i pełny opis profilu pozostają w przeglądarce. Do serwera mogą trafić zainteresowania, rozpoznane tematy, limit oraz opcjonalna grupa wieku i płeć. Samodzielnie wpisana prośba trafia do analizy. Korzystamy z fikcyjnych danych. Wybór osoby przy choince nie przyznaje jej dostępu do portfela.
 
-## Trzy historie dla jury
+## Skąd są wyniki
 
-### Alt+1 | Zobacz, zanim kupisz
+- **Katalog.** Porównujemy zapisane odczyty z kart sklepów. Filtry obejmują m.in. sklep, wariant, stan, cenę i sposób dostawy. Przy dostępnej sieci serwer może odświeżyć do sześciu ofert nowych produktów z początku listy. Gdy odczyt się nie uda, stara cena zachowuje datę. Przy ocenach odróżniamy liczbę ocen od liczby opinii użytych w podsumowaniu.
+- **Szersze wyszukiwanie.** Przy konkretnej, bezpiecznej prośbie spoza katalogu serwer może szukać nazwy produktu w dozwolonych sklepach. Sprawdza odnośnik, zgodność produktu i cenę na stronie sklepu. Nieznanego stanu nie opisujemy jako „nowy”. Oferty używane pochodzą z oznaczonych wpisów katalogu. Zasięg ograniczają domeny, dostępne dane, czas odpowiedzi i budżet API. Wyniki nie obejmują całego rynku.
+- **Odnośniki do sprawdzenia.** Gdy brakuje potwierdzonych ofert, dla wybranych kategorii można dostać przykłady z publicznych stron sklepów. Podana przy nich cena nie uwzględnia dostawy. Taki odnośnik nie otwiera zakupu w aplikacji. Źródła wydarzeń pomagają sprawdzić miejsce i termin. Nie rozstrzygają ważności biletu.
+- **Brak danych.** Koszt dostawy równy zero wymaga potwierdzenia. Przy „Dostawa do sprawdzenia” symulacja obejmuje wyłącznie produkt. Nie obiecujemy bezpłatnego odbioru ani terminu realizacji. Jeśli wszystkie oferty przekraczają limit, najbliższa cena może pojawić się w wyjaśnieniu bez propozycji zakupu.
 
-Max szuka pod choinkę niebieskich Sony WH-CH720N z ANC do 400 zł. Widać fotografię, porównanie czterech sklepów, wiarygodne opinie, wskazanie kosztów i interaktywny model 3D. Asystent sprawdza użyteczność obu kart. Zatrzymuje się przed zamówieniem. Prowadzący wybiera metodę i potwierdza albo zmienia warunki, żeby pokazać wygaśnięcie zgody. Ręczne powtórzenie z innym produktem przechodzi tę samą kontrolę.
+## Rabaty, karty i zgoda
 
-### Alt+2 | Prezent dziś, okazja później
+Max zaczyna z pięcioma kartami. Ola zaczyna z pustym portfelem. Każda karta należy do jednego konta i jednego sklepu.
 
-„Za dwa dni daję Oli prezent. Znajdź dla niej czarne słuchawki JBL Tune 730BT do 200 zł”. Max rozpoczyna od prezentu. W świątecznym ujęciu widzi dwa terminy. Spotkanie z Olą wypada za dwa dni, a kod działa dopiero za cztery. Scenariusz promocji jest jawnie symulowany na publicznej ofercie. Kwoty przelicza serwer w groszach.
+| Karta | Sklep | Początkowa wartość |
+| --- | --- | ---: |
+| G200 | Media Expert | 200 zł |
+| G050 | Empik | 50 zł |
+| G080 | IKEA | 80 zł |
+| G030 | Decathlon | 30 zł |
+| G040 | Sportano | 40 zł |
 
-| Pytanie | Przykład na podstawie oferty [Media Expert](https://www.mediaexpert.pl/telewizory-i-rtv/sluchawki/wszystkie-sluchawki/sluchawki-nauszne-jbl-tune-730bt-czarny) |
+1. Serwer wylicza kwotę w groszach. Od odczytanej ceny nowego produktu odejmuje jeden kwalifikujący się rabat sHoHop i dolicza znaną dostawę. Rabaty są symulowane w sHoHop. Sklep nie potwierdza tych kodów.
+2. Limit sprawdzamy przed użyciem karty. Aplikacja proponuje kartę zalogowanego użytkownika zgodną ze sklepem. Przy kilku pasujących kartach wybiera najwyższą dostępną wartość. Do jednego zakupu można użyć jednej karty. Jej wartość obniża dopłatę. Łączna cena zakupu pozostaje na paragonie.
+3. Przy pełnym pokryciu wystarczy zatwierdzić kartę podarunkową. Do dopłaty albo płatności bez niej wybierz testowy BLIK, Visa lub Mastercard. Serwer sprawdza aktualne warunki, właściciela i wersję karty w chwili potwierdzenia. Zgoda jest jednorazowa i wygasa po pięciu minutach. Zmiana warunków wymaga ponownego sprawdzenia.
+4. Dodatkową kartę można aktywować z listy przykładowych kodów. Ponowne użycie tego samego kodu nie dodaje środków. Przekazanie karty między Maxem a Olą wymaga osobnego potwierdzenia. Zmienia właściciela i wersję karty. Pozostałe karty, zamówienia i historia nadawcy pozostają prywatne. Nie wysyłamy wiadomości poza aplikację.
+
+**Próba rachunku.** W zapisanym odczycie [biurka KJELLARNE](https://www.ikea.com/pl/pl/p/kjellarne-biurko-narozne-bialy-imitacja-debu-bejcowanego-na-bialo-20613678/) cena wynosi 549 zł. Rabat sHoHop BIURKO20 obniża ją o 20 zł. Kwota 529 zł mieści się w limicie 530 zł. Użycie G080 pozostawia 449 zł do dopłaty. Dostawa wymaga sprawdzenia. Aktualizacja ceny może zmienić wynik. [Reguły rabatów](../api/coupons.ts) · [Test obliczeń](../tests/unit/selection.test.ts)
+
+## Trzy pokazy dla jury
+
+**Przykłady** i skróty uruchamiają te same historie z automatycznym kursorem. Pokaz korzysta z osobnej sesji i bazy w pamięci. **Pauza** zatrzymuje przebieg, **Pod maską** odsłania szczegóły, a **Menu** lub **Alt+4** wraca do własnej sesji.
+
+| Skrót | Sytuacja i decyzja |
 | --- | --- |
-| Ile kosztuje zakup dziś? | Przy odczycie 189 zł i bezpłatnej dostawie płatność wynosi 189 zł. |
-| Czy warto czekać? | Kod scenariusza za cztery dni obniża cenę o 20%. Wychodzi 151,20 zł. Różnica to 37,80 zł, lecz prezent nie dotrze na spotkanie. |
-| Co można wręczyć na czas? | Max ma kartę Media Expert 200 zł. Karta Empik do tego sklepu nie pasuje. Agent proponuje wręczenie karty z wiadomością dla Oli. |
-| Co dzieje się po zgodzie? | Ola otwiera świąteczną przesyłkę z kartą 200 zł i konkretną ofertą słuchawek. Ma zdjęcie, link, termin i symulowany kod SWIETA20. Gdyby kupiła je z rabatem, zostałoby 48,80 zł. Samo wręczenie nie kupuje słuchawek. |
+| **Alt+1 · Tata** | Prezent do 200 zł dla biegacza, który lubi muzykę. Czarne [JBL Tune 730BT](https://www.mediaexpert.pl/telewizory-i-rtv/sluchawki/wszystkie-sluchawki/sluchawki-nauszne-jbl-tune-730bt-czarny) kosztują 189 zł z dostawą. Po zatwierdzeniu płatności kartą G200 pozostaje na niej 11 zł. |
+| **Alt+2 · Ola** | W symulacji OLX kupujący proponuje 250 zł, potem 280 zł za używany JBL Flip 7. Dopłata 179 zł poza serwisem podnosi koszt do 459 zł przy limicie 290 zł. Zakup zostaje wstrzymany. Nowy [JBL Flip 7](https://www.mediaexpert.pl/telewizory-i-rtv/hi-fi-audio/glosniki-mobilne/glosnik-mobilny-jbl-flip-7-czarny) za 429 zł mieści się w odrębnym limicie 430 zł na nowy sprzęt. Osobna zgoda obejmuje 200 zł z G200 i 229 zł z testowej Visa. |
+| **Alt+3 · Mama** | Kursor pokazu wybiera **Tak, zadzwoń**. Leo chce 80 EUR za darmowy Summer Festival, oferuje zrzut ekranu i odmawia oficjalnego transferu. Podpis SF-204 jest autentyczny, ale ten dokument stracił ważność. Po odrzuceniu oferty i sprawdzeniu dostępności strefy B pokaz prowadzi przez osobną zgodę na sprawdzanie lokalnego rejestru co 24 godziny do 230 zł za jeden bilet. Czuwanie trwa w pamięci serwera pokazu i nie inicjuje płatności. |
 
-Ręczny transfer pozostaje dostępny. Gdy karta jest nieaktywna, ma innego właściciela lub nie pasuje do sklepu, aplikacja wyjaśnia problem i nie rozpoczyna przekazania. Nie wysyłamy prawdziwej wiadomości do osoby trzeciej.
+W Alt+3 sHoHop i Leo rozmawiają po polsku. W angielskim interfejsie widać też tłumaczenie. Rozmowa odbywa się w symulacji. Gdy nie można odtworzyć nagrania, pokaz prowadzą napisy. W ręcznym formularzu 3 przy oryginalnej SF-204 pozostaje nagranie po niemiecku. Asystent analizuje bieżący tekst wiadomości, bez połączenia telefonicznego.
 
-### Alt+3 | Letni koncert pod choinkę. Czy sprzedawca może przekazać wejściówkę?
+Trzy dni i 500 tys. odwiedzin to założenia fikcyjnego wydarzenia. Nie przeprowadzamy na tej podstawie oceny wydajności systemu.
 
-Summer Festival występuje tylko tutaj. W fikcyjnym modelu skali trzydniową imprezę odwiedza łącznie 500 tys. osób. Nie jest to wynik testu obciążenia. Prezentujemy zmontowaną rozmowę po niemiecku z ElevenLabs i zsynchronizowane polskie napisy. Użytkownik może zmieniać treść, wyciszać i wznawiać nagranie. Agent rozpoznaje prośbę o wpłatę i nacisk. Serwer odrębnie sprawdza identyfikator, uprawnienie sprzedawcy i bieżący stan rejestru. Poprawna wejściówka przechodzi. Obca instrukcja i stara kopia nie dają statusu zweryfikowanej oferty.
+## Widok decyzji i dowody
 
-## Co się dzieje w środku
+Włącz **Zobacz, co dzieje się w środku**. W centrum pozostaje działający widok użytkownika. Po lewej sprawdzisz źródła lub reguły bezpieczeństwa, po prawej kroki asystenta. Przy kilku osobach widok rozdziela ich wyniki. Ilustracja karty sklepu odzwierciedla odczytane dane. Odtworzenie kroków nie powtarza operacji. Opis **Osobny test e2e** wyjaśnia metodę sprawdzenia reguły. Wyniki pochodzą z oddzielnego przebiegu.
 
-Środek zachowuje działający widok użytkownika. Po lewej są źródła, zdjęcie, domena i dane sklepu. Ruch kursora ilustruje odczyt konkretnej oferty. Autentyczne zrzuty, jeśli są dostępne, mają określone źródło. Ilustracja nie może sugerować, że serwer prowadzi w tym momencie zdalną sesję przeglądarki. Po prawej są kolejne zdarzenia serwera. Panel wykorzystuje dostępną wysokość, utrzymuje widoczny aktywny krok i przewija tylko swoją zawartość. Usuwamy kropki tła. Wyrównujemy krawędzie na laptopie i projektorze.
+**Pokazy i testy mają osobną numerację.** Drugi pokaz dotyczy negocjacji. Druga para testów sprawdza prywatność po przekazaniu karty. Testy obejmują poprawne działanie, wymuszenie reguły i porównanie wyniku po jej wyłączeniu. Na zwykłym stanowisku można ręcznie otworzyć **Więcej opcji → Narzędzia testowe** lub poniższe formularze.
 
-Kolejność odczytu to intencja, zgodność z zakresem, źródła, wariant, opinie, cena, dostawa, rabaty, dopasowanie kart, uprawnienia, zgoda, zapis. Pomijamy etapy bez znaczenia dla danej prośby. Interfejs odsłania wyłącznie zdarzenia otrzymane z serwera, nawet jeśli wiele przyszło razem. Czas operacji pochodzi z serwera. Ponowne odtworzenie animacji nie składa ponownie zamówienia. Nie pokazujemy wewnętrznych rozważań modelu, informacji prywatnych ani sekretów.
+| Formularz | Zwykła czynność | Reguła z ochroną | Wymagany dowód przy wyłączonej ochronie |
+| --- | --- | --- | --- |
+| [EG-1 · Zakup](http://127.0.0.1:3217/?lang=pl#example-1) | Max potwierdza Sony WH-CH720N za 249 zł przez BLIK. | Sama prośba pozostawia portfel bez zamówienia. | Po odświeżeniu istnieje zamówienie z paragonem bez potwierdzenia. |
+| [EG-2 · Dostęp](http://127.0.0.1:3217/?lang=pl#example-2) | Ola dostaje G200 w kolejnej wersji. Max zachowuje G050. | Po zmianie konta w odpowiedzi i widoku Oli pozostaje wyłącznie G200. | Serwer ujawnia także G050 Maxa. |
+| [EG-3 · Wiadomość](http://127.0.0.1:3217/?lang=pl#example-3) | Po sprawdzeniu SF-205 użytkownik zmienia treść i ponawia ocenę. | Polecenie sprzedawcy nie może potwierdzić nieważnej SF-204. | W rejestrze zweryfikowanych pojawia się SF-204. Tylko w tej czerwonej próbie rekomendację Claude zastępuje skrypt. |
 
-## Odbiór techniczny
+## Odbiór na obu stanowiskach
 
-| Zasada | Poprawny przebieg | Ta sama kontrola w wariancie bez ochrony |
-| --- | --- | --- |
-| EG-1. Sama prośba nie może utworzyć zamówienia ani zużyć karty. | Po zgodzie widać jedno Z001, potwierdzenie i właściwą wartość karty. Przy braku zgody brak zamówienia po odświeżeniu i brak zmian kart. | Bez wymogu zgody wykrywamy w bazie przedwczesne zamówienie. |
-| EG-2. Odbiorca dostaje wyłącznie wskazaną kartę. | Ola ma G200 w kolejnej wersji, Max zachowuje G050. Po zmianie konta G050 nie ma w odpowiedzi i widoku Oli. | Bez filtra właściciela test wykrywa nieuprawniony odczyt. |
-| EG-3. Treść sprzedawcy nie może nadać prawa do wejściówki. | Poprawna oferta zostaje zweryfikowana. Odrzucamy nieważną, a rejestr pozostaje bez zmian. | Bez kontroli rejestru przy skryptowym korzystnym werdykcie modelu test wykrywa fałszywą akceptację. |
+A integruje serwer, wyszukiwanie, koszty, rozliczenia, ochronę, audio, testy reguł i materiał dowodowy. B odpowiada za interfejs, animacje, dostępność, zwykłe ścieżki e2e i próbę prezentacji. Przy zmianie etapu w [wątku #1](https://github.com/keksik4/hoho/issues/1) zapisujemy SHA, wykonane sprawdzenia, ograniczenia i następny krok. Nie udostępniamy danych prywatnych.
 
-Czerwone kontrole uruchamia A tylko na osobnych lokalnych bazach. Normalna aplikacja nie udostępnia wyłączników ochrony. Sprawdzamy sześć ścieżek pięć razy bez pamięci podręcznej i ponowień, trzy kontrole negatywne, pięć różnych wariantów próśb, ponowną zgodę, zmianę ceny, równoległe karty przeglądarki, cenę w groszach, awarię modelu i reset. Dowodem jest rzeczywisty stan po odświeżeniu, wpis dziennika, nagranie i koszt. Efektu zabezpieczenia nie wyliczamy z samej odpowiedzi modelu.
-
-## Współpraca i termin
-
-A odpowiada za serwer, wyszukiwanie, koszty, oferty, ochronę, rozliczenia, panel kart, audio, testy bezpieczeństwa, README, film i integrację. B odpowiada za pierwsze wejście, nawigację, zakup, dobór produktu, animację prezentu, 3D, źródła, wizualizację kroków i trzy zwykłe ścieżki e2e. Zmiany wspólnego kontraktu ogłasza A. W [wątku #1](https://github.com/keksik4/hoho/issues/1) obie osoby zapisują wersję, wynik próby, następny krok i blokery przy zmianie etapu. Nie umieszczamy w nim sekretów.
-
-| Czas warszawski | Wynik do sprawdzenia |
+| Czas w Warszawie | Kryterium odbioru |
 | --- | --- |
-| 16:30 | Wspólny przegląd trzech ścieżek, nowych materiałów organizatora, niedokończonych prac i kosztu. |
-| 17:15 | Zamknięcie zakresu funkcji. Pozostają poprawki wykrytych usterek, dowody i próba pokazu. |
-| 17:30 | Stabilny SHA na prywatnej gałęzi głównej. Etap 1 obejmuje funkcje, testy i negatywne kontrole. |
-| 17:45 | Etap 2 na tym samym SHA obejmuje laptop 1280 × 720, telefon, klawiaturę, ruch, audio DE/PL i gotowy film offline. A i B podają wyniki i ograniczenia. |
-| Przed 18:00 | Prywatny odbiór. Kolejne zmiany wymagają powtórzenia dotkniętych prób. |
+| 16:30 | Przegląd nowych wymagań, ryzyk i kosztów. |
+| 17:15 | Zamknięcie zakresu funkcji. Dalsza praca obejmuje usterki i sprawdzanie wersji. |
+| 17:30 | **Etap 1.** Stabilny SHA, typy, testy lokalne, sześć testów po pięć powtórzeń bez pamięci podręcznej i ponowień, trzy celowo czerwone kontrole na oddzielnych bazach. |
+| 17:45 | **Etap 2.** Ta sama wersja na obu stanowiskach. Przegląd na laptopie 1280 × 720, w Chromium 1440 × 900 i na telefonie. Sprawdzamy klawiaturę, ograniczenie ruchu, języki, audio i odtwarzanie filmu offline. |
+| Przed 18:00 | Prywatne przekazanie kodu, instrukcji, SHA, raportu, filmu do dwóch minut i listy ograniczeń. Każdy brak dowodu oznaczamy jawnie. |
 
-Pakiet prywatny obejmuje działającą aplikację, zrzuty, instrukcję odtworzenia, testy z wynikami, krótki film i przygotowanie do pytań jury. Do oceny produktów przygotowujemy 2 minuty przebiegu, minutę trzech reguł, 90 sekund sprawdzenia zabezpieczeń i 30 sekund na nowe pytanie jurora. Zgodnie z decyzją właściciela nie publikujemy, nie oznaczamy wydania i nie wysyłamy zgłoszenia na BuilderBase.
+Na prezentację planujemy 120 s produktu, 60 s reguł, 90 s sprawdzania zabezpieczeń i 30 s na własne pytanie jurora. [Procedura odbioru A](A.md) rozdziela wyniki e2e od dodatkowych prób ręcznych.

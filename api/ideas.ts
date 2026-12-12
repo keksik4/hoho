@@ -1,3 +1,4 @@
+import { storefronts } from '../shared/storefronts.ts';
 import type { CatalogItem, CatalogOffer, GiftInterest, GiftUse, Inspiration, Intent, Item, Result } from '../shared/shop.ts';
 import { check, money } from './checks.ts';
 import { ClientError } from './contracts.ts';
@@ -272,7 +273,7 @@ export async function ideas(book: PriceBook, cards: Item[], options: Options, re
       : 'Brak pasujących prezentów do ' + money(limitGrosz) + ' na osobę. Zmień zainteresowania lub filtry sklepów.',
     signals, catalog: { total: items.length, limitGrosz, items, sources, ...(form.mode === 'ideas' ? { ideas: true } : {}) },
     checks: [
-      check('registry', 'Źródła', 'Sprawdzone sklepy · ' + sources.length, sources.length ? 'pass' : 'warn'),
+      check('registry', 'Źródła', 'Sprawdzone sklepy · ' + storefronts(sources).length, sources.length ? 'pass' : 'warn'),
       check('registry', 'Ceny', refreshed ? 'Odczyty ze stron sklepów · ' + refreshed : 'Zapisane odczyty z datą',
         unavailable ? 'warn' : 'pass'),
       check('policy', 'Limit na osobę', money(limitGrosz) + ' przed użyciem karty', items.length ? 'pass' : 'warn'),

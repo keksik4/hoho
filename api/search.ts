@@ -1,3 +1,4 @@
+import { storefronts } from '../shared/storefronts.ts';
 import type { CatalogItem, CatalogOffer, Intent, Result } from '../shared/shop.ts';
 import { animalTopics, positiveTopics } from '../shared/giftTopics.ts';
 import { check, money } from './checks.ts';
@@ -439,7 +440,7 @@ export async function search(
     checks: [
       check('registry', 'Kategoria', targets.length === 1
         ? (targets[0] === 'cats' ? 'Dla kota' : 'Dla psa') : categories[category], 'pass'),
-      check('registry', 'Źródła', 'Sprawdzone sklepy · ' + sources.length, sources.length ? 'pass' : 'warn'),
+      check('registry', 'Źródła', 'Sprawdzone sklepy · ' + storefronts(sources).length, sources.length ? 'pass' : 'warn'),
       check('registry', 'Ceny', refreshed ? 'Odczyty ze stron sklepów · ' + refreshed : 'Zapisane odczyty z datą',
         unavailable ? 'warn' : 'pass'),
       ...(limitGrosz ? [check('policy', unknown ? 'Limit symulacji' : 'Limit ceny', money(limitGrosz), best ? 'pass' : 'warn')] : []),

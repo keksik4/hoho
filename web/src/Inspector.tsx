@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Check, ChevronDown, CircleAlert, EyeOff, Workflow, Gift, ListChecks, LoaderCircle, RotateCcw, ShieldCheck, ShieldX, Store, Ticket, X, ScanLine, ArrowUpRight } from 'lucide-react'
+import { storefronts } from '../../shared/storefronts.ts'
 import type { CatalogItem, Item, Offer, Product, Snapshot } from '../../shared/shop.ts'
 import type { OfferSafety } from '../../shared/safety.ts'
 import type { Mode } from './logic.ts'
@@ -201,24 +202,17 @@ function currentItem({ result, family, focusItem }: Operation) {
 }
 
 function SourceSummary({ result }: Pick<Operation, 'result'>) {
-  const rows = new Map<string, number>()
-  const add = (name: string, count: number) => {
-    // Several marketplace sellers under one storefront are one source.
-    const shop = name.split(' / ')[0]!
-    rows.set(shop, (rows.get(shop) ?? 0) + count)
-  }
-  if (result?.catalog?.sources?.length) for (const { store, count } of result.catalog.sources) add(store, count)
-  else if (result?.references?.length) for (const { store } of result.references) add(store, 1)
-  else if (result?.product?.deals) for (const { merchant } of result.product.deals) add(merchant, 1)
-  if (!rows.size) return null
-  const shops = [...rows].sort((a, b) => b[1] - a[1])
+  const shops = storefronts(result?.catalog?.sources?.length ? result.catalog.sources
+    : result?.references?.length ? result.references.map(({ store }) => ({ store, count: 1 }))
+    : (result?.product?.deals ?? []).map(({ merchant }) => ({ store: merchant, count: 1 })))
+  if (!shops.length) return null
   return <details className="inspector-stores">
     <summary>
-      <span>{shops.slice(0, 4).map(([name]) => <StoreMark key={name} name={name} />)}</span>
+      <span>{shops.slice(0, 4).map(({ store }) => <StoreMark key={store} name={store} />)}</span>
       <b>{t('Źródła', 'Sources')} · {shops.length}</b><ChevronDown aria-hidden />
     </summary>
     <p>{t('Oferty przed filtrem ceny', 'Offers before the price filter')}</p>
-    {shops.map(([shop, n]) => <div key={shop}><StoreMark name={shop} /><span>{shop}</span><b>{n}</b></div>)}
+    {shops.map(({ store, count }) => <div key={store}><StoreMark name={store} /><span>{store}</span><b>{count}</b></div>)}
   </details>
 }
 

@@ -5,6 +5,7 @@ import {
   ArrowRight, ChevronLeft, ChevronRight, Gift, LoaderCircle, SearchX, Star, Ticket, ZoomIn, ZoomOut, BadgeCheck, Plus,
 } from 'lucide-react'
 import type { CatalogItem, CatalogOffer, CatalogSearch, GiftUse } from '../../shared/shop.ts'
+import { storefronts } from '../../shared/storefronts.ts'
 import { byOfferPrice, ratingSource, simulatedTotal as total } from '../../shared/shipping.ts'
 import { validCredit } from './checkout.ts'
 import { GlassActionButton, still } from './glass/controls.tsx'
@@ -249,17 +250,31 @@ function Card({ item, prepare, disabled, limit, maxDeliveryDays, people }: CardP
 function Sources({ catalog }: { catalog: CatalogSearch }) {
   const [open, setOpen] = useState(false)
   if (!catalog.sources?.length) return null
+  const shops = storefronts(catalog.sources)
+  const total = shops.reduce((sum, source) => sum + source.count, 0)
+  const description = t('Oferty przed filtrem ceny', 'Offers before the price filter')
+  const label = t('Źródła', 'Sources') + ' (' + shops.length + ')'
+  const trigger = <button type="button" className="catalog-sources" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    {catalog.items.length ? <>{t('Szczegóły', 'Details')}<ChevronRight aria-hidden /></> : label}
+  </button>
   return <>
-    <button type="button" className="catalog-sources" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      {t('Źródła', 'Sources')} ({catalog.sources.length})
-    </button>
+    {catalog.items.length ? <section className="catalog-footprint" aria-label={t('Źródła wyszukiwania', 'Search sources')}>
+      <div className="footprint-label"><strong>{label}</strong>{trigger}</div>
+      <ul>
+        {shops.map(({ store, count }) => <li key={store}>
+          <StoreMark name={store} /><span>{store}</span><b>{count}</b>
+        </li>)}
+      </ul>
+      <small>{description} · {total}</small>
+    </section> : trigger}
     {open && <Modal title={t('Źródła wyszukiwania', 'Search sources')} close={() => setOpen(false)}>
       <dl className="catalog-counts">
         {catalog.limitGrosz !== undefined && <div><dt>{t('Limit ceny', 'Price limit')}</dt><dd>{money(catalog.limitGrosz)}</dd></div>}
         <div><dt>{t('Znalezione produkty', 'Products found')}</dt><dd>{catalog.total}</dd></div>
-        {catalog.sources.map(({ store, count }, i) => (
-          <div key={i}><dt><StoreMark name={store} />{store}</dt><dd>{count}</dd></div>
-        ))}
+        <div><dt>{description}</dt><dd>{total}</dd></div>
+        {shops.flatMap(shop => shop.sellers.map(({ store, count }) => (
+          <div key={store}><dt><StoreMark name={shop.store} />{store}</dt><dd>{count}</dd></div>
+        )))}
       </dl>
     </Modal>}
   </>
@@ -355,13 +370,12 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
           </li>
         ))}
       </ol>
-      {(maximum > 0 || catalog.total > count || catalog.limitGrosz !== undefined || !!catalog.sources?.length) && <div className="catalog-nav">
+      {(maximum > 0 || catalog.total > count || catalog.limitGrosz !== undefined) && <div className="catalog-nav">
         <span role="status" aria-atomic="true">
           {maximum > 0 ? label : count + (count === 1 ? t(' wynik', ' result') : t(' wyniki', ' results'))}
           {catalog.total > count && <span className="catalog-full-count">{t(' · Łącznie ', ' · Total ')}{catalog.total}</span>}
         </span>
         {catalog.limitGrosz !== undefined && <span className="catalog-limit">{t('Limit ', 'Budget ')}{money(catalog.limitGrosz)}</span>}
-        <Sources catalog={catalog} />
         {maximum > 0 && <>
           <div className="catalog-meter" aria-hidden>
             <span style={{ width: shown / count * 100 + '%', transform: 'translateX(' + start / shown * 100 + '%)' }} />
@@ -374,6 +388,7 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
           </button>
         </>}
       </div>}
+      <Sources catalog={catalog} />
     </section>
   )
 }
