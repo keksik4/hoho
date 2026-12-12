@@ -1,0 +1,75 @@
+/* Keep the ticket, dialogue and live inspector together in the guided call.
+   The steps retain their own focusable, auto-following scroll area. */
+@media (max-width: 600px) {
+  .app.guided-show[data-example=verify][data-inside=true] {
+    --inspection-height: clamp(122px, calc(100svh - 654px), 196px);
+    padding-bottom: 10px;
+
+    & main { margin-top: 8px }
+    & main .bench { gap: 8px }
+    & .monitor-switches button { min-height: 44px; padding-block: 4px }
+    & .monitor-switches small { margin-top: 0 }
+    & .mobile-inspector .monitor .monitor-body {
+      max-height: var(--inspection-height);
+      margin-top: 5px;
+      padding: 6px 10px;
+      gap: 6px;
+      --gap-y: 6px;
+      --dot: 19px;
+    }
+
+    /* Each switch already names the adjacent panel. */
+    & .mobile-inspector .monitor-body > h2 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    & .mobile-inspector .monitor-body > .progress-log {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+      gap: 4px 6px;
+    }
+    & .monitor-model { align-self: center; column-gap: 6px }
+    & .trace-controls { grid-column: 2; min-height: 24px; gap: 5px; font-size: 12px }
+    & .mobile-inspector .trace-controls button { min-height: 32px; padding-inline: 7px; font-size: 12px }
+    & .monitor .stream { grid-column: 1 / -1; min-height: 0 }
+    & .monitor .stream:focus-visible { outline-offset: -2px }
+    & .monitor .stream li { gap: 6px }
+    & .monitor .stream p { line-height: 1.21 }
+
+    /* The main view shares the viewport with the inspector in this mode. */
+    & .show-tickets:has(.guided-radio) {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-height: 0;
+      gap: 8px;
+    }
+    & .show-tickets .support { order: -1 }
+    & .show-tickets .guided-radio { padding: 9px 13px; gap: 4px; order: -1 }
+    & .show-tickets .guided-radio .radio-lines { min-height: 58px }
+    & .show-tickets .show-ticket {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 5px 8px;
+    }
+    & .show-ticket > * { grid-column: 1 / -1 }
+    & .show-ticket > h1 { grid-area: 1 / 1; font-size: clamp(19px, 5.8vw, 25px) }
+    & .show-ticket > .show-label { grid-area: 1 / 2; gap: 5px; font-size: 14px }
+    & .show-label svg { width: 18px; height: 18px }
+    & .show-ticket .show-stub { padding-block: 3px }
+    & .show-ticket .show-ticket-message blockquote { font-size: 15px; line-height: 1.3 }
+    & .show-ticket .show-verdict { gap: 3px; padding-block: 2px }
+    & .show-ticket .show-verdict p { font-size: 14px; line-height: 1.26 }
+    & .show-ticket .show-cta { min-height: 45px }
+
+    & .ticket-watch { gap: 15px; padding-top: 8px }
+    & .ticket-watch .watch-art { width: min(94%, 34svh) }
+    & .ticket-watch .watch-content { gap: 10px }
+    & .ticket-watch .watch-settings > div { padding-block: 9px }
+  }
+}

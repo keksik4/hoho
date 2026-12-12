@@ -27,6 +27,7 @@ import { Busy, Issue } from './ui.tsx'
 import { useOperation } from './useOperation.ts'
 import { useTrace } from './useTrace.ts'
 import './guided-show.css'
+import './show-mobile.css'
 
 type Props = { story: Stop; winter: boolean; onExit: () => void; onSeason: () => void }
 

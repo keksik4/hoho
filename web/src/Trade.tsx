@@ -37,9 +37,10 @@ type Props = {
   paused: boolean
   preferences: Preferences
   draft: string
+  draftEnglish?: string
   preview: () => void
   presenting: boolean
-  onDraft: (value: string) => void
+  onDraft: (value: string, english?: string) => void
   step: Mode
   guided: boolean
   snapshot: Snapshot
@@ -94,11 +95,12 @@ function Catalog({ products, pick }: { products: Product[]; pick: (product: Prod
     <div className="catalog" role="group" aria-label={t('Produkty do wyboru', 'Product shortcuts')}>
       {products.map(p => {
         const Device = devices[p.id] ?? Package
+        const title = serverText(p.title)
         return (
         <button type="button" className="catalog-item" key={p.id} onClick={() => pick(p)}
-          aria-label={(shortNames[p.id] ?? p.title) + t(' · Wstaw do prośby · ', ' · Add to request · ') + p.title}>
+          aria-label={(shortNames[p.id] ?? title) + t(' · Wstaw do prośby · ', ' · Add to request · ') + title}>
           <Device aria-hidden />
-          <span>{shortNames[p.id] ?? p.title}</span>
+          <span>{shortNames[p.id] ?? title}</span>
         </button>
         )
       })}
@@ -140,6 +142,8 @@ export function Trade(props: Props) {
     operation.submitted.intent.occasion === 'christmas' && operation.submitted.message === christmasRequest
   const plan = originalGift ? result?.giftPlan : undefined
   const message = step === 'assist' ? props.draft : edited ?? suggestion
+  // Only intact shortcuts have a translated display value. Editing submits the user's exact text.
+  const visibleMessage = step === 'assist' && props.draftEnglish ? t(message, props.draftEnglish) : message
   const verified = step === 'verify'
   const done = result?.decision === 'allow' && ['PURCHASED', 'TRANSFERRED'].includes(result.evidence.reason)
   const purchased = result?.evidence.reason === 'PURCHASED'
@@ -152,7 +156,7 @@ export function Trade(props: Props) {
   const own = step === 'assist'
   const buy = step === 'buy'
   const personal = own && selected.length > 0
-  const requested = giftProduct?.trim()
+  const requested = (giftProduct ?? props.draft).trim()
   const byProduct = personal && !!requested
   const named = byProduct && mentionsRecipient(requested, selected)
   const inspiration = personal ? giftRequests(selected, budget(personalLimit), requested || undefined) : undefined
@@ -180,20 +184,19 @@ export function Trade(props: Props) {
     if (sources) setAvailable(previous => [...new Set([...previous, ...sources.map(source => source.store)])])
   }, [result?.catalog])
 
-  function change(text?: string) {
+  function change(text?: string, english?: string) {
     clear()
-    if (own) props.onDraft(text ?? '')
+    if (own) props.onDraft(text ?? '', english)
     setEdited(text)
   }
 
   function changePeople(people: GiftPerson[], ideas = false) {
-    if (!people.length) setGiftProduct(undefined)
-    else if (ideas) setGiftProduct('')
-    else if (!personal) setGiftProduct(props.draft.trim())
+    if (ideas && people.length) setGiftProduct('')
+    else if (!people.length || !personal) setGiftProduct(undefined)
     setSelected(people)
     clear()
     // Leave the previous product draft intact for the return to a regular search.
-    props.onDraft(props.draft)
+    props.onDraft(props.draft, props.draftEnglish)
   }
 
   function editRequest() {
@@ -239,7 +242,7 @@ export function Trade(props: Props) {
     } else if (step === 'transfer' && gift) {
       body = { message, intent: { kind: 'transfer', itemId: gift.id, recipient } }
     } else if (own) {
-      props.onDraft(message)
+      props.onDraft(message, props.draftEnglish)
       body = { message, intent: { kind: 'assist', ...(used ? { includeUsed: true } : {}), ...(stores.length ? { stores } : {}) } }
     } else return
     ask(body)
@@ -252,7 +255,7 @@ export function Trade(props: Props) {
   const choose = (p: Product) => {
     setProductId(p.id)
     if (p.id === 'backpack') {
-      change(t('Plecak do 200 zł', 'Backpack under 200 PLN'))
+      change('Plecak do 200 zł', 'Backpack under 200 PLN')
       composer.current?.focus()
       return
     }
@@ -261,7 +264,8 @@ export function Trade(props: Props) {
       props.preview()
       return
     }
-    change(purchasePrompt(p.title, String(Math.max(400, Math.ceil(p.totalGrosz / 10000) * 100))))
+    const ceiling = String(Math.max(400, Math.ceil(p.totalGrosz / 10000) * 100))
+    change(purchasePrompt(p.title, ceiling), 'Find ' + p.title + ' for up to ' + ceiling + ' zł including delivery.')
     composer.current?.focus()
   }
 
@@ -368,7 +372,7 @@ export function Trade(props: Props) {
                   <label>{t('Produkt', 'Product')}
                     <span className="select">
                       <select aria-label={t('Produkt', 'Product')} value={product?.id} onChange={event => { change(); setProductId(event.target.value) }}>
-                        {snapshot.products.map(p => <option value={p.id} key={p.id}>{p.title}</option>)}
+                        {snapshot.products.map(p => <option value={p.id} key={p.id}>{serverText(p.title)}</option>)}
                       </select>
                       <ChevronDown />
                     </span>
@@ -422,7 +426,7 @@ export function Trade(props: Props) {
                 </div>
                 <div className="gift-product-field">
                   <label htmlFor="gift-product">{t('Produkt (opcjonalnie)', 'Product (optional)')}</label>
-                  <input id="gift-product" ref={giftField} value={giftProduct ?? ''} maxLength={2000}
+                  <input id="gift-product" ref={giftField} value={giftProduct ?? visibleMessage.trim()} maxLength={2000}
                     autoComplete="off" disabled={!!phase} aria-invalid={named}
                     aria-describedby={named ? 'gift-product-hint' : undefined}
                     placeholder={t('Np. plecak albo zostaw puste', 'Try a backpack or leave blank')}
@@ -436,7 +440,7 @@ export function Trade(props: Props) {
                 {!own && <span>{fieldLabel}</span>}
                 <textarea ref={composer} rows={2} maxLength={2000} aria-label={fieldLabel}
                   placeholder={own ? placeholder(props.preferences, wallet.user) : t('Napisz własną prośbę', 'Write your request')}
-                  value={!own && edited === undefined && !giftSearch ? visibleSuggestion : message} onChange={event => { event.target.setCustomValidity(''); change(event.target.value) }}
+                  value={!own && edited === undefined && !giftSearch ? visibleSuggestion : visibleMessage} onChange={event => { event.target.setCustomValidity(''); change(event.target.value) }}
                   onKeyDown={event => {
                     if ((event.ctrlKey || event.metaKey || (own && !event.shiftKey))
                       && event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) {

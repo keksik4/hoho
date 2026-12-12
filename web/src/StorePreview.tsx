@@ -2,7 +2,7 @@ import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Link2, MousePointer2, Star } from 'lucide-react'
 import type { CatalogItem, CatalogOffer } from '../../shared/shop.ts'
 import { pln, type Stop } from './logic.ts'
-import { t } from './i18n.ts'
+import { serverText, t } from './i18n.ts'
 import { inspectorText, testDescription } from './inspectorText.ts'
 import { catalogPhoto } from './productImages.ts'
 import { StoreMark } from './StoreMark.tsx'
@@ -33,7 +33,7 @@ function Details({ offer, item }: { offer: CatalogOffer; item: CatalogItem }) {
   const condition = { new: t('Nowy', 'New'), used: t('Używany', 'Used'), refurbished: t('Odnowiony', 'Refurbished') }
   const specs = [offer.condition && condition[offer.condition], ...item.features.map(inspectorText)].filter(Boolean).join(' · ')
   return <>
-    <strong className="sp-title" title={item.title}>{item.title}</strong>
+    <strong className="sp-title" title={serverText(item.title)}>{serverText(item.title)}</strong>
     <div className="sp-details">
       <dl>
         <div><dt>{t('Cena', 'Price')}</dt><dd>{pln(priceGrosz)}</dd></div>
@@ -132,7 +132,7 @@ function Preview({ item, paused, onOfferChange, showLatest = false }: Props) {
         <div className="sp-body">
           <div className="sp-screen">
             <div className="sp-photo">
-              {image && <img key={image} src={image} alt={item.title} hidden={loaded !== image} referrerPolicy="no-referrer"
+              {image && <img key={image} src={image} alt={serverText(item.title)} hidden={loaded !== image} referrerPolicy="no-referrer"
                 decoding="async" draggable={false} onLoad={() => setLoaded(image)}
                 onError={() => setMissing(list => [...list, image])} />}
               {!image ? <span>{t('Brak zdjęcia', 'No photo')}</span> : loaded !== image && <span>{t('Ładowanie…', 'Loading…')}</span>}
@@ -145,7 +145,7 @@ function Preview({ item, paused, onOfferChange, showLatest = false }: Props) {
                 }}>
                 <span className="sr-only">{t('Pokaż szczegóły oferty ', 'View offer details ')}</span>
                 <span>{offer.store} </span>
-                <strong className="sp-title" title={item.title}>{item.title} </strong>
+                <strong className="sp-title" title={serverText(item.title)}>{serverText(item.title)}</strong>
                 <b>{pln(offer.priceGrosz)}<ChevronRight aria-hidden /></b>
               </button>
             ) : page === 'details' ? <Details offer={offer} item={item} /> : <Reviews offer={offer} />}
