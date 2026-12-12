@@ -19,6 +19,9 @@
   gap: 7px;
 }
 .product-stage .store-photo .photo-open { height: 100%; min-height: 0 }
+.store-photo .photo-open { min-width: 0 }
+/* Leave room for the hover zoom inside the photo's touch target. */
+.store-photo .photo-open img { width: 96%; height: 96% }
 .store-photo .photo-open:disabled { cursor: progress; opacity: 1; color: var(--body); font-size: 15px }
 .store-photo figcaption { min-height: 1.4em }
 .product-stage .hp-stage {

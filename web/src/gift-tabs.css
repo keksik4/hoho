@@ -1,0 +1,131 @@
+.gift-tabs {
+  --tab-ink: var(--pine, #2343bb);
+  --tab-fill: #e5ecff;
+  container: gift-tabs / inline-size;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+}
+[data-season=winter] .gift-tabs { --tab-fill: #d7eddf }
+.gift-tabs-viewport {
+  min-width: 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent, black var(--fade-left, 0px),
+    black calc(100% - var(--fade-right, 0px)), transparent);
+}
+.gift-tabs-viewport[data-before=true] { --fade-left: 14px }
+.gift-tabs-viewport[data-after=true] { --fade-right: 14px }
+.gift-tabs-list {
+  position: relative;
+  display: flex;
+  width: max-content;
+  padding-block: 4px;
+  gap: 5px;
+}
+.gift-tabs-list::before {
+  content: '';
+  position: absolute;
+  inset: 4px auto 4px 0;
+  width: var(--tab-w);
+  transform: translateX(var(--tab-x));
+  border-radius: 99px;
+  background: var(--tab-fill);
+  pointer-events: none;
+}
+.gift-tabs .gift-tab {
+  position: relative;
+  flex: none;
+  height: 48px;
+  gap: 9px;
+  padding: 0 17px 0 7px;
+  color: var(--body);
+  font-size: 15px;
+  line-height: 1.15;
+  font-weight: 640;
+  border-radius: 99px;
+}
+.gift-tab[aria-selected=true] { color: var(--tab-ink) }
+.gift-tabs button:focus-visible { outline: 2px solid var(--tab-ink); outline-offset: -2px }
+.gift-tab-name {
+  max-width: min(22ch, max(4ch, 100cqi - 138px));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.gift-tab-face {
+  position: relative;
+  width: 35px;
+  height: 35px;
+  flex: none;
+  transform-origin: 50% 85%;
+}
+.gift-tab-face .family-portrait { border-radius: 50%; background-color: #fff }
+.gift-tab-initial {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: white;
+  border-radius: 50%;
+  color: var(--blue);
+  font: 730 19px var(--display);
+}
+.gift-tab-initial::before { content: attr(data-initial) }
+.gift-tab-badge {
+  position: absolute;
+  bottom: -1px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  box-shadow: 0 0 0 1.5px white;
+  border-radius: 50%;
+  color: white;
+  background: #087153;
+}
+.gift-tab-badge[data-state=empty] { background: #6b6470 }
+.gift-tab-badge[data-state=error] { background: #b31f3d }
+.gift-tab-badge[data-state=loading] { background: #ffdf97; color: #784306 }
+.gift-tab-badge svg { width: 11px; height: 11px; stroke-width: 3 }
+.gift-tab-badge[data-state=error] svg { width: 13px; height: 13px; stroke-width: 2.5 }
+.gift-tabs-pan { flex: 0 0 34px; border-radius: 32px; color: var(--tab-ink) }
+.gift-tabs-pan:disabled { opacity: .32 }
+@media (hover: hover) {
+  .gift-tabs-pan:enabled:hover, .gift-tab[aria-selected=false]:hover {
+    background: color-mix(in srgb, var(--tab-fill) 55%, transparent);
+    color: var(--tab-ink);
+  }
+}
+@container gift-tabs (max-width: 910px) {
+  .gift-tabs-list { gap: 3px }
+  .gift-tabs .gift-tab { font-size: 14px; padding-inline: 5px 9px; gap: 7px; height: 44px }
+  .gift-tab-face { width: 32px; height: 32px }
+  .gift-tabs-pan { flex-basis: 30px }
+}
+@container gift-tabs (max-width: 280px) {
+  .gift-tabs-pan { flex-basis: 26px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gift-tabs-viewport { scroll-behavior: smooth }
+  .gift-tabs-list::before { transition: transform .36s var(--ease), width .3s var(--ease) }
+  .gift-tab-face { transition: transform .3s var(--spring) }
+  .gift-tab:is(:hover, :focus-visible) .gift-tab-face { transform: translateY(-2px) rotate(-6deg) }
+  .gift-tab[aria-selected=true] .family-portrait,
+  .gift-tab[aria-selected=true] .gift-tab-initial { animation: gift-tab-nod .45s var(--ease) }
+  .gift-tab-badge { animation: gift-tab-pop .32s var(--spring) }
+  .gift-tab-badge[data-state=loading] svg { animation: gift-tab-spin 1.2s linear infinite }
+}
+.paused .gift-tabs-viewport { scroll-behavior: auto }
+.paused .gift-tabs *, .paused .gift-tabs-list::before { animation: none; transition: none }
+@keyframes gift-tab-spin { to { transform: rotate(360deg) } }
+@keyframes gift-tab-pop { from { transform: scale(.2) } }
+@keyframes gift-tab-nod {
+  32% { transform: translateY(-3px) rotate(-9deg) }
+  68% { transform: rotate(5deg) }
+}
+@media (forced-colors: active) {
+  .gift-tab[aria-selected=true] .gift-tab-name { text-decoration: underline 3px }
+}
