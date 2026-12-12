@@ -1,23 +1,48 @@
-.hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  height: clamp(310px, 25.8vw, 430px);
-  background: linear-gradient(#def4ff, #87ccff 58%, #bfe9fa);
-  border-bottom: 3px solid var(--ink);
+.world {
+  position: sticky;
+  top: var(--bar);
+  align-self: start;
+  height: calc(100svh - var(--bar));
+  grid-column: 1;
+  width: 100%;
+  --dx: 0px;
+  --dy: 0px;
 }
-
-.panorama {
+.sky, .sky::before, .sky::after {
+  position: absolute;
+  inset: -120vh -125vw -150vh -25vw;
+  pointer-events: none;
+  background: linear-gradient(180deg,#c7f1ff 0%, #7dcbfa 44%, #b4e8ff 69%) 0 120vh / 100% 100svh no-repeat, #c7f1ff;
+}
+.sky::before, .sky::after { content: ''; inset: 0; opacity: 0; transition: opacity 1s ease-in-out }
+.sky::before { background: linear-gradient(#ffe5c4,#ffaa88 36%,#ffd986 74%) 0 120vh / 100% 100svh no-repeat, #ffe5c4 }
+.sky::after { background: linear-gradient(#524b96,#9475de 40%,#fd9d92 71%) 0 120vh / 100% 100svh no-repeat, #524b96 }
+[data-step="transfer"] .sky::before, [data-step="verify"] .sky::after { opacity: 1 }
+[data-step="verify"] .brand { color: white }
+[data-step="verify"] .glass { background-color: #fffc }
+.art {
   position: absolute;
   bottom: 0;
   left: 50%;
-  z-index: -1;
-  width: max(1150px, 100%);
+  width: min(109%,calc((100svh - var(--bar))*1.045));
+  aspect-ratio: 920/840;
   transform: translateX(-50%);
-  pointer-events: none;
 }
-
-.panorama svg { width: 100%; display: block; overflow: visible }
+.landscape { display: block; width: 100%; height: 100%; overflow: visible }
+.station { opacity: 0; transition: opacity .55s .52s var(--ease) }
+[data-step="buy"] .at-booth, [data-step="transfer"] .at-stop, [data-step="verify"] .at-show { opacity: 1; transition-delay: 0s }
+.far, .near, .front { transition: transform 1.2s cubic-bezier(.68,0,.18,1), translate 1.1s ease-out }
+.far { transform: translateX(calc(var(--stop)*-620px)); translate: calc(-1 * var(--dx)) calc(-1 * var(--dy)) }
+.near { transform: translateX(calc(var(--stop)*-1020px)) }
+.front { transform: translateX(calc(var(--stop)*-1120px)); translate: var(--dx) var(--dy) }
+.lettering {
+  font: 800 124px/1 var(--display);
+  letter-spacing: -6px;
+  paint-order: stroke;
+}
+.lettering .side { stroke-width: 24px; fill: #3555d4 }
+.lettering .title-front { stroke-width: 14px }
+.poster { animation: bounce-in .9s var(--spring) both; transform-origin: 456px 185px; translate: var(--dx) var(--dy); transition: translate .72s var(--ease) }
 .neon {
   font: 800 67px/.95 var(--display);
   letter-spacing: -3px;
@@ -25,28 +50,78 @@
   stroke-width: 9px;
   filter: drop-shadow(0 5px #152c50);
 }
-
+.booth-type, .sign-type, .number-type { font: 800 41px/1 var(--display); letter-spacing: -1px }
+.sign-type { font-size: 23px; letter-spacing: .05em }
+.number-type { font-size: 56px }
+.sun-position { transition: transform 1.2s var(--ease), opacity .9s }
+[data-step="transfer"] .sun-position { transform: translate(646px,140px) }
+[data-step="verify"] .sun-position { opacity: 0; transform: translate(854px,310px) }
+.stars, .night-tint { opacity: 0; transition: opacity .94s var(--ease) }
+[data-step="verify"] .stars { opacity: 1 }
+[data-step="verify"] .night-tint { opacity: .21; mix-blend-mode: multiply }
 .wheel { animation: turn 54s linear infinite }
 .gondola { animation: turn 54s linear infinite reverse }
 .clouds { animation: drift 25s ease-in-out infinite alternate }
-.sun { animation: turn 120s linear infinite }
+.rays { animation: turn 120s linear infinite }
+.sunny { animation: bob 5s ease-in-out infinite }
+.balloon { animation: float 6.8s ease-in-out infinite alternate }
 .beam { opacity: .48; transform-origin: 123px -166px; animation: sweep 4s ease-in-out infinite alternate }
 .beam.other { transform-origin: 72px -178px; animation-delay: -3s }
 .fan, .bounce { animation: dance .8s ease-in-out infinite }
-
+.lamp { animation: twinkle 2.8s ease-in-out infinite alternate }
+.shine { animation: glint 3s var(--ease) infinite }
+.walk-in { animation: walk 1.25s var(--ease) both }
+.guide { animation: bounce-in .78s .34s var(--spring) both }
+.head { transform-origin: 0 -138px; animation: nod 4s ease-in-out infinite }
+.breathing { transform-origin: 0 -82px; animation: breathe 3s ease-in-out infinite }
+.blink { transform-box: fill-box; transform-origin: center; animation: blink 4s linear infinite }
+.guide .blink { animation-delay: -2.35s }
+.wave { transform-origin: 86px 10px; animation: wave 3.8s ease-in-out infinite }
+.tram-lane { animation: ride 18s linear infinite }
+.suspension { animation: bump .45s ease-in-out infinite alternate }
+.thinking circle { animation: jump 1s ease-in-out infinite }
+.trade-mark { animation: bob 2.1s ease-in-out infinite }
+.play-scene {
+  position: absolute;
+  top: 50%;
+  left: 46%;
+  width: 31%;
+  height: 16%;
+  border-radius: 48%;
+}
+[data-step="transfer"] .play-scene { top: 13%; left: 34%; width: 51% }
+[data-step="verify"] .play-scene { top: 30%; left: 21%; width: 58% }
+.play-scene:focus-visible { outline: 4px solid white; box-shadow: 0 0 0 7px var(--blue) }
+.art:has(.play-scene:hover) .wave { animation-duration: 1.6s }
 @keyframes turn { to { transform: rotate(360deg) } }
 @keyframes drift { from { transform: translateX(-35px) } to { transform: translateX(40px) } }
 @keyframes sweep { from { transform: rotate(-12deg) } to { transform: rotate(13deg) } }
 @keyframes dance { 45% { transform: translateY(-4px) } }
-
-@media (min-width: 1700px) {
-  .hero { height: calc(20.833vw + 76px) }
-}
-@media (max-width: 900px) {
-  .hero { height: 285px }
-  .panorama { width: 1010px }
+@keyframes float { from { transform: rotate(-5deg) translateY(-20px) } to { transform: rotate(4deg) translateY(17px) } }
+@keyframes bob { 50% { transform: translateY(-11px) rotate(3deg) } }
+@keyframes jump { 35% { transform: translateY(-15px) } 60% { transform: none } }
+@keyframes glint { 0%,100% { transform: scale(.64) rotate(-17deg) } 50% { transform: scale(1.06) rotate(18deg) } }
+@keyframes twinkle { to { fill: #fff3ae; filter: drop-shadow(0 0 6px gold) } }
+@keyframes bounce-in { from { opacity: 0; transform: translateY(40px) rotate(-8deg) scale(.8) } }
+@keyframes walk { 0% { transform: translate(-430px,0) } 25% { transform: translate(-205px,-12px) } 48% { transform: translate(-100px,0) } 76% { transform: translate(-38px,-8px) } }
+@keyframes nod { 55%,71% { transform: rotate(4deg) } 74% { transform: rotate(1deg) } }
+@keyframes breathe { 55% { transform: scale(1.008,.978) } }
+@keyframes blink { 0%,78%,84%,100% { transform: none } 81% { transform: scaleY(.07) } }
+@keyframes wave { 15%,55% { transform: none } 23%,40% { transform: rotate(16deg) } 31%,48% { transform: rotate(-18deg) } }
+@keyframes ride { from { transform: translateX(-790px) } 45%,100% { transform: translateX(2650px) } }
+@keyframes bump { to { transform: translateY(-1px) } }
+@media (max-width: 950px) {
+  .world { position: relative; top: auto; height: clamp(310px,64vw,460px) }
+  .art { width: auto; height: 97% }
+  .world { clip-path: inset(-200px 0 0) }
+  .sky, .sky::before, .sky::after { background-size: 100% 70vh }
+  .sky { bottom: 0 }
+  .app { background: #ffcf97 }
+  .front { display: none }
 }
 @media (max-width: 600px) {
-  .hero { height: 243px }
-  .panorama { width: 830px }
+  .world { height: clamp(274px,76vw,370px) }
+  .art { height: 97% }
+  .landscape { stroke-width: 4.5px }
+  .play-scene { top: 43%; height: 23%; left: 45% }
 }

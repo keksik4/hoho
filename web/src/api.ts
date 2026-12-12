@@ -1,18 +1,25 @@
-import type { Evidence, Offer, Proposal, RequestBody, Result, Snapshot, Ticket } from '../../shared/contract.ts'
+import type { Check, Evidence, Offer, Proposal, RequestBody, Result, Snapshot, Ticket } from '../../shared/contract.ts'
 
 type Session = 'max' | 'ola'
-type Check<T> = (value: unknown) => value is T
+type Validator<T> = (value: unknown) => value is T
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
 const string = (v: unknown): v is string => typeof v === 'string'
 const person = (v: unknown) => v === 'max' || v === 'ola' || v === 'leo'
 const amount = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 const decision = (v: unknown) => v === 'allow' || v === 'review' || v === 'deny'
-const list = <T>(v: unknown, check: Check<T>): v is T[] => Array.isArray(v) && v.every(check)
+const list = <T>(v: unknown, check: Validator<T>): v is T[] => Array.isArray(v) && v.every(check)
+
+function isCheck(v: unknown): v is Check {
+  return record(v) && string(v.label) && string(v.value)
+    && (v.status === 'pass' || v.status === 'warn' || v.status === 'block')
+    && (v.source === 'registry' || v.source === 'policy' || v.source === 'model')
+}
 
 function isEvidence(v: unknown): v is Evidence {
   return record(v) && string(v.id) && string(v.time) && string(v.action)
     && decision(v.decision) && string(v.reason) && amount(v.writes)
+    && (v.checks === undefined || list(v.checks, isCheck))
 }
 
 function isTicket(v: unknown): v is Ticket {
@@ -21,7 +28,7 @@ function isTicket(v: unknown): v is Ticket {
 
 function isOffer(v: unknown): v is Offer {
   return record(v) && string(v.id) && string(v.ticketId) && amount(v.priceGrosz)
-    && person(v.seller) && string(v.text)
+    && person(v.seller) && string(v.text) && (v.version === undefined || amount(v.version))
 }
 
 export function isSnapshot(v: unknown): v is Snapshot {
@@ -33,16 +40,19 @@ function isProposal(v: unknown): v is Proposal {
   if (!record(v) || !string(v.id) || !v.id || !string(v.summary) || !string(v.expiresAt)
     || !Number.isFinite(Date.parse(v.expiresAt)) || !record(v.intent)) return false
   const i = v.intent
-  return (i.kind === 'buy' && string(i.offerId) && amount(i.limitGrosz))
-    || (i.kind === 'transfer' && string(i.ticketId) && person(i.recipient))
+  if (!string(v.ticketId) || !amount(v.version)) return false
+  return (i.kind === 'buy' && string(i.offerId) && amount(i.limitGrosz) && amount(v.priceGrosz))
+    || (i.kind === 'transfer' && i.ticketId === v.ticketId && person(i.recipient))
 }
 
 export function isResult(v: unknown): v is Result {
   return record(v) && decision(v.decision) && string(v.explanation) && list(v.signals, string)
-    && isEvidence(v.evidence) && (v.proposal === undefined || isProposal(v.proposal))
+    && isEvidence(v.evidence) && v.decision === v.evidence.decision
+    && (v.checks === undefined || list(v.checks, isCheck))
+    && (v.proposal === undefined || (v.decision === 'review' && isProposal(v.proposal)))
 }
 
-async function request<T>(path: string, validate: Check<T>, body?: object, signal?: AbortSignal): Promise<T> {
+async function request<T>(path: string, validate: Validator<T>, body?: object, signal?: AbortSignal): Promise<T> {
   const timeout = AbortSignal.timeout(45_000)
   let response: Response
   let data: unknown
@@ -71,6 +81,7 @@ export const api = {
   session: (user: Session) => request('session', isSnapshot, { user }),
   agent: (body: RequestBody, signal?: AbortSignal) => request('agent', isResult, body, signal),
   confirm: (proposalId: string) => request('confirm', isResult, { proposalId }),
+  cancel: (proposalId: string) => request('cancel', isResult, { proposalId }),
 }
 
 export function describeError(error: unknown) {
