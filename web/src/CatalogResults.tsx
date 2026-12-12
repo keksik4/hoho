@@ -8,6 +8,7 @@ import { byOfferPrice, simulatedTotal as total } from '../../shared/shipping.ts'
 import { validCredit } from './checkout.ts'
 import { GlassActionButton, still } from './glass/controls.tsx'
 import { pln as money } from './logic.ts'
+import { OfferSafety } from './OfferSafety.tsx'
 import { catalogPhoto } from './productImages.ts'
 import { StoreMark } from './StoreMark.tsx'
 import { Modal } from './ui.tsx'
@@ -143,7 +144,7 @@ function Card({ item, prepare, disabled, limit, people }: CardProps) {
   const [detail, setDetail] = useState<'photo' | 'details'>()
   const [broken, setBroken] = useState<string[]>([])
   const offers = [...item.offers].sort(byOfferPrice)
-  const offer = offers[0]
+  const offer = offers.find(o => o.safety?.status !== 'blocked')
   const quote = offer ? limit ?? total(offer) : undefined
   const rated = offers.find(o => o.rating)
   const { suggestion } = item
@@ -184,6 +185,7 @@ function Card({ item, prepare, disabled, limit, people }: CardProps) {
           {suggestion && <p className="catalog-reason" title={suggestion.reason}>{suggestion.reason}</p>}
           {offer ? <>
             <Price offer={offer} />
+            <OfferSafety safety={offer.safety} controlAd={item.controlAd} />
             {gift && covered === offer && <Credit gift={gift} />}
             <div className="catalog-source">
               <Source offer={offer} />
@@ -195,7 +197,7 @@ function Card({ item, prepare, disabled, limit, people }: CardProps) {
               <Rating offer={rated ?? offer} showSource={rated !== offer} />
               {(!rated || rated === offer) && <Checked at={offer.checkedAt} compact />}
             </div>
-          </> : <p className="catalog-unavailable">Brak dostępnych ofert</p>}
+          </> : <><p className="catalog-unavailable">Brak dostępnych ofert</p><OfferSafety safety={offers[0]?.safety} controlAd={item.controlAd} /></>}
           <button type="button" className="catalog-choose" disabled={disabled || !offer} onClick={choose} aria-describedby={heading}>
             Wybierz <ArrowRight aria-hidden />
           </button>
@@ -221,6 +223,7 @@ function Card({ item, prepare, disabled, limit, people }: CardProps) {
                   <div className="catalog-storeline"><Source offer={source} /><Condition value={source.condition} /></div>
                   <Rating offer={source} />
                   <Checked at={source.checkedAt} />
+                  <OfferSafety safety={source.safety} />
                 </div>
                 <Price offer={source} />
                 {gift && source === covered && <Credit gift={gift} details />}

@@ -35,13 +35,14 @@ function Reviews({ offer }: { offer: CatalogOffer }) {
   return <>
     <div className="sp-rating">
       {rating ? <>
-        <strong><Star aria-hidden />{score.format(rating.score)}/5</strong>
-        <span>Oceny · {rating.count.toLocaleString('pl-PL')}</span>
+        <strong><Star aria-hidden />{score.format(rating.score)}/5
+          <span><span className="sr-only">Liczba ocen </span>({rating.count.toLocaleString('pl-PL')})</span>
+        </strong>
+        <span>{insights ? 'Przeczytane opinie · ' + insights.sampleSize : 'Oceny modelu'}</span>
       </> : <strong>Brak ocen</strong>}
     </div>
     {insights ? (
-      <div className="sp-reviews" role="region" aria-label={'Opinie o produkcie w ' + offer.store} tabIndex={0}>
-        <span>Przeczytane opinie · {insights.sampleSize}</span>
+      <div className="sp-reviews" role="group" aria-label={'Opinie o produkcie w ' + offer.store} tabIndex={0}>
         {insights.pros.map((text, i) => <p key={'pro' + i}><span className="sr-only">Zaleta. </span>{text}</p>)}
         {insights.cons.map((text, i) => <p key={'con' + i} className="sp-con"><span className="sr-only">Uwaga. </span>{text}</p>)}
       </div>
@@ -106,7 +107,7 @@ function Preview({ item, paused, onOfferChange }: Props) {
       </div>
       <div className="store-preview-browser">
         <a className="sp-address" href={offer.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
-          aria-label={'Zobacz ofertę w ' + offer.store} title={offer.store + ' · ' + host}>
+          aria-label={'Zobacz ofertę w ' + offer.store + ' · ' + host} title={offer.store + ' · ' + host}>
           <span className="sp-lights" aria-hidden><i /><i /><i /></span>
           <span className="sp-host"><StoreMark name={offer.store} url={offer.url} /><span>{host}</span><Link2 aria-hidden /></span>
         </a>
@@ -119,7 +120,8 @@ function Preview({ item, paused, onOfferChange }: Props) {
               {!image ? <span>Brak zdjęcia</span> : loaded !== image && <span>Ładowanie…</span>}
             </div>
             {page === 'listing' ? (
-              <button type="button" className="sp-listing" aria-label={'Pokaż szczegóły oferty ' + item.title}
+              <button type="button" className="sp-listing"
+                aria-label={'Pokaż szczegóły oferty ' + offer.store + ' ' + item.title + ' ' + pln(offer.priceGrosz)}
                 onClick={event => {
                   open('details')
                   if (!event.detail) details.current?.focus({ preventScroll: true })
