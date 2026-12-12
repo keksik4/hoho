@@ -1,4 +1,5 @@
 import { christmasRequest } from '../../shared/holiday.ts'
+import { isRecipient } from '../../shared/recipients.ts'
 import { simulatedTotal } from '../../shared/shipping.ts'
 import type {
   CatalogItem, CatalogOffer, CatalogSearch, Check, Deal, Evidence, Item, Offer, Product, Proposal, Rating,
@@ -197,7 +198,7 @@ function isProposal(v: unknown): v is Proposal {
   return (i.kind === 'buy' && string(i.productId) && amount(i.limitGrosz) && amount(v.priceGrosz)
       && (i.maxDeliveryDays === undefined || (amount(i.maxDeliveryDays) && i.maxDeliveryDays > 0 && i.maxDeliveryDays <= 30))
       && isDeal(v.deal) && (v.gift === undefined || validCredit(v.gift, v.deal.totalGrosz, v.deal.merchant)))
-    || (i.kind === 'transfer' && v.gift === undefined && string(i.itemId) && (i.recipient === 'max' || i.recipient === 'ola'))
+    || (i.kind === 'transfer' && v.gift === undefined && string(i.itemId) && isRecipient(i.recipient))
 }
 
 function validPlanContext(plan: unknown, proposal: unknown, evidence: Evidence) {

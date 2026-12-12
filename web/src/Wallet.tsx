@@ -11,6 +11,15 @@ import './wallet.css'
 
 const plural = new Intl.PluralRules('pl-PL')
 
+// Order titles may include the merchant after a separator. Translate only
+// the product name so the same item reads identically in both wallet views.
+export function walletTitle({ title, merchant }: Pick<Item, 'title' | 'merchant'>) {
+  const suffix = merchant && ' · ' + merchant
+  return suffix && title.endsWith(suffix)
+    ? serverText(title.slice(0, -suffix.length)) + suffix
+    : serverText(title)
+}
+
 function changes(count: number) {
   if (!count) return t('bez zmian', 'no changes')
   const form = plural.select(count)
@@ -119,7 +128,7 @@ function WalletView({ snapshot, compact = false, onTransfer, disabled, manage, u
                 <button type="button" key={item.id} data-item={item.id} data-version={item.version}
                   data-testid={'item-' + item.id} aria-haspopup="dialog" onClick={() => setDialog({ id: item.id })}>
                   <Package aria-hidden /><span>{item.id}</span>
-                  <span className="wallet-name">{serverText(item.title)}</span><ChevronRight aria-hidden />
+                  <span className="wallet-name">{walletTitle(item)}</span><ChevronRight aria-hidden />
                 </button>
               ))}
             </div>
@@ -143,7 +152,7 @@ function WalletView({ snapshot, compact = false, onTransfer, disabled, manage, u
             {receipt && <ReceiptCard receipt={receipt} details />}
             {selected.kind === 'order' && !receipt && (
               <>
-                <strong><Package aria-hidden />{serverText(selected.title)}</strong>
+                <strong><Package aria-hidden />{walletTitle(selected)}</strong>
                 <div className="row"><span>{t('Kwota zamówienia', 'Order total')}</span><b>{pln(selected.valueGrosz)}</b></div>
               </>
             )}

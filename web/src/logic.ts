@@ -1,4 +1,5 @@
 import { t } from './i18n.ts'
+import { isRecipient, recipientNames } from '../../shared/recipients.ts'
 import { giftCredit, ownsCredit } from './checkout.ts'
 import type { Intent, Product, Proposal, Snapshot } from '../../shared/shop.ts'
 
@@ -6,7 +7,7 @@ export type Mode = Intent['kind']
 export type Stop = Exclude<Mode, 'assist'>
 export type Account = 'max' | 'ola'
 export const steps = ['buy', 'transfer', 'verify'] as const
-export const names = { max: 'Max', ola: 'Ola', leo: 'Leo' }
+export const names = { ...recipientNames, leo: 'Leo' }
 export const formatMoney = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2 })
 const fractional = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const pln = (value: number) => (value % 100 ? fractional : formatMoney).format(value / 100) + ' zł'
@@ -45,7 +46,7 @@ export function matches(proposal: Proposal, request: Intent, now: Snapshot, refe
   }
   if (request.kind !== 'assist' && (request.kind !== 'transfer' || intent.itemId !== request.itemId
     || intent.recipient !== request.recipient || intent.giftProductId !== request.giftProductId)) return false
-  return intent.recipient !== now.wallet.user && (intent.recipient === 'max' || intent.recipient === 'ola')
+  return intent.recipient !== now.wallet.user && isRecipient(intent.recipient)
     && now.wallet.items.some(t => t.kind === 'gift' && t.id === intent.itemId && t.version === proposal.version)
 }
 

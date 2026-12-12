@@ -1,4 +1,5 @@
 import { christmasRequest } from '../../shared/holiday.ts'
+import type { Recipient } from '../../shared/recipients.ts'
 import type { Inspiration, CatalogSearch, RequestBody, Snapshot } from '../../shared/shop.ts'
 import { audience, giftProfile, type GiftPreferences } from './giftProfile.ts'
 import type { Stop } from './logic.ts'
@@ -9,8 +10,9 @@ export function purchasePrompt(title: string, amount: string, days = '') {
     (days ? ' w ' + promptDuration(Number(days)) : '') + '.'
 }
 
-export function giftPrompt(itemId: string, value: number, recipient: 'ola' | 'max') {
-  return 'Przekaż kartę ' + itemId + ' o wartości ' + pln(value) + (recipient === 'ola' ? ' Oli.' : ' Maxowi.')
+export function giftPrompt(itemId: string, value: number, recipient: Recipient) {
+  const to = recipient === 'ola' ? 'Oli' : recipient === 'max' ? 'Maxowi' : 'dla @' + recipient
+  return 'Przekaż kartę ' + itemId + ' o wartości ' + pln(value) + ' ' + to + '.'
 }
 
 // A mode applies to one anonymous search. Existing multi-profile requests

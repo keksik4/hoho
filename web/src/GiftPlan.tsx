@@ -65,7 +65,7 @@ export function GiftPlan({ plan, onGive, edit, disabled }: Props) {
       <ol className="gift-dates">
         <li>
           <Gift aria-hidden="true" />
-          <div><span>{t('Spotkanie', 'Gift date')}</span><time dateTime={plan.giftDate}>{date.format(new Date(plan.giftDate))}</time></div>
+          <div><span>{t('Termin spotkania', 'Meeting date')}</span><time dateTime={plan.giftDate}>{date.format(new Date(plan.giftDate))}</time></div>
         </li>
         <li>
           <CirclePercent aria-hidden="true" />
@@ -76,7 +76,7 @@ export function GiftPlan({ plan, onGive, edit, disabled }: Props) {
       <div className="gift-advice">
         <WalletCards aria-hidden />
         <strong>{plan.merchant} · {pln(plan.valueGrosz)}</strong>
-        <span>{t('Po zakupie z kodem', 'Balance after discount')} <b>{pln(plan.remainingGrosz)}</b></span>
+        <span>{t('Na karcie zostałoby', 'Card balance after purchase')} <b>{pln(plan.remainingGrosz)}</b></span>
       </div>
 
       <div className="gift-next">

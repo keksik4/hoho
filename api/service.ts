@@ -230,7 +230,7 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
               ...intent, limitGrosz: Math.min(intent.limitGrosz, previous.budget ?? intent.limitGrosz),
               ...(previous.days ? { maxDeliveryDays: Math.min(intent.maxDeliveryDays ?? previous.days, previous.days) } : {}),
             } : intent;
-            const outcome = prepare(registry, actor, purchase, assessment, guards.consent);
+            const outcome = prepare(registry, actor, purchase, assessment, guards.consent, input.message);
             if (outcome.product?.referenceId && outcome.proposal?.deal) {
               outcome.checks = [...compareBeforePayment(outcome.product, outcome.proposal.deal, supplement),
                 ...outcome.checks ?? []];

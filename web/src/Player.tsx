@@ -87,7 +87,6 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
   const [hidden, setHidden] = useState(document.hidden)
   const clip = clips.findLast(entry => entry.start <= time)!
   const cueIndex = clip.index
-  const translation = language() === 'en' ? clip.en : undefined
   const finished = time >= duration
   const playing = !paused && !hidden && !finished
 
@@ -173,12 +172,11 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
     <div role="status" aria-atomic="true" className="radio-lines">
       <div key={clip.id} className="captions">
         <span className="sr-only">{clip.speaker === 'guide' ? 'sHoHop' : 'Leo'}</span>
-        <p lang="pl">{clip.pl}</p>
-        {translation && <p lang="en">{translation}</p>}
+        <p lang={language()}>{t(clip.pl, clip.en)}</p>
       </div>
     </div>
     <div className="radio-foot">
-      <span>{source === 'text' ? t('Napisy', 'Subtitles') : t('PL', 'PL / EN')}</span>
+      <span>{source === 'text' ? t('Napisy', 'Subtitles') : t('Rozmowa', 'Call')}</span>
       <span className="radio-progress" role="progressbar" aria-label={t('Postęp rozmowy', 'Conversation progress')} aria-valuenow={Math.round(100 * time / duration)}>
         {clips.map(line => <span key={line.id} style={{ flex: line.durationMs }}>
           <i style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, (time - line.start) / line.durationMs)) + ')' }} />

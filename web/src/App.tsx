@@ -15,6 +15,7 @@ import type { Account, Mode, Stop } from './logic.ts'
 import { press } from './motion.ts'
 import { useOperation } from './useOperation.ts'
 import { WalletPanel } from './WalletPanel.tsx'
+import { clearRecipients } from './RecipientPicker.tsx'
 import { Unwrap } from './art/Unwrap.tsx'
 import { Busy, Issue, Modal } from './ui.tsx'
 import { Wallet } from './Wallet.tsx'
@@ -197,6 +198,7 @@ export function App() {
       if (action === 'ola') setUnwrap(next.wallet.items.find(t => t.kind === 'gift' && t.giftPlan?.recipient === 'ola')?.id)
       if (action === 'reset') {
         clearGiftProfiles()
+        clearRecipients()
         setInside(false)
         navigate(undefined)
       }

@@ -23,7 +23,8 @@ export function Working({ children }: { children: ReactNode }) {
   </div>
 }
 
-export function ShowSearch({ story, draft, pending, frozen, winter, search, feedback, person, choose, host, controls }: {
+export function ShowSearch({ story, draft, pending, frozen, winter, search, feedback, person, choose, host, controls, resale, chooseResale }: {
+  resale: boolean; chooseResale: () => void
   story: Stop; draft: string; pending: boolean; frozen: boolean; winter: boolean
   search: () => void; feedback: string
   person?: GiftPerson; choose: (people: GiftPerson[]) => void; host: HTMLElement; controls: ReactNode
@@ -39,7 +40,9 @@ export function ShowSearch({ story, draft, pending, frozen, winter, search, feed
         placeholder={person ? tickets ? t('Wpisz nazwę wydarzenia…', 'Type the event name…') : t('Wpisz produkt…', 'Tell me what they like…') : t('Wpisz prezent albo wybierz osobę…', 'Describe the gift or choose a person…')}
         autoComplete="off" inputMode="none" spellCheck={false} onChange={() => {}} tabIndex={-1} />
       <div className="show-search-tools">
-        <span><Icon aria-hidden />{person ? serverText(person.description ?? '') : tickets ? t('Bilety', 'Tickets') : t('Asystent zakupowy', 'Shopping assistant')}</span>
+        {tickets ? <button type="button" className="show-resale" data-show="resale" aria-pressed={resale} onClick={chooseResale}>
+          {resale ? <Check aria-hidden /> : <Ticket aria-hidden />}{t('Odsprzedaż', 'Resale')}
+        </button> : <span><Icon aria-hidden />{person ? serverText(person.description ?? '') : t('Asystent zakupowy', 'Shopping assistant')}</span>}
         <div className="who-picker" data-selected={!!person}>
           {!person && <span className="who-avatars" aria-hidden>
             <FamilyPortrait person="grandma" /><FamilyPortrait person="dad" /><FamilyPortrait person="ola" />
@@ -175,7 +178,7 @@ export function ShowTickets({ offer, result, frozen, winter, pending, checkSelle
   </section>
   return <section className="show-tickets">
     <div className="show-ticket" key={offer.id}>
-      <div className="show-label"><Ticket />{t('Wiadomość prywatna · Leo', 'Private message · Leo')}</div>
+      <div className="show-label"><Ticket />{t('Odsprzedaż · Leo', 'Resale · Leo')}</div>
       <h1>{offer.event}</h1>
       <p className="show-venue"><MapPin />{offer.venue} · {serverText(offer.day)}</p>
       <div className="show-stub"><span>{serverText(offer.sector)}</span><b>{offer.ticketId} · v{offer.version}</b></div>

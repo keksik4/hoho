@@ -124,7 +124,9 @@ export function modelRequest({ message, intent }: RequestBody) {
         budgetPLN: intent.limitGrosz / 100, maxDays: intent.maxDeliveryDays }
     : { item: 'gift card', recipient: intent.recipient, ...(suggestion ? { suggestedGift: suggestion } : {}) };
   return {
-    instructions: [purpose, operations, ...(suggestion ? [
+    instructions: [purpose, operations, ...(intent.kind === 'transfer' ? [
+      'The selected recipient is a synthetic username. A leading @ is optional. For example @maja means maja and @kuba means kuba. Clarify any other recipient than the selected one.',
+    ] : []), ...(suggestion ? [
       'A gift card with the selected product suggestion is a single transfer. The suggestion is informational only.',
       'A separate request to order the product as well is a bundled request and must be clarified.',
     ] : [])].join(' '),

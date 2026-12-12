@@ -15,6 +15,13 @@ import type { Operation } from './useOperation.ts'
 
 import { StoreMark } from './StoreMark.tsx'
 
+function summaryText(summary: string, giftTitle?: string) {
+  const translated = serverText(summary)
+  // The transfer summary can end with an unchanged catalogue title.
+  if (!giftTitle || !translated.endsWith(giftTitle + '.')) return translated
+  return translated.slice(0, -giftTitle.length - 1) + serverText(giftTitle) + '.'
+}
+
 export function Merchant({ name, url }: { name: string; url?: string }) {
   const identity = <><StoreMark name={name} url={url} /><b>{name}</b></>
   return url ? (
@@ -88,16 +95,16 @@ export function Consent({ snapshot, proposal, operation, guided, story = false }
         ? <PaymentSummary method={method} deal={deal} credit={chosen} story={story} />
         : <>
       {!buy && result?.giftPlan && <p className="signal">
-        {t(`Ola dostanie kartę ${result.giftPlan.merchant} i link do ${result.giftPlan.title}. Słuchawki pozostaną propozycją.`,
-          `Ola will receive a ${result.giftPlan.merchant} gift card and a link to ${result.giftPlan.title}. She can decide whether to buy the headphones.`)}
+        {t(`Ola dostanie kartę ${result.giftPlan.merchant} i link do ${serverText(result.giftPlan.title)}. Sama zdecyduje o zakupie słuchawek.`,
+          `Ola will receive a ${result.giftPlan.merchant} gift card and a link to ${serverText(result.giftPlan.title)}. She can decide whether to buy the headphones.`)}
       </p>}
       {buy && current && <OfferList deals={current.deals} pick={changed ? undefined : deal} />}
-      <p className={buy ? 'sr-only' : 'summary'}>{buy && deal ? t('Wybrano ', 'Selected ') + deal.merchant + t(' za ', ' for ') + pln(deal.totalGrosz) : t(proposal.summary, proposal.summary
-        .replace(' przejmie dostęp do karty.', ' will take ownership of the card.')
-        .replace(' Dołączony pomysł na prezent: ', ' Gift idea · '))}</p>
+      <p className={buy ? 'sr-only' : 'summary'}>{buy && deal
+        ? t('Wybrano ', 'Selected ') + deal.merchant + t(' za ', ' for ') + pln(deal.totalGrosz)
+        : summaryText(proposal.summary, result?.giftPlan?.title)}</p>
       {buy && deal && deliveryUnknown(deal) && <p className="signal">
         {story ? t('Koszt dostawy do sprawdzenia. Kwota obejmuje tylko produkt.', 'Delivery cost is unknown. The total covers the item only.')
-          : t(shippingNotice, 'Delivery cost is unknown. The simulation covers the item price only.')}
+          : serverText(shippingNotice)}
       </p>}
       </>}
       {changed && <div role="alert" className="price-change">
@@ -114,8 +121,8 @@ export function Consent({ snapshot, proposal, operation, guided, story = false }
         </span><b>−{pln(deal.coupon.discountGrosz)}</b>
       </div>}
       {!method && !changed && <div className="total row">
-        <span>{buy ? (chosen ? t('Do dopłaty', 'Balance due') : t('Razem', 'Total')) + ' · limit ' + pln(intent.limitGrosz) : intent.itemId + ' · v' + proposal.version + ' →'}</span>
-        <strong>{buy ? pln(chosen?.dueGrosz ?? deal!.totalGrosz) : names[intent.recipient]}</strong>
+        <span>{buy ? (chosen ? t('Do dopłaty', 'Balance due') : t('Razem', 'Total')) + t(' · limit ', ' · budget ') + pln(intent.limitGrosz) : intent.itemId + ' · v' + proposal.version + ' →'}</span>
+        <strong>{buy ? pln(chosen?.dueGrosz ?? deal!.totalGrosz) : names[intent.recipient] + (guided ? '' : ' · @' + intent.recipient)}</strong>
       </div>}
       {buy && !method && !changed && <Payment credit={credit} applied={applied} change={setApplied} choose={setMethod}
         disabled={!!phase || expires} story={story} />}

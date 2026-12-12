@@ -151,7 +151,7 @@ const formats: [RegExp, string][] = [
   [/^Odczyty ze stron sklepów · (\d+)$/, 'Prices from store pages · $1'],
   [/^Dodatkowe sklepy · (\d+)$/, 'Other stores · $1'],
   [/^(\d+) z (\d+)$/, '$1 of $2'],
-  [/^(G\d{3,}|Max|Ola) · wersja (\d+)$/, '$1 · version $2'],
+  [/^(G\d{3,}|Max|Ola|Maja|Kuba) · wersja (\d+)$/, '$1 · version $2'],
   [/^Wersja (\d+) wygasła$/, 'Version $1 expired'],
   [/^(\d{4}-\d{2}-\d{2}) · (SWIETA20) · (20)% taniej$/, '$1 · $2 · $3% off'],
   [new RegExp('^Cena · ' + store + '$'), 'Price · $1'],
