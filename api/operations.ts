@@ -8,6 +8,7 @@ import { ClientError, user } from './contracts.ts';
 import { giftPlanFor, giftPlanSchema, giftUseSchema, matchGift } from './gifts.ts';
 import { publicProduct, ratingSchema } from './market.ts';
 import type { Registry, Session } from './repository.ts';
+import { deliveryUnknown, mixedShippingNotice, shippingNotice } from '../shared/shipping.ts';
 
 export type Consent = (source: 'request' | 'confirmation') => boolean;
 export const explicitConsent: Consent = source => source === 'confirmation';
@@ -24,9 +25,9 @@ const terms = z.discriminatedUnion('kind', [
     deal: z.strictObject({
       dealId: z.string(), merchant: z.string(), baseGrosz: positive, shippingGrosz: z.number().int().nonnegative(),
       totalGrosz: positive, deliveryDays: positive, version: positive,
-      url: z.string().optional(), checkedAt: z.string().optional(), fulfilment: z.enum(['pickup', 'shipping']).optional(),
+      url: z.string().optional(), checkedAt: z.string().optional(), fulfilment: z.enum(['unknown', 'pickup', 'shipping']).optional(),
       imageUrl: z.string().optional(), rating: ratingSchema.optional(),
-    }),
+    }).refine(d => d.baseGrosz + d.shippingGrosz === d.totalGrosz && (!deliveryUnknown(d) || d.shippingGrosz === 0)),
   }),
   z.strictObject({
     kind: z.literal('transfer'), itemId: z.string(), recipient: user, title: z.string(),
@@ -43,33 +44,35 @@ function deny(reason: string, explanation: string, checks: Check[] = [
 }
 
 const days = (n: number) => n === 1 ? '1 dzień' : n + ' dni';
-const delivery = (d: Deal) => d.fulfilment === 'pickup'
-  ? check('registry', 'Odbiór osobisty', 'Koszt wysyłki do sprawdzenia w sklepie', 'warn')
-  : check('registry', 'Dostawa', money(d.shippingGrosz) + ' · szacunkowo ' + days(d.deliveryDays), 'pass');
+const delivery = (d: Deal) => deliveryUnknown(d)
+  ? check('registry', 'Dostawa', 'Koszt i termin do sprawdzenia w sklepie', 'warn')
+  : check('registry', 'Dostawa', money(d.shippingGrosz) + ' · symulacja ' + days(d.deliveryDays), 'pass');
 
-// The catalog orders offers by delivered cost, then delivery time. A deadline is a hard constraint.
+// Time limits apply only to the local scenario, never to a merchant's actual delivery time.
 function select(product: Product, maxDays: number | null) {
   return product.deals.find(d => maxDays === null || d.deliveryDays <= maxDays);
 }
 
-const arrival = (a: Deal, b: Deal) => a.deliveryDays - b.deliveryDays || a.totalGrosz - b.totalGrosz;
+const arrival = (a: Deal, b: Deal) => Number(deliveryUnknown(a)) - Number(deliveryUnknown(b))
+  || a.deliveryDays - b.deliveryDays || a.totalGrosz - b.totalGrosz;
 function offerLine(deal: Deal, reference?: Deal) {
-  const line = deal.fulfilment === 'pickup'
-    ? `${deal.merchant} · ${money(deal.totalGrosz)} przy odbiorze.`
-    : `${deal.merchant} · ${money(deal.totalGrosz)} z dostawą w około ${days(deal.deliveryDays)}.`;
-  if (!reference || reference.totalGrosz <= deal.totalGrosz) return line;
+  if (deliveryUnknown(deal)) return `${deal.merchant} · cena produktu ${money(deal.baseGrosz)}. ${shippingNotice}`;
+  const line = `${deal.merchant} · ${money(deal.totalGrosz)} z dostawą. Termin w symulacji to ${days(deal.deliveryDays)}.`;
+  if (!reference || deliveryUnknown(reference) || reference.totalGrosz <= deal.totalGrosz) return line;
   return line + ` To o ${money(reference.totalGrosz - deal.totalGrosz)} mniej niż w sklepie ${reference.merchant}.`;
 }
 
 function compare(product: Product, chosen: Deal): string[] {
+  if (deliveryUnknown(chosen)) return ['Przed zakupem sprawdź w sklepie końcową kwotę i termin.'];
+  if (product.deals.some(deliveryUnknown)) return [mixedShippingNotice];
   const fastest = product.deals.toSorted(arrival)[0]!;
   if (chosen.totalGrosz > product.totalGrosz) {
     const extra = money(chosen.totalGrosz - product.totalGrosz);
     return [`${offerLine(product)} Za krótszy termin dopłacasz ${extra}.`];
   }
   const signals = [fastest.dealId === chosen.dealId
-    ? 'Ta oferta łączy najniższą cenę z najszybszą dostawą.'
-    : `${offerLine(fastest)} W sklepie ${chosen.merchant} zapłacisz o ${money(fastest.totalGrosz - chosen.totalGrosz)} mniej.`];
+    ? 'W symulacji ta oferta ma najniższą cenę i najkrótszy termin dostawy.'
+    : `${offerLine(fastest)} Oferta ${chosen.merchant} jest o ${money(fastest.totalGrosz - chosen.totalGrosz)} tańsza.`];
   const lowest = product.deals.reduce((a, b) => a.baseGrosz <= b.baseGrosz ? a : b);
   if (lowest.baseGrosz < chosen.baseGrosz && lowest.totalGrosz > chosen.totalGrosz) {
     signals.push(`${lowest.merchant} dolicza ${money(lowest.shippingGrosz)} za dostawę. Razem ${money(lowest.totalGrosz)}.`);
@@ -79,6 +82,7 @@ function compare(product: Product, chosen: Deal): string[] {
 
 function laterChoice(product: Product, limit: number, reference?: Deal) {
   const later = product.deals.toSorted(arrival).find(d => d.totalGrosz <= limit);
+  if (later && deliveryUnknown(later)) return offerLine(later);
   if (later) return `Możesz wydłużyć termin. ${offerLine(later, reference)}`;
   return `Najtańsza oferta przekracza limit o ${money(product.totalGrosz - limit)}. Zmień limit lub model.`;
 }
@@ -103,7 +107,7 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
     const deal = select(product, maxDeliveryDays);
     if (!deal) {
       return {
-        ...deny('UNAVAILABLE', 'Żaden sklep nie zdąży z dostawą.',
+        ...deny('UNAVAILABLE', 'W symulacji nie ma dostawy w tym terminie.',
           [check('policy', 'Termin dostawy', 'Brak pasujących ofert', 'block')]),
         product, signals: [laterChoice(product, intent.limitGrosz)],
       };
@@ -112,12 +116,12 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
     if (blocked) return blocked;
     const cards = registry.snapshot(actor).wallet.items.filter(i => i.kind === 'gift');
     const gift = matchGift(cards, deal.merchant, deal.totalGrosz);
-    const fulfilment = deal.fulfilment === 'pickup' ? 'Odbiór osobisty. Potwierdź dostępność w sklepie.'
-      : `Dostawa w około ${days(deal.deliveryDays)} ${deal.shippingGrosz ? 'za ' + money(deal.shippingGrosz) : 'bez opłat'}.`;
+    const cost = deliveryUnknown(deal) ? `Cena produktu ${money(deal.baseGrosz)}. ${shippingNotice}`
+      : `Razem ${money(deal.totalGrosz)}. Dostawa ${deal.shippingGrosz ? 'za ' + money(deal.shippingGrosz) : 'bez opłat'}. Termin w symulacji to ${days(deal.deliveryDays)}.`;
     return {
       agreed: { ...intent, title: product.title, maxDeliveryDays, deal, ...(gift ? { gift } : {}) },
       product, signals: compare(product, deal),
-      summary: `${product.title} · ${deal.merchant}. Razem ${money(deal.totalGrosz)}. ` + fulfilment,
+      summary: `${product.title} · ${deal.merchant}. ` + cost,
       checks: [
         check('registry', 'Porównane sklepy', `${product.deals.length} · wybrano ${deal.merchant}`, 'pass'),
         delivery(deal), budgetCheck(deal.totalGrosz, intent.limitGrosz),
@@ -207,13 +211,14 @@ function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boo
     }
     const receipt = registry.purchase(actor, product, deal, method, discountCard);
     return {
-      decision: 'allow', reason: 'PURCHASED', writes: discountCard ? 2 : 1, product, receipt, signals: [],
+      decision: 'allow', reason: 'PURCHASED', writes: discountCard ? 2 : 1, product, receipt,
+      signals: deliveryUnknown(deal) ? [shippingNotice] : [],
       checks: [
         budgetCheck(deal.totalGrosz, agreed.limitGrosz), consentCheck,
         check('registry', 'Zamówienie', receipt.orderId + ' · ' + deal.merchant, 'pass'),
         ...(discountCard ? [check('registry', 'Na karcie pozostało', money(discountCard.remainingGrosz), 'pass')] : []),
       ],
-      explanation: `${agreed.title} · ${deal.merchant}. Zamówienie ${receipt.orderId} na ${money(deal.totalGrosz)} zapisane.`,
+      explanation: `${agreed.title} · ${deal.merchant}. Zamówienie ${receipt.orderId} na ${money(deal.totalGrosz)} zapisane w symulacji.`,
     };
   }
   if (method || giftItemId) throw new ClientError(400, 'Przekazanie karty nie wymaga płatności.');

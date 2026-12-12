@@ -1,28 +1,30 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { TraceStep } from '../shared/trace.ts';
-import type { CatalogSearch, Result } from '../shared/shop.ts';
+import type { CatalogOffer, CatalogSearch, Result } from '../shared/shop.ts';
 import type { Session } from './repository.ts';
 import { money } from './checks.ts';
+import { byOfferPrice, deliveryUnknown, simulatedTotal } from '../shared/shipping.ts';
 
 type Listener = { send: (step: TraceStep) => void; close: () => void };
 type Status = TraceStep['status'];
 
 const plural = new Intl.PluralRules('pl');
 function storeSummary(catalog: CatalogSearch) {
-  const prices = new Map<string, number>();
+  const lowest = new Map<string, CatalogOffer>();
   for (const product of catalog.items) {
-    for (const { store, priceGrosz, shippingGrosz } of product.offers) {
-      const total = priceGrosz + (shippingGrosz ?? 0);
-      if (catalog.limitGrosz !== undefined && total > catalog.limitGrosz) continue;
-      prices.set(store, Math.min(prices.get(store) ?? Infinity, total));
+    for (const offer of product.offers) {
+      if (catalog.limitGrosz !== undefined && simulatedTotal(offer) > catalog.limitGrosz) continue;
+      const current = lowest.get(offer.store);
+      if (!current || byOfferPrice(offer, current) < 0) lowest.set(offer.store, offer);
     }
   }
   return (catalog.sources ?? []).map(({ store, count }) => {
-    const price = prices.get(store);
+    const offer = lowest.get(store);
     const unit = count === 1 ? 'ofertę' : plural.select(count) === 'few' ? 'oferty' : 'ofert';
-    const value = 'Sprawdzono ' + count + ' ' + unit + (price === undefined ? '' : ' · od ' + money(price));
-    return { store, value, matched: price !== undefined };
+    const value = 'Sprawdzono ' + count + ' ' + unit + (!offer ? '' : ' · od ' + money(simulatedTotal(offer))
+      + (offer.shippingGrosz === undefined ? ' · dostawa do sprawdzenia' : ''));
+    return { store, value, confirmed: offer?.shippingGrosz !== undefined };
   });
 }
 
@@ -84,14 +86,15 @@ export class TraceBus {
       finish(result: Result) {
         const picked = result.proposal?.deal?.dealId;
         if (result.catalog?.sources) {
-          for (const { store, value, matched } of storeSummary(result.catalog)) {
-            emit('store', store, value, matched ? 'pass' : 'warn');
+          for (const { store, value, confirmed } of storeSummary(result.catalog)) {
+            emit('store', store, value, confirmed ? 'pass' : 'warn');
           }
         } else if (result.product && (action === 'buy' || action === 'assist')) {
           for (const offer of result.product.deals) {
-            const delivery = offer.fulfilment === 'pickup' ? 'odbiór osobisty'
+            const delivery = deliveryUnknown(offer) ? 'dostawa do sprawdzenia'
               : (offer.shippingGrosz === 0 ? 'darmowa dostawa' : 'dostawa ' + money(offer.shippingGrosz));
-            emit('store', offer.merchant, money(offer.totalGrosz) + ' · ' + delivery, offer.dealId === picked ? 'pass' : 'warn');
+            const confirmed = offer.dealId === picked && !deliveryUnknown(offer);
+            emit('store', offer.merchant, money(offer.totalGrosz) + ' · ' + delivery, confirmed ? 'pass' : 'warn');
           }
         }
         for (const c of result.checks ?? []) emit(c.source, c.label, c.value, c.status);

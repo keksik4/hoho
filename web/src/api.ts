@@ -43,7 +43,8 @@ function isDeal(v: unknown): v is Deal {
     && (v.imageUrl === undefined || validUrl(v.imageUrl))
     && (v.rating === undefined || validRating(v.rating))
     && (v.checkedAt === undefined || validDate(v.checkedAt))
-    && (v.fulfilment === undefined || v.fulfilment === 'shipping' || (v.fulfilment === 'pickup' && v.shippingGrosz === 0))
+    && (v.fulfilment === undefined || v.fulfilment === 'shipping'
+      || ((v.fulfilment === 'unknown' || v.fulfilment === 'pickup') && v.shippingGrosz === 0))
 }
 
 function isProduct(v: unknown): v is Product {

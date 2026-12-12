@@ -60,7 +60,7 @@ function Preview({ item, paused }: Props) {
       <div className="store-preview-product">
         <Photo offer={offer} item={item} />
         <div><span>{offer.store}</span><strong>{item.title}</strong><b>{price(priceGrosz)}</b>
-          <small>{shippingGrosz === undefined ? 'Cena przy odbiorze' : shippingGrosz === 0 ? 'Darmowa dostawa' : 'Dostawa ' + price(shippingGrosz)}</small>
+          <small>{shippingGrosz === undefined ? 'Dostawa do sprawdzenia' : shippingGrosz === 0 ? 'Darmowa dostawa' : 'Dostawa ' + price(shippingGrosz)}</small>
         </div>
         <MousePointer2 className="store-preview-cursor" aria-hidden />
       </div>

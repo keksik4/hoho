@@ -73,6 +73,13 @@ if (process.argv[2] === '--sse-probe') {
     assert.match(stores[1]!.value, /2 oferty/);
     assert.doesNotMatch(JSON.stringify(steps), /12[05]\s*zł|https:/);
     assert.equal(steps.at(-1)?.status, 'pass');
+    const { shippingGrosz: _, ...unconfirmed } = offer('A', 7500);
+    const partial = finish('CATALOG_MATCH', { catalog: {
+      sources, total: 1, items: [{ ...item, offers: [unconfirmed, { ...offer('B', 7500), shippingGrosz: 0 }] }],
+    } });
+    assert.deepEqual(partial.map(s => s.status), ['warn', 'pass']);
+    assert.match(partial[0]!.value, /dostawa do sprawdzenia/);
+    assert.doesNotMatch(partial[0]!.value, /odbiór|darmowa/);
     finish('NO_MATCH', { catalog: { sources, total: 0, items: [] } });
     assert.equal(steps.at(-1)?.status, 'warn');
     const product = publicProduct(item.id, new PriceBook())!;
@@ -80,7 +87,7 @@ if (process.argv[2] === '--sse-probe') {
     assert.equal(checkout.length, product.deals.length);
     for (const [i, deal] of product.deals.entries()) {
       const description = checkout[i]!.value;
-      assert.match(description, deal.fulfilment === 'pickup' ? /odbiór osobisty/ : /dostawa/);
+      assert.match(description, deal.fulfilment === 'unknown' ? /dostawa do sprawdzenia/ : /dostawa/);
       assert.doesNotMatch(description, /demo|dzień|dni/);
     }
     bus.close();

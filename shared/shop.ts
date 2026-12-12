@@ -29,12 +29,13 @@ export type Deal = {
   version: number;
   url?: string | undefined;
   checkedAt?: string | undefined;
-  fulfilment?: 'pickup' | 'shipping' | undefined;
+  /** With unknown shipping, the local simulation covers the item only. Pickup is a legacy value. */
+  fulfilment?: 'unknown' | 'pickup' | 'shipping' | undefined;
   imageUrl?: string | undefined;
   rating?: Rating | undefined;
 };
 
-// Top-level figures describe the lowest delivered price before personal constraints.
+// Top-level figures describe the lowest simulated price before personal constraints.
 export type Product = Deal & {
   id: string;
   title: string;

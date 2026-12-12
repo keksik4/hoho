@@ -43,6 +43,80 @@ const product = reference(sony)!;
 const byStore = (store: string) => product.offers.find(o => o.store === store)!;
 const checkedAt = new Date(Date.parse(byStore('Komputronik').checkedAt) + 60_000).toISOString();
 
+// Isolate delivery scenarios from merchant updates. The in-memory record is shared by
+// search and checkout so that changing a term affects the next read, just like a refresh.
+function shippingFixture(t: TestContext) {
+  const item = market.find(i => i.category === 'mug')!;
+  const original = item.offers;
+  t.after(() => { item.offers = original; });
+  const offer = (store: string, priceGrosz: number, shippingGrosz?: number): CatalogOffer => ({
+    store, priceGrosz, condition: 'new', checkedAt: '2026-01-01', url: 'https://example.invalid/' + store,
+    ...(shippingGrosz !== undefined ? { shippingGrosz } : {}),
+  });
+  const unknown = offer('A', 1000);
+  const free = offer('B', 1000, 0);
+  const paid = offer('C', 901, 100);
+  item.offers = [unknown, free, paid];
+  return { item, unknown, free, paid };
+}
+
+test('potwierdzona wysyłka wygrywa remis, płatną rozlicza się przed porównaniem z limitem', async t => {
+  const { item, free, unknown, paid } = shippingFixture(t);
+  const { buy } = localShop(t);
+  const offers = await find('Kubek', { category: 'mug', stores: ['A', 'B', 'C'], limitGrosz: 1000 });
+  assert.deepEqual(offers.items.map(i => i.offers), [[free, unknown, paid]]);
+  const quote = await buy(item.id, 1000);
+  assert.equal(quote.proposal?.deal?.merchant, free.store);
+  assert.equal(quote.proposal?.deal?.fulfilment, 'shipping');
+  assert.equal(quote.proposal?.deal?.shippingGrosz, 0);
+  assert.deepEqual(quote.product?.deals.map(d => [d.merchant, d.totalGrosz]), [['B', 1000], ['A', 1000], ['C', 1001]]);
+  paid.priceGrosz--;
+  const tie = await find('Kubek', { category: 'mug', stores: ['A', 'B', 'C'] });
+  assert.equal(tie.items[0]?.offers.at(-1)?.store, unknown.store);
+  assert.equal((await buy(item.id, 1000)).proposal?.deal?.merchant, tie.items[0]?.offers[0]?.store);
+});
+
+test('brak kosztu przesyłki pozwala jedynie na symulację ceny produktu bez obietnicy dostawy', async t => {
+  const { item, unknown } = shippingFixture(t);
+  item.offers = [unknown];
+  const { app, actor, buy } = localShop(t);
+  const match = await search(new PriceBook(), { kind: 'search', category: 'mug', terms: [], limitGrosz: 1000 },
+    'Kubek', { kind: 'assist', stores: [unknown.store] });
+  assert.equal(match.catalog?.items[0]?.offers[0]?.shippingGrosz, undefined);
+  assert.equal((await buy(item.id, 999)).evidence.reason, 'OVER_BUDGET');
+  const quote = await buy(item.id, 1000);
+  const proposal = quote.proposal!;
+  assert.equal(proposal.deal?.fulfilment, 'unknown');
+  assert.equal(proposal.priceGrosz, unknown.priceGrosz);
+  assert.ok(quote.checks?.some(c => c.status === 'warn' && c.source === 'registry'));
+  const visible = [match.explanation, ...match.signals, proposal.summary, ...quote.signals].join(' ');
+  assert.match(visible, /dostawa do sprawdzenia/i);
+  assert.doesNotMatch(visible, /odbiór|odbiorze|bez opłat|darmowa|najtań|najszyb|dni|dzień/i);
+  const paid = app.resolve(actor, proposal.id, 'confirm', 'visa');
+  assert.equal(paid.receipt?.simulated, true);
+  assert.equal(paid.receipt?.totalGrosz, unknown.priceGrosz);
+});
+
+test('zmiana statusu dostawy wymaga ponownej zgody przy tej samej cenie i wersji', async t => {
+  const { item, unknown } = shippingFixture(t);
+  item.offers = [unknown];
+  const { app, actor, buy } = localShop(t);
+  const before = app.snapshot(actor).wallet;
+  const original = (await buy(item.id, 1000)).proposal!;
+  unknown.shippingGrosz = 0;
+  const stale = app.resolve(actor, original.id, 'confirm', 'blik');
+  assert.equal(stale.evidence.reason, 'TERMS_CHANGED');
+  assert.equal(stale.evidence.writes, 0);
+  assert.deepEqual(app.snapshot(actor).wallet, before);
+  const next = (await buy(item.id, 1000)).proposal!;
+  assert.equal(next.deal?.fulfilment, 'shipping');
+  assert.equal(next.version, original.version);
+  assert.equal(next.priceGrosz, original.priceGrosz);
+  delete unknown.shippingGrosz;
+  assert.equal(app.resolve(actor, next.id, 'confirm', 'blik').evidence.reason, 'TERMS_CHANGED');
+  assert.deepEqual(app.snapshot(actor).receipts, []);
+});
+
 test('wyszukiwanie odróżnia stany produktu i respektuje wyraźne zawężenie wyboru', async () => {
   const ids = async (condition: string, includeUsed = false) =>
     (await find('Kup ' + condition + ' Sony WH-CH720N', { includeUsed })).items.map(p => p.id);
@@ -272,7 +346,7 @@ test('wybrana używana oferta zachowuje sklep i stan, a rezygnacja zamyka zgodę
   assert.equal(quote.evidence.reason, 'CONSENT_REQUIRED');
   assert.equal(quote.proposal?.deal?.url, item.offers[0]!.url);
   assert.equal(quote.proposal?.deal?.totalGrosz, 15_999);
-  assert.equal(quote.proposal?.deal?.fulfilment, 'pickup');
+  assert.equal(quote.proposal?.deal?.fulfilment, 'unknown');
   assert.equal(app.resolve(actor, quote.proposal!.id, 'cancel').evidence.reason, 'CANCELLED');
   assert.equal(app.resolve(actor, quote.proposal!.id, 'confirm', 'visa').evidence.reason, 'PROPOSAL_GONE');
   assert.deepEqual(app.snapshot(actor).receipts, []);

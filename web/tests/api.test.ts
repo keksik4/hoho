@@ -179,14 +179,14 @@ test('delivered totals must add up on the product, every listed deal and the pro
   }
 })
 
-test('public deals validate the source, observation date and pickup or delivery in every view', () => {
+test('public deals distinguish known shipping from unavailable costs and historic pickup records', () => {
   const publicDeal = {
     ...deal, url: listing.url, imageUrl: listing.imageUrl, checkedAt: listing.checkedAt, fulfilment: 'shipping',
   }
   const pickup = {
     ...publicDeal, shippingGrosz: 0, baseGrosz: deal.totalGrosz, fulfilment: 'pickup', checkedAt: event.time,
   }
-  for (const valid of [publicDeal, pickup]) {
+  for (const valid of [publicDeal, pickup, { ...pickup, fulfilment: 'unknown' }]) {
     const listed = { ...product, ...valid, deals: [valid] }
     assert(isSnapshot({ ...state, products: [listed] }))
     assert(isResult({ ...quote, product: listed, proposal: { ...proposal, deal: valid } }))
@@ -195,7 +195,7 @@ test('public deals validate the source, observation date and pickup or delivery 
     { url: 'http://fala.example/1' }, { url: '/relative' }, { url: 'https://name@fala.example/1' },
     { imageUrl: 'data:text/plain,fake' }, { imageUrl: 'https://name@images.example/1' },
     { checkedAt: 'not a date' }, { checkedAt: null }, { checkedAt: 0 }, { checkedAt: '2026-02-31' },
-    { fulfilment: 'pickup' }, { fulfilment: 'courier' }, { fulfilment: null },
+    { fulfilment: 'pickup' }, { fulfilment: 'unknown' }, { fulfilment: 'courier' }, { fulfilment: null },
   ]) {
     const invalid = { ...publicDeal, ...change }
     assert(!isSnapshot({ ...state, products: [{ ...product, ...invalid }] }))

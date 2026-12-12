@@ -5,6 +5,7 @@ import { matchGift } from './gifts.ts';
 import { market, publicProduct, selection, type Category, type PriceBook } from './market.ts';
 import type { Refresh } from './public-prices.ts';
 import { petFor, petType } from './search.ts';
+import { byOfferPrice, mixedShippingNotice } from '../shared/shipping.ts';
 
 type Options = Extract<Intent, { kind: 'assist' }>;
 type Match = Omit<Result, 'evidence'> & { reason: 'CATALOG_MATCH' | 'NO_MATCH'; writes: 0 };
@@ -62,7 +63,7 @@ function inventory(book: PriceBook, profiles: GiftInterest[][], options: Options
     if (!valid.length) continue;
     for (const { store } of valid) counts.set(store, (counts.get(store) ?? 0) + 1);
 
-    // Reuse checkout ranking and its full price. A gift card never stretches the limit.
+    // Reuse the simulated checkout amount. A gift card never stretches the limit.
     const id = selection(product, valid);
     const quote = publicProduct(id, book);
     if (!quote || quote.totalGrosz > limit) continue;
@@ -151,7 +152,7 @@ function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item
         Number(!!b.gift) - Number(!!a.gift) ||
         a.priority - b.priority ||
         Number(b.reviewed) - Number(a.reviewed) ||
-        a.candidate.total - b.candidate.total ||
+        byOfferPrice(a.candidate.first, b.candidate.first) ||
         a.candidate.item.id.localeCompare(b.candidate.item.id, 'pl'));
       // If every option costs one remaining match, any choice preserves the maximum.
       const possible = capacity(waiting);
@@ -199,8 +200,8 @@ export async function ideas(book: PriceBook, cards: Item[], options: Options, re
   const matchedCard = items.some(item => item.suggestion.gift);
   const signals: string[] = [];
   if (unavailable) signals.push('Nie udało się odświeżyć cen. Sprawdź datę odczytu przy ofercie.');
-  if (items.some(item => item.offers[0]!.shippingGrosz === undefined)) {
-    signals.push('Przy ofertach bez kosztu dostawy uwzględniam odbiór osobisty.');
+  if (items.some(item => item.offers.some(o => o.shippingGrosz === undefined))) {
+    signals.push(mixedShippingNotice);
   }
   if (matchedCard) signals.push('Ceny przed użyciem kart mieszczą się w limicie. Karty pozostają w portfelu.');
   if (missing.length && items.length) {

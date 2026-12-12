@@ -1,5 +1,6 @@
 import type { Deal, Product } from '../shared/shop.ts';
 import { reference } from './market.ts';
+import { byDealPrice, shippingTerms } from '../shared/shipping.ts';
 
 // The five shortcuts and the open-ended search share the same public source records.
 // Delivery windows belong to the local checkout simulator. They are never merchant promises.
@@ -16,8 +17,8 @@ export const initialPrices = productIds.flatMap(productId => {
   return product.offers.map((o, n) => ({
     productId, dealId: product.id + ':' + n, merchant: o.store,
     imageUrl: o.imageUrl ?? product.offers.find(s => s.imageUrl)?.imageUrl, rating: o.rating,
-    baseGrosz: o.priceGrosz, shippingGrosz: o.shippingGrosz ?? 0, deliveryDays: n === 1 ? 1 : 2,
-    url: o.url, checkedAt: o.checkedAt, fulfilment: o.shippingGrosz === undefined ? 'pickup' as const : 'shipping' as const,
+    baseGrosz: o.priceGrosz, ...shippingTerms(o), deliveryDays: n === 1 ? 1 : 2,
+    url: o.url, checkedAt: o.checkedAt,
   }));
 });
 const publicTerms = new Map(initialPrices.map(row => [row.dealId, row]));
@@ -36,7 +37,7 @@ export function catalog(rows: StoreRow[]): Product[] {
           } : {}),
         };
       })
-      .sort((a, b) => a.totalGrosz - b.totalGrosz || a.deliveryDays - b.deliveryDays || a.dealId.localeCompare(b.dealId));
+      .sort((a, b) => byDealPrice(a, b) || a.dealId.localeCompare(b.dealId));
     if (!deals[0]) throw new Error('Empty catalog');
     return { id, title: productTitles[id], deals, ...deals[0] };
   });

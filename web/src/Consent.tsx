@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, BadgeCheck, CircleAlert, Clock3, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { Deal, Proposal, Snapshot } from '../../shared/shop.ts'
+import { deliveryUnknown, shippingNotice } from '../../shared/shipping.ts'
 import { duration, names, pln } from './logic.ts'
 import { GlassSlideToConfirm, still } from './glass/controls.tsx'
 import { Payment, PaymentSummary } from './Payment.tsx'
@@ -24,9 +25,9 @@ export function Merchant({ name, url }: { name: string; url?: string }) {
 }
 
 export function Terms({ deal }: { deal: Deal }) {
-  const pickup = deal.fulfilment === 'pickup'
+  const unknown = deliveryUnknown(deal)
   return <div className="deal-terms">
-    <span>{pickup ? 'Odbiór' : deal.shippingGrosz > 0
+    <span>{unknown ? 'Dostawa do sprawdzenia' : deal.shippingGrosz > 0
       ? pln(deal.baseGrosz) + ' + ' + pln(deal.shippingGrosz) : 'Dostawa 0 zł'}
       {!deal.fulfilment && ' · ' + duration(deal.deliveryDays)}</span>
     {deal.checkedAt && <time dateTime={deal.checkedAt} title="Data odczytu ceny">
@@ -100,7 +101,7 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
       {!buy && result?.giftPlan && <p className="signal">Ola dostanie kartę {result.giftPlan.merchant} i link do {result.giftPlan.title}. Słuchawki pozostaną propozycją.</p>}
       {buy && current && <Offers deals={current.deals} pick={changed ? undefined : deal} />}
       <p className={buy ? 'sr-only' : 'summary'}>{buy && deal ? 'Wybrano ' + deal.merchant + ' za ' + pln(deal.totalGrosz) : proposal.summary}</p>
-      {buy && deal?.fulfilment === 'pickup' && <p className="signal">Brak ceny dostawy. W podsumowaniu uwzględniam bezpłatny odbiór.</p>}
+      {buy && deal && deliveryUnknown(deal) && <p className="signal">{shippingNotice}</p>}
       {buy && deal?.fulfilment === 'shipping' && !changed && <p className="signal">Wybrano {deal.merchant}. Testowy termin dostawy · {duration(deal.deliveryDays)}.</p>}
       {!changed && !deal?.fulfilment && result?.signals[0] && <p className="signal">{result.signals[0]}</p>}
       </>}

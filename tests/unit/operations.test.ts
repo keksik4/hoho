@@ -55,7 +55,7 @@ function testRates(db: Registry, space: string, product: string, rates: [number,
     insert.run(space, 'test-' + product + i, product, 'Sklep ' + (i + 1), base, shipping, days));
 }
 
-test('pięć produktów pokazuje ceny sklepów i symulowane terminy, odbiór nie dolicza opłaty', t => {
+test('pięć produktów rozróżnia bezpłatną dostawę i brak danych o jej koszcie', t => {
   const { actor, service } = setup(t);
   const { products } = service.snapshot(actor);
   const deals = (id: string) => products.find(p => p.id === id)?.deals
@@ -67,9 +67,22 @@ test('pięć produktów pokazuje ceny sklepów i symulowane terminy, odbiór nie
   assert.deepEqual(deals('speaker'), [
     ['MediaMarkt', 39_999, 2, 'shipping'], ['x-kom', 41_900, 1, 'shipping'], ['RTV EURO AGD', 42_999, 2, 'shipping'],
   ]);
-  assert.deepEqual(deals('reader'), [['Czytio.pl', 48_900, 2, 'pickup'], ['x-kom', 52_900, 1, 'shipping']]);
-  assert.deepEqual(deals('backpack'), [['4F', 6_999, 2, 'pickup']]);
-  assert.deepEqual(deals('lamp'), [['IKEA', 4_999, 2, 'pickup']]);
+  assert.deepEqual(deals('reader'), [['Czytio.pl', 48_900, 2, 'unknown'], ['x-kom', 52_900, 1, 'shipping']]);
+  assert.deepEqual(deals('backpack'), [['4F', 6_999, 2, 'unknown']]);
+  assert.deepEqual(deals('lamp'), [['IKEA', 4_999, 2, 'unknown']]);
+});
+
+test('historyczny odbiór nie zatwierdza zakupu z nieznanym kosztem przy tej samej kwocie', async t => {
+  const { actor, service, db, wallet } = setup(t);
+  const before = wallet();
+  const quote = pending(await service.ask(actor, purchase(6999, 2, 'backpack')));
+  assert.equal(quote.deal?.fulfilment, 'unknown');
+  db.db.prepare("UPDATE pending SET operation=json_set(operation,'$.deal.fulfilment','pickup') WHERE id=?").run(quote.id);
+  const stale = service.resolve(actor, quote.id, 'confirm', 'visa');
+  assert.equal(stale.evidence.reason, 'TERMS_CHANGED');
+  assert.equal(stale.evidence.writes, 0);
+  assert.equal(stale.product?.fulfilment, 'unknown');
+  assert.deepEqual(wallet(), before);
 });
 
 test('najtańsza oferta zapisuje jedno zamówienie po zgodzie i zachowuje karty innych sklepów', async t => {

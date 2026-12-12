@@ -1,5 +1,6 @@
 import { BadgeCheck, ChevronRight, Gift } from 'lucide-react'
 import type { Deal, Receipt } from '../../shared/shop.ts'
+import { deliveryUnknown } from '../../shared/shipping.ts'
 import { externalMethods, giftCredit, paymentNames } from './checkout.ts'
 import type { CheckoutMethod, GiftCredit } from './checkout.ts'
 import { pln } from './logic.ts'
@@ -47,7 +48,7 @@ export function PaymentSummary({ method, deal, credit }: { method: CheckoutMetho
     <div className="payment-summary" data-testid="payment-summary" aria-live="polite">
       <dl>
         <div><dt>Sklep</dt><dd>{deal.merchant}</dd></div>
-        <div><dt>{deal.fulfilment === 'pickup' ? 'Cena z odbiorem' : 'Cena z dostawą'}</dt><dd>{pln(deal.totalGrosz)}</dd></div>
+        <div><dt>{deliveryUnknown(deal) ? 'Cena bez dostawy' : 'Cena z dostawą'}</dt><dd>{pln(deal.totalGrosz)}</dd></div>
         {credit && <>
           <div><dt>Karta {credit.merchant} · {credit.itemId}</dt><dd>−{pln(credit.appliedGrosz)}</dd></div>
           <div><dt>Na karcie zostanie</dt><dd>{pln(credit.remainingGrosz)}</dd></div>

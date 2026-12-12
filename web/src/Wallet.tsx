@@ -143,7 +143,7 @@ function WalletView({ snapshot, compact = false, onTransfer, disabled, manage, u
             {selected.kind === 'order' && !receipt && (
               <>
                 <strong><Package aria-hidden />{selected.title}</strong>
-                <div className="row"><span>Kwota z dostawą</span><b>{pln(selected.valueGrosz)}</b></div>
+                <div className="row"><span>Kwota zamówienia</span><b>{pln(selected.valueGrosz)}</b></div>
               </>
             )}
             <div className="row"><span>Właściciel</span><b>{names[wallet.user]}</b></div>
