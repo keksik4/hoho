@@ -69,3 +69,11 @@ test('pułap słowny i zapis skrócony nie pozwalają modelowi podnieść limitu
   assert.equal(classify('telefon do 3 tys. euro').kind, 'question');
   assert.equal(classify('telefon do 3 tys. zł lub do 100 zł').kind, 'question');
 });
+
+test('zwykły limit premiuje sprawdzone modele w górnym przedziale', () => {
+  assert.ok(wantsBest('Telefon do 2000 zł'));
+  assert.ok(!wantsBest('Najtańszy telefon do 2000 zł'));
+  const rows = [candidate('słaby', 20_000, { score: 3.8, count: 49 }),
+    candidate('dobry', 19_000, { score: 4.8, count: 58 }), candidate('tani', 9100)];
+  assert.deepEqual(bestInBudget(rows, 20_000).map(r => r.id), ['dobry', 'tani', 'słaby']);
+});

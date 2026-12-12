@@ -1,3 +1,4 @@
+import { isLocalMode } from './analysisMode.ts'
 import { SafetyLine } from './SafetyLine.tsx'
 import { serverText, t } from './i18n.ts'
 import { Backpack, BookOpen, Check, CircleAlert, Gift, Headphones, LampDesk, LoaderCircle, MessageCircleMore, ShoppingBag, Speaker, Ticket, X } from 'lucide-react'
@@ -36,7 +37,7 @@ function SearchProgress({ entries = [], paused }: { entries?: TraceStep[]; pause
         const Icon = markers[step.status]
         return <span key={step.runId + step.seq} data-status={step.status}><Icon /></span>
       })}</span>
-      <span className="search-caption" key={last.runId + last.seq}>{last.source === 'model' && <img src="/marks/claude.svg" width="18" height="18" alt="Claude" />} {caption(last)}</span>
+      <span className="search-caption" key={last.runId + last.seq}>{last.source === 'model' && !isLocalMode() && <img src="/marks/claude.svg" width="18" height="18" alt="Claude" />} {caption(last)}</span>
     </>}
     {last?.phase !== 'finish' && <span className="search-thinking" aria-hidden><i /><i /><i /></span>}
   </div>

@@ -120,7 +120,7 @@ const custom = [/\bgrawer/, /\bpersonaliz/, /\bna zamowienie\b/];
 // The category has already been checked. The classifier can repeat its
 // noun inside a model phrase even when it is absent from the item's title.
 // Only strip whole words of this category, never a brand, SKU or variant.
-const categoryNoun: Partial<Record<SearchIntent['category'], RegExp>> = {
+export const categoryNoun: Partial<Record<SearchIntent['category'], RegExp>> = {
   speaker: /\b(?:glosnik(?:a|i|ow|iem|u)?|speakers?)\b/g,
   headphones: /\b(?:sluchawk[iae]|sluchawek|headphones?|earphones?)\b/g,
   backpack: /\b(?:backpacks?|plecak(?:i|a|u|ow|iem)?)\b/g,
@@ -358,7 +358,7 @@ export async function search(
     ? Math.min(profile.limitGrosz, intent.limitGrosz ?? profile.limitGrosz)
     : intent.limitGrosz;
   const { request, stores } = requestedStores(input);
-  const bestLimit = wantsBest(request) ? limitGrosz : undefined;
+  const bestLimit = (wantsBest(request) || (!!profile && intent.limitGrosz !== undefined && wantsBest(input))) ? limitGrosz : undefined;
   const targets = category === 'pets' ? petInterests(input) : [];
   if (category === 'pets' && !targets.length && options.inspiration && !options.inspiration.others?.length) {
     targets.push(...options.inspiration.interests.filter(tag => tag === 'pets' || tag === 'cats'));

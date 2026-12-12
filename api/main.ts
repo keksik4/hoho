@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { estimateUSD, openBudget, selectModel, type Usage } from './budget.ts';
 import { claude } from './claude.ts';
+import { localAnalyzer } from './local-analyzer.ts';
 import { api } from './http.ts';
 import { Registry } from './repository.ts';
 import { shop, protections } from './service.ts';
@@ -11,22 +12,22 @@ import { closeOnSignal } from './trace.ts';
 import { hostedSearch } from './hosted-search.ts';
 import { webProducts } from './web-search.ts';
 
-const model = selectModel(process.env.CLAUDE_MODEL, process.argv.includes('--development'));
-const budget = openBudget();
+const key = process.env.ANTHROPIC_API_KEY?.trim();
+const remote = key ? {
+  key, model: selectModel(process.env.CLAUDE_MODEL, process.argv.includes('--development')), budget: openBudget(),
+} : undefined;
 mkdirSync('.encore', { recursive: true, mode: 0o700 });
 const registry = new Registry('.encore/shop.sqlite');
-const key = process.env.ANTHROPIC_API_KEY;
 const log = (usage: Usage) => console.info(JSON.stringify({ kind: 'usage', ...usage, estimatedUSD: estimateUSD(usage) }));
-const analyze = claude(key, model, log, budget.reserve);
+const analyze = remote ? claude(remote.key, remote.model, log, remote.budget.reserve) : localAnalyzer;
 const site = process.argv.includes('--web') ? loadSite() : undefined;
-const online = process.env.CATALOG_OFFLINE !== '1';
+const online = process.env.CATALOG_OFFLINE !== '1' ? remote : undefined;
 const service = shop(registry, analyze, protections, online ? publicPrices() : undefined,
   online ? publicDiscovery() : undefined,
-  online && key ? webProducts(hostedSearch(key, model, log, budget.reserve, 'product')) : undefined,
-  online && key ? hostedSearch(key, model, log, budget.reserve, 'event') : undefined);
-const server = api(registry, service, site);
+  online ? webProducts(hostedSearch(online.key, online.model, log, online.budget.reserve, 'product')) : undefined,
+  online ? hostedSearch(online.key, online.model, log, online.budget.reserve, 'event') : undefined);
+const server = api(registry, service, site, remote ? 'claude' : 'local');
 server.listen(3217, '127.0.0.1', () => {
-  console.info('sHoHop http://127.0.0.1:3217/' + (site ? '' : 'api/state'), model);
-  if (!process.env.ANTHROPIC_API_KEY) console.warn('Brak konfiguracji Claude. Agent jest niedostępny.');
+  console.info('sHoHop http://127.0.0.1:3217/' + (site ? '' : 'api/state'), remote?.model ?? 'Tryb lokalny, bez Claude i wyszukiwania online.');
 });
-closeOnSignal(server, service.traces, () => { registry.close(); budget.close(); });
+closeOnSignal(server, service.traces, () => { registry.close(); remote?.budget.close(); });

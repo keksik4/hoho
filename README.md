@@ -10,6 +10,12 @@ Publiczne oferty sklepów mają źródło i datę odczytu. Konta, rozmowy ze spr
 
 ![Wyszukiwanie produktu i wybór odbiorcy w sHoHop](docs/screenshots/home.png)
 
+## Wypróbuj bez klucza
+
+Po instalacji zależności uruchom `npm run build` i `npm run demo`. Bez klucza asystent używa lokalnego katalogu i reguł. Sprawdzisz zakup, przekazanie karty, bilet oraz narzędzia MCP. Zdjęcia ze sklepów mogą wymagać internetu. Do pełnych prób konkursowych z Claude potrzebujesz własnego klucza na serwerze.
+
+Na stronie głównej wybierz **Połącz z agentem**. Możesz wykonać próbę przez **Uruchom test** bez instalowania klienta. [Integracje MCP](docs/mcp.md) · [Źródła ikon](docs/mcp-logos.md) · [Dowody e2e](https://github.com/keksik4/hoho/tree/evidence)
+
 ## Pierwsza wizyta
 
 Nowa sesja zaczyna się po angielsku. Otwórz [wersję polską](http://127.0.0.1:3217/?lang=pl) lub [angielską](http://127.0.0.1:3217/?lang=en). Przy pierwszej wizycie samouczek prowadzi przez wybór plecaka. Wrócisz do niego przez **Więcej opcji** → **Samouczek**. Profil jest opcjonalny.

@@ -417,3 +417,5 @@ dialog:has(.catalog-detail) > .row h2 {
 @media (prefers-reduced-motion: reduce) {
   .catalog-results *, .catalog-detail * { animation: none !important; transition: none !important }
 }
+
+.catalog-strip > li[data-top-pick] .catalog-product { border-color: #087354; box-shadow: inset 0 0 0 1px #087354 }

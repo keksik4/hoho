@@ -1,3 +1,4 @@
+import { isLocalMode } from './analysisMode.ts'
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Check, ChevronDown, CircleAlert, EyeOff, Workflow, Gift, ListChecks, LoaderCircle, RotateCcw, ShieldCheck, ShieldX, Store, Ticket, X, ScanLine, ArrowUpRight } from 'lucide-react'
 import { storefronts } from '../../shared/storefronts.ts'
@@ -60,6 +61,7 @@ function Thinking() {
 }
 
 function ModelLayer() {
+  if (isLocalMode()) return <div className="monitor-model">{t("Tryb lokalny · reguły", "Local mode · rules")}</div>
   return <div className="monitor-model">
     <span><img src="/marks/claude.svg" width="17" height="17" alt="" />Claude</span>
     <span><img src="/marks/anthropic.svg" width="17" height="17" alt="" />Anthropic</span>

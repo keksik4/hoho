@@ -1,0 +1,36 @@
+.safety-line .connect-agent, .connect-agent span, .agent-links, .agent-body a, .agent-body button, .agent-endpoint, .agent-probe strong {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+}
+.safety-line .connect-agent {
+  min-height:40px; padding:5px 9px 5px 8px; border:1px solid #b9daca; border-radius:24px;
+  color:#024f39; background:#e5f5ec; font-size:14px; font-weight:710; white-space:nowrap; transition:background .18s;
+}
+.safety-line .connect-agent:hover { background:#cff0dd }
+.connect-agent span { gap:0 }
+.connect-agent img { background:#fff; border:1px solid #dfece4; border-radius:50%; padding:4px; width:27px; height:27px }
+.connect-agent img+img { margin-left:-5px }
+.connect-agent b { font-size:10px; letter-spacing:.04em; border-radius:6px; background:#075641; color:#fff; padding:4px }
+.connect-agent svg, .agent-body svg { height:16px; width:16px; flex:none }
+.agent-body { text-align:left; color:var(--ink); font-size:14px; font-weight:510; line-height:1.45; margin-top:12px; text-wrap:wrap }
+.agent-body p { font:inherit; margin:0; color:var(--body) }
+.agent-clients { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin:16px 0 }
+.agent-clients button { flex-flow:column; padding:8px 0; min-height:72px; border-radius:12px; border:1px solid var(--line); font-size:12px; color:var(--ink); line-height:1.1; background:white }
+.agent-clients button[aria-pressed=true] { border-color:#006246; background:#edf8f2; color:#064936; box-shadow:inset 0 0 0 1px #006246 }
+.agent-body code { display:block; font-size:12px; user-select:all; line-height:1.5; overflow-wrap:anywhere; color:var(--ink); white-space:pre-wrap }
+.agent-setup code { border:1px solid var(--line); background:#fafafa; padding:9px; border-radius:9px; margin-top:10px }
+.agent-links, .agent-body .agent-endpoint { flex-wrap:wrap; justify-content:flex-start; margin:10px 0 }
+.agent-body a, .agent-body .agent-copy, .agent-probe button { min-height:38px; width:fit-content; padding:8px 12px; border-radius:11px; font-size:13px; font-weight:670; text-decoration:none; background:#075641; color:white }
+.agent-body .agent-copy { background:#edf6f1; color:#075641 }
+.agent-body a:hover, .agent-body button:hover { filter:brightness(.93) }
+.agent-body .agent-endpoint { justify-content:space-between; border-top:1px solid var(--line); padding-top:8px }
+.agent-probe { border-radius:14px; padding:13px; background:#f6f3eb }
+.agent-probe strong { justify-content:flex-start; font-size:15px }
+.agent-probe p { margin:5px 0 9px }
+.agent-probe b { color:#983418 }
+.agent-probe button { min-height:36px; background:white; border:1px solid var(--line); color:#075641 }
+@media(max-width:640px) {
+  .safety-line .connect-agent { font-size:13px; min-height:42px; margin:4px 0 }
+  .agent-clients { grid-template-columns:repeat(3,minmax(0,1fr)); margin:10px 0 }
+  .agent-clients button { min-height:59px; font-size:11px; gap:4px }
+  .agent-body .agent-copy, .agent-body a { font-size:12px; padding-inline:8px }
+}

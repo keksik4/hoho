@@ -1,3 +1,4 @@
+import { isLocalMode } from './analysisMode.ts'
 import { language, serverText, t } from './i18n.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SyntheticEvent } from 'react'
@@ -234,7 +235,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const last = trace.entries.at(-1)
   const task = operation.syncing ? t('Odczytuję zapis z rejestru', 'Reading the registry')
     : phase === 'confirm' ? t('Zapisuję zamówienie', 'Saving the order')
-    : last?.source === 'model' && last.status === 'active' ? t('Claude analizuje prośbę', 'Claude is analysing the request')
+    : last?.source === 'model' && last.status === 'active' ? isLocalMode() ? t('Analiza lokalna', 'Local analysis') : t('Claude analizuje prośbę', 'Claude is analysing the request')
     : last?.source === 'store' ? t('Porównuję publiczne oferty', 'Comparing public offers')
     : story === 'verify' ? t('Sprawdzam ofertę w rejestrze', 'Checking the registry') : t('Szukam ofert', 'Searching offers')
   const status = failure ? t('Pokaz zatrzymany', 'Action paused') : phase ? task : negotiating && progress?.busy

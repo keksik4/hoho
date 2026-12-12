@@ -289,6 +289,8 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
   const items = catalog.items.slice(0, cap)
   const count = items.length
   const more = catalog.items.length > count
+  const leading = items[0] && (ratingSource(items[0].offers, catalog.limitGrosz)?.rating?.score ?? 4) >= 4
+  const pick = leading ? t('Mój wybór', 'Top pick') : t('Do porównania', 'Compare options')
 
   useLayoutEffect(() => {
     const node = list.current!
@@ -351,18 +353,18 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
   return (
     <section className="catalog-results" aria-label={t('Produkty', 'Products')} aria-roledescription={maximum > 0 ? t('karuzela', 'carousel') : undefined} onKeyDown={key}>
       {count > 1 && <div className="catalog-selection">
-        <span aria-live="polite">{start === 0 ? <><BadgeCheck aria-hidden />{t('Mój wybór', 'Top pick')}</>
-          : <button type="button" onClick={() => move(0)}><ChevronLeft aria-hidden />{t('Mój wybór', 'Top pick')}</button>}</span>
+        <span aria-live="polite">{start === 0 ? <><BadgeCheck aria-hidden />{pick}</>
+          : <button type="button" onClick={() => move(0)}><ChevronLeft aria-hidden />{pick}</button>}</span>
         {more ? <button className="catalog-expand" type="button" aria-controls={id} onClick={expand}>
           <Plus aria-hidden />{catalog.ideas ? t('Więcej pomysłów', 'Show more ideas') :
-            t('Pokaż wszystkie', 'View all') + ' (' + catalog.items.length + ')'}
+            catalog.total > catalog.items.length ? t('Pokaż ', 'View ') + catalog.items.length + t(' z ', ' of ') + catalog.total : t('Pokaż wszystkie', 'View all') + ' (' + catalog.items.length + ')'}
         </button> : <small>{t('Porównaj', 'Compare')} · {count}</small>}
       </div>}
       <ol className="catalog-strip" id={id} ref={list} data-count={count} data-ideas={items.some(item => item.suggestion) || undefined}
         tabIndex={maximum > 0 ? 0 : -1}
         aria-label={t('Wyniki wyszukiwania', 'Search results')}>
         {items.map((item, index) => (
-          <li key={item.id + ':' + index} inert={index < start || index >= end}
+          <li key={item.id + ':' + index} data-top-pick={leading && index === 0 || undefined} inert={index < start || index >= end}
             onPointerEnter={() => onFocusItem?.(index)} onFocusCapture={() => onFocusItem?.(index)}
             onPointerDown={() => onFocusItem?.(index)}>
             <Card item={item} prepare={prepare} disabled={disabled} limit={catalog.limitGrosz}

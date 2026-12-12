@@ -58,7 +58,7 @@ function send(res: ServerResponse, status: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
-export function api(primary: Registry, shop: Shop, site?: Site) {
+export function api(primary: Registry, shop: Shop, site?: Site, analyzer?: 'local' | 'claude') {
   const regular = context(primary, shop);
   const handleMcp = mcpEndpoint(shop.advisor);
   let presentation: Context | undefined;
@@ -106,6 +106,7 @@ export function api(primary: Registry, shop: Shop, site?: Site) {
         return send(res, 200, { watch: finish.status(actor) ?? null });
       }
       if (req.method === 'GET' && path === '/api/state') {
+        if (analyzer) res.setHeader('X-sHoHop-Analyzer', analyzer);
         if (actor) return send(res, 200, service.snapshot(actor));
         const first = registry.open();
         setCookie(res, first.token);

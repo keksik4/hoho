@@ -4,8 +4,8 @@ import { ratingSource, simulatedTotal } from '../shared/shipping.ts';
 // A limit remains a ceiling. A request for the best *price* still means cheapest.
 export function wantsBest(request: string): boolean {
   const text = request.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l');
-  if (/\b(?:najtan\w*|najtaniej|najnizsz\w* cen\w*|najlepsz\w* cen\w*|w najlepszej cenie|cheapest|best price|lowest price|as cheap as possible)\b/.test(text)) return false;
-  return /\b(?:najlepsz\w*|najlepiej ocenian\w*|najwyzej ocenian\w*|topowy|polecany|best|top rated|highest rated)\b/.test(text);
+  if (/\b(?:najtan\w*|tan[iaey]|taniego|tanich|najtaniej|najnizsz\w* cen\w*|najlepsz\w* cen\w*|w najlepszej cenie|cheap|cheapest|best price|lowest price|as cheap as possible)\b/.test(text)) return false;
+  return /\b(?:najlepsz\w*|najlepiej|najwyzej|topowy|polecany|best|top rated|highest rated|do|maks\w*|max|budzet\w*|under|up to|below|za|pln|zl)\b|\d(?:zl|pln)\b/.test(text);
 }
 
 export const rankingLabel = 'Dobór do budżetu';
@@ -57,7 +57,9 @@ export function bestInBudget(items: CatalogItem[], limit: number): CatalogItem[]
     const offer = item.offers[0]!;
     const price = simulatedTotal(offer);
     const tier = Math.max(0, Math.ceil((ceiling - price) * 5 / ceiling) - 1);
-    const score = evidence(item, limit) + 0.6 * price / ceiling + (offer.shippingGrosz === undefined ? 0 : 0.08);
-    return { item, tier, score };
-  }).sort((a, b) => a.tier - b.tier || b.score - a.score).map(row => row.item);
+    const rating = ratingSource(item.offers, limit)?.rating;
+    const weak = !!rating && rating.score < 4;
+    const score = evidence(item, limit) + 0.05 * price / ceiling + (offer.shippingGrosz === undefined ? 0 : 0.08);
+    return { item, tier, score, weak, unknown: offer.shippingGrosz === undefined };
+  }).sort((a, b) => Number(a.weak) - Number(b.weak) || Number(a.unknown) - Number(b.unknown) || a.tier - b.tier || b.score - a.score).map(row => row.item);
 }
