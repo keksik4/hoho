@@ -13,8 +13,7 @@ export function SafetyLinks() {
     </a>
     <a className="vendor-link" href="https://e2e.com/" target="_blank" rel="noopener noreferrer">
       <span>{t('Testy z', 'Tested with')}</span>
-      <img src="/marks/e2e.svg" alt="" width="21" height="21" />
-      <b>e2e</b>
+      <img className="e2e-wordmark" src="/marks/e2e-wordmark.svg" alt="e2e" width="52" height="18" />
     </a>
   </>
 }
@@ -42,8 +41,11 @@ export function SafetyLine({ inspect }: { inspect: () => void }) {
         <p><img src="/marks/claude.svg" width="28" height="28" alt="" />
           {t('Claude analizuje prośbę i sygnały ryzyka. Serwer sprawdza uprawnienia przed każdą zmianą.',
             'Claude analyses requests and flags risks. The server checks permissions before it changes anything.')}</p>
-        <div className="proof-score"><img src="/marks/e2e.svg" width="26" height="26" alt="" />
-          <strong>e2e</strong><span>{t('3 ścieżki i 3 zabezpieczenia', '3 journeys and 3 safeguards')}</span>
+        <div className="proof-score">
+          <a href="https://e2e.com/" target="_blank" rel="noopener noreferrer">
+            <img className="e2e-wordmark" src="/marks/e2e-wordmark.svg" width="63" height="22" alt="e2e" />
+          </a>
+          <span>{t('3 ścieżki i 3 zabezpieczenia', '3 journeys and 3 safeguards')}</span>
         </div>
         <ul>{rules.map(({ icon: Icon, title, detail }) => <li key={title}>
           <Icon aria-hidden /><div><strong>{title}</strong><p>{detail}</p></div>
