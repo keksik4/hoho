@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RequestBody } from '../shared/shop.ts';
+import { giftInterests, type RequestBody } from '../shared/shop.ts';
 import { productIds } from './catalog.ts';
 import { catalogStores, reference } from './market.ts';
 
@@ -7,25 +7,33 @@ export const user = z.enum(['max', 'ola']);
 export type User = z.infer<typeof user>;
 export const switchUser = z.strictObject({ user });
 export const proposalRef = z.strictObject({ proposalId: z.uuid() });
-export const confirmation = proposalRef.extend({ method: z.enum(['wallet', 'blik', 'card', 'visa', 'mastercard']).optional() });
-
 const text = z.string().max(2000).refine(t => t.trim().length > 0);
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,48}$/);
+const budget = z.number().int().positive().max(10_000_000);
+const interests = z.array(z.enum(giftInterests)).min(1).max(4).refine(tags => new Set(tags).size === tags.length);
+const inspiration = z.strictObject({ interests, limitGrosz: budget, others: z.array(interests).max(7).optional() });
+export const confirmation = proposalRef.extend({
+  method: z.enum(['blik', 'visa', 'mastercard', 'gift']).optional(),
+  giftItemId: identifier.optional(),
+});
 export const request = z.strictObject({
   message: text,
   intent: z.discriminatedUnion('kind', [
     z.strictObject({
       kind: z.literal('assist'), includeUsed: z.boolean().optional(),
+      occasion: z.literal('christmas').optional(),
+      inspiration: inspiration.optional(),
       stores: z.array(z.enum(catalogStores)).max(catalogStores.length).optional(),
     }),
     z.strictObject({ kind: z.literal('verify'), offerId: identifier, text }),
     z.strictObject({
       kind: z.literal('buy'),
       productId: z.string().max(68).refine(id => productIds.some(key => key === id) || !!reference(id)),
-      limitGrosz: z.number().int().positive().max(10_000_000),
+      limitGrosz: budget,
       maxDeliveryDays: z.number().int().min(1).max(30).optional(),
     }),
-    z.strictObject({ kind: z.literal('transfer'), itemId: identifier, recipient: user }),
+    z.strictObject({ kind: z.literal('transfer'), itemId: identifier, recipient: user,
+      giftProductId: z.string().max(68).refine(id => !!reference(id)).optional() }),
   ]),
 }) satisfies z.ZodType<RequestBody>;
 

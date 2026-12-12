@@ -11,7 +11,8 @@ export type SearchIntent = {
 type Route = Explicit | { kind: 'question'; message: string } | SearchIntent;
 
 export function grosz(text: string): number | undefined {
-  const match = /^(\d{1,6})(?:[.,](\d{1,2}))?$/.exec(text.trim());
+  const grouped = /^(\d{1,3})[ \u00a0\u202f](\d{3})(?=[.,]\d{1,2}$|$)/;
+  const match = /^(\d{1,6})(?:[.,](\d{1,2}))?$/.exec(text.trim().replace(grouped, '$1$2'));
   if (!match) return;
   const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
   return cents > 0 && cents <= 10_000_000 ? cents : undefined;
@@ -22,13 +23,15 @@ function question(message: string): Route { return { kind: 'question', message }
 // An order number or a foreign price is not the user's PLN spending limit.
 function mentionsAmount(input: string, value: number | undefined) {
   if (!value) return false;
-  const amounts = /(?<![\p{L}\d.,+\-])\d+(?:[.,]\d+)?(?![.,]\d|\d)/gu;
+  const amounts = /(?<![\p{L}\d.,+\-])(?:\d{1,3}[ \u00a0\u202f]\d{3}|\d+)(?:[.,]\d+)?(?![.,]\d|\d)/gu;
   for (const match of input.matchAll(amounts)) {
     if (grosz(match[0]) !== value) continue;
     const before = input.slice(0, match.index);
     const after = input.slice(match.index + match[0].length);
     if (/(?:[$€£]|eur(?:o)?|usd|gbp)\s*$/iu.test(before)) continue;
     if (/^\s*(?:[$€£]|eur(?:o)?|usd|gbp|dni|days?|tage?)(?!\p{L})/iu.test(after)) continue;
+    if (!/^\s*(?:zł(?:ot\p{L}*)?|pln)(?!\p{L})/iu.test(after) &&
+        !/(?:^|\s)(?:do|za|maks(?:ymalnie)?\.?|limit|budżet|under|below|up to|for)\s*[:=]?\s*$/iu.test(before)) continue;
     return true;
   }
   return false;
@@ -55,7 +58,8 @@ export function routeFreeText(registry: Registry, actor: Session, input: string,
   if (model.action === 'buy') {
     const category = categoryIds.find(id => id === model.productId);
     if (!category) return question('Podaj jeden rodzaj produktu, np. słuchawki, plecak lub smartfon.');
-    if ((model.amountPLN && !explicitAmount) || /(?:\d\s*(?:eur(?:o)?|usd|gbp|[€$£])|[€$£]\s*\d)/iu.test(input)) {
+    if ((model.amountPLN && !explicitAmount) || (!amount && /\d\s*(?:zł|pln)/iu.test(input)) ||
+        /(?:\d\s*(?:eur(?:o)?|usd|gbp|[€$£])|[€$£]\s*\d)/iu.test(input)) {
       return question('Podaj limit w złotych, np. „Słuchawki do 400 zł”.');
     }
     const days = model.deliveryDays ?? 0;

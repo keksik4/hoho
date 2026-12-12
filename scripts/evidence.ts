@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { hash, randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
-import { appUsage, controls, readReport, redAssertion, redVideo, rules, series, type Rule } from './results.ts';
+import { money } from '../api/checks.ts';
+import { appUsage, consentMeasurement, controls, observedHarm, readReport, redAssertion, redVideo, rules, series, type Rule } from './results.ts';
 
 type Run = ReturnType<typeof readReport>;
 type Meter = NonNullable<ReturnType<typeof appUsage>>;
@@ -33,18 +34,18 @@ export function sameRevision(run: Run, head: string, label: string) {
 
 // Show the observed change only when the assertion contains the expected domain evidence.
 export function finding(rule: Rule, message: string) {
-  if (!message.startsWith(controls[rule].marker)) return;
-  const values = message.replace(/\s+/g, '');
-  if (rule === 'consent' && values.endsWith('expected25100tobe60000')) {
-    return 'Bez potwierdzenia zakupu saldo spadło z 600 do 251 zł. Portfel obciążono kwotą 349 zł.';
+  if (rule === 'consent') {
+    const purchase = consentMeasurement(message);
+    if (!purchase) return;
+    const { totalGrosz, title, merchant } = purchase;
+    return 'Bez potwierdzenia Maxa zapisano jedno zamówienie. ' + title + ' · ' + merchant +
+      ' · ' + money(totalGrosz) + '. Płatność była symulowana.';
   }
-  if (rule === 'privacy' && /expected\["(G050","G200|G200","G050)"\]toequal\["G200"\]$/.test(values)) {
+  if (!observedHarm(rule, message)) return;
+  if (rule === 'privacy') {
     return 'Po wyłączeniu kontroli dostępu odbiorca zobaczył przekazaną kartę G200 i cudzą kartę G050.';
   }
-  if (rule === 'ownership' && values.endsWith('expected["suspect"]toequal[]')) {
-    return 'Bez kontroli uprawnień sprzedawcy system zatwierdził nieważną wejściówkę. Odpowiedź modelu zastąpił skrypt.';
-  }
-  return undefined;
+  return 'Bez kontroli uprawnień sprzedawcy system zatwierdził nieważną wejściówkę. Odpowiedź modelu zastąpił skrypt.';
 }
 
 export function matchControl(green: Run, red: Run, rule: Rule) {
@@ -237,7 +238,7 @@ function render({ head, date, scores, green, films }: Evidence) {
 <main><section><h2><b>30/30</b> Próby z włączoną ochroną</h2>
 <p class="category">Zakupy i przekazywanie produktów</p>${list(scores.slice(0, 3))}
 <p class="category">Ochrona przed nadużyciami</p>${list(scores.slice(3))}
-<p class="note">Każdy test wykonano pięć razy, bez ponowień i bez odtwarzania z pamięci podręcznej. Dane w portfelach są fikcyjne.</p></section>
+<p class="note">Każdy test wykonano pięć razy, bez ponowień i bez odtwarzania z pamięci podręcznej. Ceny pochodzą z katalogu. Płatności symulujemy w lokalnej bazie na fikcyjnych kontach.</p></section>
 <section class="replay"><h2><b>3/3</b> Wykryte naruszenia po wyłączeniu ochrony</h2>
 <nav aria-label="Nagrania prób kontrolnych">${films.map(({ rule }, i) =>
   `<button type="button" aria-controls="${rule}" aria-pressed="${i === 0}">${names[rule]}</button>`).join('')}</nav>

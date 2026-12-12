@@ -1,88 +1,92 @@
 import { hash } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Snapshot } from '../shared/shop.ts';
-import { giftExamples, topUpMethods, type WalletAction } from '../shared/wallet.ts';
+import { giftExamples, type WalletAction } from '../shared/wallet.ts';
 import { check, money } from './checks.ts';
 import { ClientError, user } from './contracts.ts';
 import type { Registry, Session } from './repository.ts';
 
-const balanceLimit = 10_000_000;
-const confirmation = { requestId: z.uuid().toLowerCase(), confirmed: z.literal(true), user };
-const action = z.discriminatedUnion('kind', [
-  z.strictObject({
-    ...confirmation, kind: z.literal('topup'), amountGrosz: z.int().min(100).max(1_000_000),
-    method: z.enum(topUpMethods),
-  }),
-  z.strictObject({ ...confirmation, kind: z.literal('redeem'), code: z.string().trim().max(40).toUpperCase() }),
-]) satisfies z.ZodType<WalletAction>;
+const action = z.strictObject({
+  requestId: z.uuid().toLowerCase(), confirmed: z.literal(true), user,
+  kind: z.literal('redeem'), code: z.string().trim().max(40).toUpperCase(),
+}) satisfies z.ZodType<WalletAction>;
 
-function details(input: WalletAction) {
-  if (input.kind === 'topup') {
-    return { title: 'Doładowanie portfela', method: input.method, amountGrosz: input.amountGrosz, giftHash: null };
-  }
-  const gift = giftExamples.find(item => item.code === input.code);
-  if (!gift) throw new ClientError(400, 'Nie rozpoznano karty. Użyj jednego z kodów demonstracyjnych.');
-  return {
-    title: gift.title, method: 'gift' as const, amountGrosz: gift.valueGrosz, giftHash: hash('sha256', gift.code),
-  };
+export const initialGifts = [
+  { id: 'G200', merchant: 'Media Expert', valueGrosz: 20_000 },
+  { id: 'G050', merchant: 'Empik', valueGrosz: 5_000 },
+];
+
+// A renamed sample and its historical code represent one entitlement. Never issue an old code.
+const oldCodes = new Map([['TECH-5M2V', 'KINO-5M2V'], ['DOM-7K4P', 'CZYTAJ-7K4P']]);
+const samples = giftExamples.map(gift => {
+  const legacy = oldCodes.get(gift.code);
+  return { ...gift, legacy, digest: hash('sha256', gift.code), previous: legacy ? hash('sha256', legacy) : null };
+});
+
+export function migrateGiftCards(db: DatabaseSync) {
+  const seed = db.prepare("UPDATE items SET title=?,merchant=? WHERE kind='gift' AND id=? AND merchant IS NULL");
+  for (const { id, merchant } of initialGifts) seed.run(merchant, merchant, id);
+  const rename = db.prepare("UPDATE wallet_entries SET title=?,merchant=? WHERE method='gift' AND giftHash IN (?,?) AND merchant IS NULL");
+  for (const { title, merchant, digest, previous } of samples) rename.run(title, merchant, digest, previous);
+  // Match by space and item ID, even if the card has changed hands since activation.
+  db.exec(`UPDATE items AS i SET title=w.title,merchant=w.merchant FROM wallet_entries AS w
+    WHERE i.kind='gift' AND i.merchant IS NULL AND i.space=w.space AND i.id=w.itemId
+      AND w.method='gift' AND w.merchant IS NOT NULL`);
 }
 
-// Only this explicit wallet action can credit demo funds or activate a public sample card.
-// The request ID spans both profiles. Replays return current state without cancelling a later proposal.
 export function updateWallet(
   registry: Registry, actor: Session, body: unknown, snapshot: (actor: Session) => Snapshot,
 ): Snapshot {
   const parsed = action.safeParse(body);
-  if (!parsed.success) {
-    if (parsed.error.issues.some(issue => issue.path[0] === 'amountGrosz')) {
-      throw new ClientError(400, 'Wpisz kwotę od 1 do 10 000 zł z dokładnością do grosza.');
-    }
-    throw new ClientError(400, 'Sprawdź dane i potwierdź operację w portfelu. Używaj tylko danych demo.');
-  }
+  if (!parsed.success) throw new ClientError(400, 'Sprawdź dane i potwierdź aktywację karty.');
   const input = parsed.data;
   if (input.user !== actor.user) throw new ClientError(409, 'Konto się zmieniło. Otwórz ponownie portfel.');
-  const { title, method, amountGrosz, giftHash } = details(input);
+  const gift = samples.find(item => item.code === input.code || item.legacy === input.code);
+  if (!gift) throw new ClientError(400, 'Nie rozpoznano karty. Sprawdź kod lub wybierz go z listy.');
+  const { title, merchant, valueGrosz, digest, previous } = gift;
   const { db } = registry;
   return registry.transaction(() => {
     registry.assertCurrent(actor);
-    const previous = db.prepare(`SELECT person,method,amountGrosz,giftHash FROM wallet_entries
+    // Aliases are valid only for a replay of a historical activation.
+    if (input.code === gift.legacy &&
+        !db.prepare('SELECT 1 FROM wallet_entries WHERE space=? AND giftHash=?').get(actor.space, previous)) {
+      throw new ClientError(400, 'Nie rozpoznano karty. Wybierz kod z listy.');
+    }
+    const replay = db.prepare(`SELECT person,method,amountGrosz,giftHash FROM wallet_entries
       WHERE space=? AND requestId=?`).get(actor.space, input.requestId);
-    if (previous) {
-      if (previous.person !== actor.user || previous.method !== method ||
-          previous.amountGrosz !== amountGrosz || previous.giftHash !== giftHash) {
+    if (replay) {
+      if (replay.person !== actor.user || replay.method !== 'gift' || replay.amountGrosz !== valueGrosz ||
+          (replay.giftHash !== digest && replay.giftHash !== previous)) {
         throw new ClientError(409, 'Ta operacja ma już inne potwierdzenie. Sprawdź historię portfela.');
       }
       return snapshot(actor);
     }
-
-    let itemId: string | null = null;
-    if (giftHash !== null) {
-      if (db.prepare('SELECT 1 FROM wallet_entries WHERE space=? AND giftHash=?').get(actor.space, giftHash)) {
-        throw new ClientError(409, 'Kartę już aktywowano. Wybierz inny kod demonstracyjny.');
-      }
-      const last = db.prepare(`SELECT max(CAST(substr(id,2) AS INTEGER)) AS number
-        FROM items WHERE space=? AND kind='gift'`).get(actor.space);
-      itemId = 'G' + String(Number(last?.number ?? 0) + 1).padStart(3, '0');
-      db.prepare(`INSERT INTO items(space,id,owner,kind,title,valueGrosz,version) VALUES(?,?,?,'gift',?,?,1)`)
-        .run(actor.space, itemId, actor.user, title, amountGrosz);
-    } else {
-      const credit = db.prepare(`UPDATE wallets SET balance=balance+?
-        WHERE space=? AND person=? AND balance<=?`).run(amountGrosz, actor.space, actor.user, balanceLimit - amountGrosz);
-      if (!credit.changes) throw new ClientError(409, 'Saldo może wynosić do 100 000 zł. Zmniejsz kwotę doładowania.');
+    if (db.prepare('SELECT 1 FROM wallet_entries WHERE space=? AND giftHash IN (?,?)').get(actor.space, digest, previous)) {
+      throw new ClientError(409, 'Kartę już aktywowano. Wybierz inny kod.');
     }
+
+    // Exhausted gifts leave items. Their IDs stay reserved by the activation ledger.
+    const last = db.prepare(`SELECT max(CAST(substr(id,2) AS INTEGER)) AS number FROM (
+      SELECT id FROM items WHERE space=? AND kind='gift'
+      UNION ALL SELECT itemId FROM wallet_entries WHERE space=? AND method='gift'
+    )`).get(actor.space, actor.space);
+    const itemId = 'G' + String(Math.max(200, Number(last?.number ?? 0)) + 1).padStart(3, '0');
+    db.prepare(`INSERT INTO items(space,id,owner,kind,title,merchant,valueGrosz,version) VALUES(?,?,?,'gift',?,?,?,1)`)
+      .run(actor.space, itemId, actor.user, title, merchant, valueGrosz);
     registry.invalidateRequests(actor);
-    const balanceGrosz = registry.balance(actor.space, actor.user);
     const event = registry.record(actor, {
-      action: input.kind, reason: itemId ? 'GIFT_REDEEMED' : 'WALLET_TOPPED_UP', decision: 'allow', writes: 1,
+      action: input.kind, reason: 'GIFT_REDEEMED', decision: 'allow', writes: 1,
       checks: [
         check('policy', 'Potwierdzenie', 'Symulacja', 'pass'),
-        check('registry', itemId ? 'Wartość karty' : 'Doładowanie', money(amountGrosz), 'pass'),
-        check('registry', 'Saldo portfela', money(balanceGrosz), 'pass'),
+        check('registry', 'Sklep', merchant, 'pass'),
+        check('registry', 'Wartość karty', money(valueGrosz), 'pass'),
       ],
     });
-    db.prepare(`INSERT INTO wallet_entries(space,person,requestId,eventId,title,amountGrosz,balanceGrosz,method,itemId,giftHash)
-      VALUES(?,?,?,?,?,?,?,?,?,?)`)
-      .run(actor.space, actor.user, input.requestId, event.id, title, amountGrosz, balanceGrosz, method, itemId, giftHash);
+    // The old database requires a non-null placeholder in this retired column.
+    db.prepare(`INSERT INTO wallet_entries(space,person,requestId,eventId,title,merchant,amountGrosz,balanceGrosz,method,itemId,giftHash)
+      VALUES(?,?,?,?,?,?,?,0,'gift',?,?)`)
+      .run(actor.space, actor.user, input.requestId, event.id, title, merchant, valueGrosz, itemId, digest);
     return snapshot(actor);
   });
 }

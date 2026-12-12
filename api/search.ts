@@ -1,6 +1,6 @@
 import type { CatalogItem, CatalogOffer, Intent, Result } from '../shared/shop.ts';
 import { check, money } from './checks.ts';
-import { categories, market, selection, type PriceBook } from './market.ts';
+import { catalogStores, categories, market, selection, type PriceBook } from './market.ts';
 import type { Refresh } from './public-prices.ts';
 import type { SearchIntent } from './routing.ts';
 
@@ -9,50 +9,114 @@ type Match = Omit<Result, 'evidence'> & { reason: 'CATALOG_MATCH' | 'NO_MATCH'; 
 const normalize = (s: string) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD')
   .replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const compact = (s: string) => normalize(s).replaceAll(' ', '');
+const has = (text: string, phrase: string) => (' ' + text + ' ').includes(' ' + phrase + ' ');
 const brands = [...new Set(market.map(p => normalize(p.brand)))];
-const colors = ['niebiesk', 'czarn', 'bial', 'srebrn', 'rozow', 'zielon', 'szar', 'bezow', 'fioletow', 'czerwon'];
-const words = (s: string) => ' ' + normalize(s) + ' ';
+const titles = market.map(item => ({ category: item.category, title: normalize(item.title) }));
+const colors = ['niebiesk', 'czarn', 'bial', 'srebrn', 'rozow', 'zielon', 'szar', 'bezow', 'fioletow',
+  'czerwon', 'pomaranczow', 'grafitow', 'brazow'];
+const total = (o: CatalogOffer) => o.priceGrosz + (o.shippingGrosz ?? 0);
+
+// Store filters from the form and the message intersect. A bare brand such as JBL is not a store.
+const aliases = new Map<string, string>(catalogStores.map(store => [normalize(store), store]));
+for (const store of catalogStores) {
+  for (const part of store.split(' / ')) {
+    const name = normalize(part);
+    if (!aliases.has(name)) aliases.set(name, store);
+  }
+}
+for (const [form, store] of Object.entries({
+  'media markt': 'MediaMarkt', 'mediamarkcie': 'MediaMarkt', 'mediaexpert': 'Media Expert',
+  'media expercie': 'Media Expert', 'media expertu': 'Media Expert',
+  'xkom': 'x-kom', 'x komie': 'x-kom', 'komputroniku': 'Komputronik',
+  'empiku': 'Empik', 'decathlonie': 'Decathlon', 'decathlonu': 'Decathlon', 'rtv euro': 'RTV EURO AGD',
+})) aliases.set(form, store);
+const names = [...aliases.keys()].sort((a, b) => b.length - a.length).join('|');
+const storePattern = new RegExp('\\b(w|we|na|z|ze|od|sklep|sklepie|sklepach|i|lub|albo) (' + names + ')(?= |$)', 'g');
+
+function requestedStores(input: string) {
+  const stores = new Set<string>();
+  const source = normalize(input);
+  let end = -1;
+  const request = source.replace(storePattern, (text, prefix: string, name: string, offset: number) => {
+    if (/^(?:i|lub|albo)$/.test(prefix) && offset !== end) return text;
+    stores.add(aliases.get(name)!);
+    end = offset + text.length + 1;
+    return ' ';
+  }).replace(/ +/g, ' ').trim();
+  return { request, stores };
+}
+
+// Only interpret a standalone number as a model when it follows a catalog series, e.g. "Flip 7".
+const numberedSeries = new Set(market.flatMap(p => [...normalize(p.title).matchAll(/\b([a-z]{2,}) \d+\b/g)]
+  .map(match => match[1]!)).filter(word => !['max', 'maks', 'do', 'za'].includes(word)));
+const bikes = [
+  /\bmiejsk|\bdo miasta\b/, /\bmtb\b|\bgorsk/, /\bgravel/, /\bszos/, /\btrekking/,
+  /\belektryczn|\be bike\b/, /\bdzieciec|\bdla dzieci|\bdla dziecka/, /\bdamsk|\bdla kobiet/, /\bmesk|\bdla mezczyzn/,
+];
+const anc = /\banc\b|\bredukcj\w* (?:szum|halas)/;
+const withoutAnc = /\bbez (?:aktywnej )?(?:anc\b|redukcj\w* (?:szum|halas))/;
 
 // The model may suggest a category and literal keywords. It cannot supply prices, IDs or URLs.
-function predicate(input: string, terms: string[]) {
-  const request = words(input);
-  const keys = terms.map(normalize).filter(term => term && request.includes(' ' + term + ' '))
-    .map(compact).filter(Boolean).slice(0, 10);
-  const brand = brands.filter(brand => request.includes(' ' + brand + ' '));
-  const color = colors.filter(word => request.includes(' ' + word));
-  const anc = /\banc\b|redukcj\w* (?:szum|halas)/.test(request) && !/\bbez anc\b/.test(request);
+function predicate(request: string, { category, terms }: SearchIntent) {
+  const brand = brands.filter(name => has(request, name));
+  const mentioned = titles.filter(p => p.category === category && has(request, p.title));
+  const named = /\b(?:marki|marka|firmy|producenta) (\w+)/.exec(request)?.[1];
+  const color = colors.filter(word => (' ' + request).includes(' ' + word));
+  const types = bikes.filter(pattern => pattern.test(request));
+  const noAnc = withoutAnc.test(request);
+  const needsAnc = !noAnc && anc.test(request);
   const wireless = /\b(?:bezprzewodow\w*|bluetooth|wireless)\b/.test(request);
-  const models = request.match(/\b(?=[a-z\d]*[a-z])(?=[a-z\d]*\d)[a-z\d]{4,}\b/g) ?? [];
-  const exact = [...new Set([...keys, ...models.filter(x => !/^\d+(?:zl|pln|dni)$/.test(x))])];
+  const keys = terms.map(normalize).filter(term => term && has(request, term) && !brand.includes(term))
+    .map(compact).filter(Boolean).slice(0, 10);
+  const models = request.match(/\b(?=[a-z\d]*[a-z])(?=[a-z\d]*\d)[a-z\d]{3,}\b/g) ?? [];
+  const exact = [...new Set([...keys, ...models.filter(x => !/^\d+(?:zl(?:ot\w*)?|pln|dni)$/.test(x))])];
+  const series = [...request.matchAll(/\b([a-z]{2,}) \d+(?: \d\b)?\b(?! (?:zl(?:ot\w*)?|pln)\b)/g)]
+    .filter(match => numberedSeries.has(match[1]!)).map(match => match[0]);
   return (item: CatalogItem) => {
-    const desc = words([item.title, ...item.features].join(' '));
-    if (brand.length && !brand.includes(normalize(item.brand))) return false;
-    if (color.length && !color.some(c => desc.includes(' ' + c))) return false;
-    if (anc && (!desc.includes(' anc ') || desc.includes(' bez anc '))) return false;
+    const title = normalize(item.title);
+    if (mentioned.length && !mentioned.some(p => has(title, p.title))) return false;
+    const desc = normalize([item.title, ...item.features].join(' '));
+    if (named && !brand.length && !has(normalize(item.brand), named)) return false;
+    if (brand.length && !brand.some(b => b === normalize(item.brand) || has(title, b))) return false;
+    if (color.length && !color.some(c => (' ' + desc).includes(' ' + c))) return false;
+    if (item.category === 'bike' && !types.every(type => type.test(desc))) return false;
+    if (noAnc && !withoutAnc.test(desc)) return false;
+    if (needsAnc && (!anc.test(desc) || withoutAnc.test(desc))) return false;
     if (wireless && !/\b(?:bluetooth|bezprzewodow\w*|wireless|tws|airpods)\b/.test(desc)) return false;
+    if (!series.every(term => has(title, term))) return false;
     const corpus = compact(item.brand + ' ' + desc);
     return exact.every(term => corpus.includes(term));
   };
 }
 
-function eligible(input: string, options: Options) {
-  const request = normalize(input);
-  const onlyNew = /\b(?:tylko now|wylacznie now|bez uzywan|nie uzywan)/.test(request);
-  const used = /\b(?:uzywan|odnowion|refurbished|used|z drugiej reki)/.test(request) && !onlyNew;
-  const mixed = options.includeUsed === true || /\b(?:tez|rowniez|takze|dopuszczam|lub|albo|i now)/.test(request);
+function eligible(request: string, stores: Set<string>, options: Options) {
+  const onlyNew = /\b(?:tylko now|wylacznie now|bez uzywan|nie ?uzywan|nie chce uzywan)/.test(request);
+  const used = /\b(?:uzywan|used\b|z drugiej reki)/.test(request);
+  const renewed = /\b(?:odnowion|refurbished\b)/.test(request);
+  const fresh = /\b(?:now(?:e|y|a|ego|ej|ych)|new)\b/.test(request);
+  const optional = /\b(?:tez|rowniez|takze|dopuszczam|moga byc|moze byc|ewentualnie)\b/.test(request)
+    && !/\b(?:tylko|wylacznie) (?:uzywan|odnowion)/.test(request);
   return (o: CatalogOffer) => {
     if (options.stores?.length && !options.stores.includes(o.store)) return false;
-    if (o.condition === 'new') return !used || mixed;
-    return !onlyNew && (used || options.includeUsed === true);
+    if (stores.size && !stores.has(o.store)) return false;
+    if (onlyNew) return o.condition === 'new';
+    if (o.condition === 'new') return fresh || optional || (!used && !renewed);
+    if (used || renewed) return o.condition === 'used' ? used : renewed;
+    return !fresh && options.includeUsed === true;
   };
+}
+
+function amount(offer: CatalogOffer) {
+  return money(total(offer)) + (offer.shippingGrosz === undefined ? ' przy odbiorze' : ' z dostawą');
 }
 
 export async function search(
   book: PriceBook, intent: SearchIntent, input: string, options: Options, refresh?: Refresh,
 ): Promise<Match> {
   const { category, limitGrosz, maxDeliveryDays } = intent;
-  const matches = predicate(input, intent.terms);
-  const valid = eligible(input, options);
+  const { request, stores } = requestedStores(input);
+  const matches = predicate(request, intent);
+  const valid = eligible(request, stores, options);
   const counted = new Map<string, number>();
   const items = market.filter(item => {
     if (item.category !== category) return false;
@@ -60,39 +124,44 @@ export async function search(
     return matches(item) && item.offers.some(valid);
   });
   const rank = () => items.map(item => {
-    const offers = book.offers(item).filter(valid);
+    const offers = book.offers(item).filter(valid).sort((a, b) => total(a) - total(b)
+      || Number(a.shippingGrosz !== undefined) - Number(b.shippingGrosz !== undefined));
     return { ...item, id: selection(item, offers), offers };
-  }).sort((a, b) => a.offers[0]!.priceGrosz - b.offers[0]!.priceGrosz || a.title.localeCompare(b.title, 'pl'));
+  }).sort((a, b) => total(a.offers[0]!) - total(b.offers[0]!) || a.title.localeCompare(b.title, 'pl'));
 
   let ranked = rank();
   let refreshed = 0;
+  let unavailable = false;
   if (refresh && ranked.length) {
     // Limit network cost and never export raw text, wallet attributes or model output.
     const candidates = ranked.flatMap(p => p.offers).filter(o => o.condition === 'new').slice(0, 6);
     if (candidates.length) {
-      const readings = await refresh(candidates).catch(() => new Map());
-      book.observe(candidates, readings);
-      refreshed = candidates.filter(o => readings.has(o.url)).length;
+      let readings: Awaited<ReturnType<Refresh>> | undefined;
+      try { readings = await refresh(candidates); } catch { unavailable = true; }
+      if (readings) refreshed = book.observe(candidates, readings);
       ranked = rank();
     }
   }
-  const inBudget = ranked.filter(p => limitGrosz === undefined || p.offers[0]!.priceGrosz <= limitGrosz);
+  // Keep the remaining stores for comparison. Checkout independently checks the selected total.
+  const inBudget = ranked.filter(p => limitGrosz === undefined || total(p.offers[0]!) <= limitGrosz);
   const sources = [...counted].map(([store, count]) => ({ store, count }));
   const shown = inBudget.slice(0, 6);
   const best = shown[0]?.offers[0];
   const nearest = ranked[0]?.offers[0];
   const reason = best ? 'CATALOG_MATCH' : 'NO_MATCH';
   const signals: string[] = [];
+  if (unavailable) signals.push('Nie udało się odświeżyć cen. Sprawdź datę ostatniego odczytu przy ofercie.');
   if (maxDeliveryDays) signals.push('Termin dostawy wymaga sprawdzenia na stronie sklepu.');
   if (best && best.shippingGrosz === undefined) signals.push('Sklep nie podał kosztu dostawy. W podsumowaniu uwzględnię odbiór.');
   if (best && shown[0]!.offers.length > 1) {
-    const delta = shown[0]!.offers.at(-1)!.priceGrosz - best.priceGrosz;
-    if (delta > 0) signals.push('Różnica cen tego modelu wynosi ' + money(delta) + ' przed doliczeniem dostawy.');
+    const delta = total(shown[0]!.offers.at(-1)!) - total(best);
+    if (delta > 0) signals.push('Różnica między najtańszą i najdroższą ofertą tego modelu wynosi ' + money(delta) + '.');
   }
   const explanation = best
-    ? 'Najniższa cena produktu to ' + money(best.priceGrosz) + ' w ' + best.store + '. Wybierz model, aby sprawdzić pełną kwotę.'
+    ? 'Najtaniej w ' + best.store + ' za ' + amount(best) + '. Wybierz model, aby sprawdzić szczegóły.'
     : nearest && limitGrosz !== undefined
-      ? 'Najniższa cena to ' + money(nearest.priceGrosz) + '. Zwiększ limit o ' + money(nearest.priceGrosz - limitGrosz) + ' lub zmień filtry.'
+      ? ranked[0]!.title + ' w ' + nearest.store + ' kosztuje ' + amount(nearest) +
+        '. To o ' + money(total(nearest) - limitGrosz) + ' ponad limit. Zmień limit lub filtry.'
       : 'Brak pasujących ofert. Sprawdź nazwę modelu lub zmień wybrane sklepy i stan produktu.';
   return {
     decision: 'review', writes: 0, reason, explanation, signals,
@@ -100,7 +169,8 @@ export async function search(
     checks: [
       check('registry', 'Kategoria', categories[category], 'pass'),
       check('registry', 'Źródła', 'Sprawdzone sklepy · ' + sources.length, sources.length ? 'pass' : 'warn'),
-      check('registry', 'Ceny', refreshed ? 'Odczyty ze stron sklepów · ' + refreshed : 'Zapisane odczyty z datą', 'pass'),
+      check('registry', 'Ceny', refreshed ? 'Odczyty ze stron sklepów · ' + refreshed : 'Zapisane odczyty z datą',
+        unavailable ? 'warn' : 'pass'),
       ...(limitGrosz ? [check('policy', 'Limit ceny', money(limitGrosz), best ? 'pass' : 'warn')] : []),
     ],
   };

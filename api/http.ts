@@ -101,8 +101,8 @@ export function api(registry: Registry, service: Shop, site?: Site) {
         case '/api/cancel':
           return send(res, 200, service.resolve(actor, asInput(proposalRef, body).proposalId, 'cancel'));
         case '/api/confirm': {
-          const { proposalId, method } = asInput(confirmation, body);
-          return send(res, 200, service.resolve(actor, proposalId, 'confirm', method));
+          const { proposalId, method, giftItemId } = asInput(confirmation, body);
+          return send(res, 200, service.resolve(actor, proposalId, 'confirm', method, giftItemId));
         }
         case '/api/agent': {
           const aborted = new AbortController();

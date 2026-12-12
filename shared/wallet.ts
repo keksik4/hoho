@@ -1,31 +1,29 @@
-// Only simulated money and public demo gift cards. No payment credentials.
-export const topUpMethods = ['blik', 'visa', 'mastercard'] as const;
-export type TopUpMethod = typeof topUpMethods[number];
-
+// Public samples only. No payment credentials or account balances.
 export type WalletAction = {
   requestId: string;
   confirmed: true;
   user: 'max' | 'ola';
-} & (
-  | { kind: 'topup'; amountGrosz: number; method: TopUpMethod }
-  | { kind: 'redeem'; code: string }
-);
+  kind: 'redeem';
+  code: string;
+};
 
 export type WalletEntry = {
   id: string;
   time: string;
   title: string;
+  merchant: string;
   amountGrosz: number;
-  balanceGrosz: number;
   simulated: true;
-} & (
-  | { kind: 'topup'; method: TopUpMethod }
-  | { kind: 'redeem'; method: 'gift'; itemId: string }
-);
+  kind: 'redeem';
+  method: 'gift';
+  itemId: string;
+};
 
-export const giftExamples: { code: string; title: string; valueGrosz: number }[] = [
-  { code: 'DEMO-KINO', title: 'Karta do kina', valueGrosz: 2_500 },
-  { code: 'DEMO-KSIAZKI', title: 'Karta do księgarni', valueGrosz: 7_500 },
-  { code: 'DEMO-MUZYKA', title: 'Karta muzyczna', valueGrosz: 10_000 },
-  { code: 'DEMO-SPORT', title: 'Karta sportowa', valueGrosz: 15_000 },
+export const giftExamples: {
+  code: string; title: string; merchant: string; description: string; valueGrosz: number;
+}[] = [
+  { code: 'TECH-5M2V', title: 'MediaMarkt', merchant: 'MediaMarkt', description: 'Elektronika i akcesoria', valueGrosz: 2_500 },
+  { code: 'DOM-7K4P', title: 'IKEA', merchant: 'IKEA', description: 'Oświetlenie i wyposażenie domu', valueGrosz: 7_500 },
+  { code: 'DZWIEK-4H8N', title: 'RTV EURO AGD', merchant: 'RTV EURO AGD', description: 'Sprzęt audio i AGD', valueGrosz: 10_000 },
+  { code: 'SPORT-9B3R', title: 'Decathlon', merchant: 'Decathlon', description: 'Sprzęt sportowy i turystyka', valueGrosz: 15_000 },
 ];

@@ -77,13 +77,13 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         throw error;
       }
     },
-    resolve(actor: Session, id: string, choice: 'confirm' | 'cancel', method?: Receipt['method']): Result {
+    resolve(actor: Session, id: string, choice: 'confirm' | 'cancel', method?: Receipt['method'], giftItemId?: string): Result {
       registry.assertCurrent(actor);
       const run = traces.start(actor, choice);
       try {
         const result = registry.transaction(() => {
           registry.assertCurrent(actor);
-          const { action, outcome } = resolveProposal(registry, actor, id, choice, guards.consent, method);
+          const { action, outcome } = resolveProposal(registry, actor, id, choice, guards.consent, method, giftItemId);
           return audited(actor, action, outcome);
         });
         run.finish(result);

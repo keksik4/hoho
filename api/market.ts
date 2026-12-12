@@ -6,6 +6,9 @@ export const categories = {
   reader: 'Czytnik e-booków', headphones: 'Słuchawki', speaker: 'Głośnik', backpack: 'Plecak', lamp: 'Lampka',
   powerbank: 'Powerbank', mouse: 'Mysz komputerowa', keyboard: 'Klawiatura', phone: 'Smartfon',
   smartwatch: 'Smartwatch', tablet: 'Tablet', monitor: 'Monitor', laptop: 'Laptop',
+  bike: 'Rower (miejski, górski, szosowy, trekkingowy, gravel, elektryczny lub dla dzieci)',
+  pets: 'Zabawka lub akcesorium dla psa', mug: 'Kubek', blanket: 'Koc', boardgame: 'Gra planszowa',
+  bottle: 'Termos lub butelka', book: 'Książka',
 } as const;
 export type Category = keyof typeof categories;
 export const categoryIds = Object.keys(categories) as Category[];
@@ -19,9 +22,11 @@ const shops: Record<string, string> = {
   'Empik': 'www.empik.com', 'Kaufland / SuperTechPL': 'www.kaufland.pl',
   'ERLI / Smartovo': 'erli.pl', 'Alsen': 'www.alsen.pl',
   'MediaMarkt / Morele': 'mediamarkt.pl', 'Komputronik': 'www.komputronik.pl',
+  zooplus: 'www.zooplus.pl',
 };
 export const imageOrigins: readonly string[] = [
   'https://assets.mmsrg.com', 'https://pl.jbl.com', 'https://images.scentre.pl',
+  'https://czytio.pl', 'https://cdn.4f.com.pl', 'https://api-products.sungroup.pl', 'https://media.zooplus.com',
 ];
 const secureUrl = z.url({ protocol: /^https$/ }).refine(value => {
   const url = new URL(value);
@@ -32,10 +37,12 @@ const offerSchema = z.strictObject({
   checkedAt: z.union([z.iso.datetime({ offset: true }), z.iso.date()]),
   condition: z.enum(['new', 'refurbished', 'used']), shippingGrosz: z.number().int().nonnegative().optional(),
   imageUrl: secureUrl.refine(value => imageOrigins.includes(new URL(value).origin)).optional(),
+  rating: z.strictObject({ score: z.number().positive().max(5), count: z.number().int().positive() }).optional(),
 }).refine(value => {
   const url = new URL(value.url);
   return url.hostname === shops[value.store] && (!url.search ||
-    (value.store === 'Allegro' && /^\?offerId=\d+$/.test(url.search)));
+    (value.store === 'Allegro' && /^\?offerId=\d+$/.test(url.search)) ||
+    (value.store === 'zooplus' && /^\?activeVariant=\d+\.\d+$/.test(url.search)));
 });
 
 // The file is maintained offline. Only public, normalized product data ever reaches the client.
@@ -45,7 +52,8 @@ const source = z.array(z.strictObject({
   offers: z.array(offerSchema).min(1).max(12),
 })).min(1).parse(JSON.parse(readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')));
 export const market: CatalogItem[] = source.map(item => ({
-  ...item, offers: item.offers.map(({ imageUrl, shippingGrosz, ...o }) => ({
+  ...item, offers: item.offers.map(({ imageUrl, shippingGrosz, rating, ...o }) => ({
+    ...(rating ? { rating } : {}),
     ...o, ...(imageUrl ? { imageUrl } : {}), ...(shippingGrosz !== undefined ? { shippingGrosz } : {}),
   })),
 }));
@@ -81,15 +89,18 @@ export class PriceBook {
   readonly #seen = new Map<string, Observation>();
 
   observe(offers: CatalogOffer[], readings: Map<string, Observation>) {
-    for (const { url } of offers) {
+    let updated = 0;
+    for (const { url, checkedAt } of offers) {
       const sample = readings.get(url);
       if (!sample || !Number.isSafeInteger(sample.priceGrosz) || sample.priceGrosz < 1 ||
-          sample.priceGrosz > 10_000_000 || !Number.isFinite(Date.parse(sample.checkedAt))) continue;
+          sample.priceGrosz > 10_000_000 || !offerSchema.shape.checkedAt.safeParse(sample.checkedAt).success) continue;
       const previous = this.#seen.get(url);
-      if (!previous || Date.parse(sample.checkedAt) > Date.parse(previous.checkedAt)) {
+      if (Date.parse(sample.checkedAt) > Date.parse(previous?.checkedAt ?? checkedAt)) {
         this.#seen.set(url, { priceGrosz: sample.priceGrosz, checkedAt: sample.checkedAt });
+        updated++;
       }
     }
+    return updated;
   }
 
   offers(item: CatalogItem): CatalogOffer[] {
@@ -105,6 +116,7 @@ export function publicProduct(id: string, prices: PriceBook): Product | undefine
     dealId: id + ':' + o.store, merchant: o.store, baseGrosz: o.priceGrosz,
     shippingGrosz: o.shippingGrosz ?? 0, totalGrosz: o.priceGrosz + (o.shippingGrosz ?? 0),
     deliveryDays: o.shippingGrosz === undefined ? 1 : 2, version: o.priceGrosz,
+    ...(o.imageUrl ? { imageUrl: o.imageUrl } : {}), ...(o.rating ? { rating: o.rating } : {}),
     url: o.url, checkedAt: o.checkedAt, fulfilment: o.shippingGrosz === undefined ? 'pickup' as const : 'shipping' as const,
   })).sort((a, b) => a.totalGrosz - b.totalGrosz || a.deliveryDays - b.deliveryDays);
   const state = item.offers[0]?.condition;
