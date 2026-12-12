@@ -7,7 +7,6 @@ export async function openExample(app: App, browser: Browser, screen: Screen, in
   const start = await observe(browser, 'state', () => app.open('/'));
   const cards = screen.getByTestId('cards');
   await cards.waitFor();
-  await screen.getByRole('button', 'Pomiń').click();
   expect(start.wallet.user).toBe('max');
   expect(start.receipts).toEqual([]);
   expect(start.events).toHaveLength(0);

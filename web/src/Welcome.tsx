@@ -80,6 +80,8 @@ export function Welcome({ guest, winter, draft, mode, operation, user, paused, p
             <path d="M5 22Q156 -2 442 13M172 18Q240 10 332 15" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
           </svg>
         </em></h1> : <h1 key={heading}>{heading}</h1>}
+        {mode === 'assist' && !guest && !typing && !submitted && !phase && !syncing && !error && !result &&
+          <p className="start-hint">Wpisz prezent albo wybierz osobę. Podpowiem, co może jej się spodobać.</p>}
         {searching ? <SearchProgress entries={trace?.entries} paused={paused} />
           : (phase || error || syncing) && <p key={line} role="status">{line}</p>}
       </div>

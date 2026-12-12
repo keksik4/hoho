@@ -20,7 +20,7 @@ import { Panorama } from './Panorama.tsx'
 import { Player } from './Player.tsx'
 import { Examples } from './Examples.tsx'
 import { PreferencesDialog } from './PreferencesDialog.tsx'
-import { defaults, isNewVisitor, readPreferences, storePreferences } from './preferences.ts'
+import { defaults, readPreferences, storePreferences } from './preferences.ts'
 import type { Preferences } from './preferences.ts'
 import { ProductPhoto } from './ProductPhoto.tsx'
 import { ProductStage } from './ProductStage.tsx'
@@ -70,7 +70,7 @@ export function App() {
   const [reset, setReset] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const [prefs, setPrefs] = useState<Preferences>(defaults)
-  const [setup, setSetup] = useState<'first' | 'editing' | undefined>(() => isNewVisitor() ? 'first' : undefined)
+  const [setup, setSetup] = useState<'editing' | undefined>()
   const [draft, setDraft] = useState('')
   const [people, setPeople] = useState<GiftPerson[]>([])
   const [previewing, setPreviewing] = useState(false)
@@ -110,8 +110,7 @@ export function App() {
   }
 
   function closeSettings() {
-    if (setup === 'first') saveSettings(prefs)
-    else setSetup(undefined)
+    setSetup(undefined)
   }
 
   function clearSelection() {
@@ -236,7 +235,7 @@ export function App() {
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     const target = shortcut(event)
-    if (!target || event.defaultPrevented || (!choosing && setup !== 'first' && document.querySelector('dialog[open]'))) return
+    if (!target || event.defaultPrevented || (!choosing && document.querySelector('dialog[open]'))) return
     event.preventDefault()
     startShow(target)
   })
@@ -444,7 +443,7 @@ export function App() {
           message={'Dla Ciebie, Olu! Zobacz ' + present.giftPlan.title + '.'}
           onDone={() => { setUnwrap(undefined); setWalletOpen(true) }} paused={paused} />
       </Modal>}
-      {setup && user && <PreferencesDialog winter={winter} first={setup === 'first'} user={user} value={prefs}
+      {setup && user && <PreferencesDialog winter={winter} first={false} user={user} value={prefs}
         close={closeSettings} save={saveSettings} paused={paused} />}
       {choosing && (
         <Modal title="Wybierz przykład" close={() => setChoosing(false)}>
