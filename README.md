@@ -2,11 +2,11 @@
 
 **Czy ten sam bilet można sprzedać drugi raz?** Na fikcyjnym festiwalu Neon Park Max kupuje wejściówkę i przekazuje ją Oli. Chwilę później ktoś oferuje stary zrzut biletu po niemiecku. Agent ma wyjaśnić ryzyko, zachowując prywatność nowej właścicielki. Saldo i uprawnienia zmieniają się w lokalnym rejestrze demonstracyjnym.
 
-**Status projektu** - plan i kontrakt v1. Poniższe zachowania są kryteriami odbioru. Wyniki wpisujemy dopiero po uruchomieniu produktu. [Zasady](https://builderbase.com/event/ho-ho-hack) · [Brief i ocena](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały v3](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources) · [Oddanie](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/hand-in)
+**Status projektu** - integracja API i interfejsu. Poniższe zachowania są kryteriami odbioru. Wyniki wpisujemy dopiero po uruchomieniu produktu. [Zasady](https://builderbase.com/event/ho-ho-hack) · [Brief i ocena](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały v3](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources) · [Oddanie](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/hand-in)
 
 ## Zacznij tutaj - dwa komputery
 
-**Czekamy na osobny sygnał startu na każdym komputerze.** [Zasady współpracy](AGENTS.md) · [Plan i odbiór](docs/PLAN.md) · [Umowa API](shared/contract.ts) · [Wspólny wątek #1](https://github.com/keksik4/hoho/issues/1)
+[Zasady współpracy](AGENTS.md) · [Plan i odbiór](docs/PLAN.md) · [Umowa API](shared/contract.ts) · [Wspólny wątek #1](https://github.com/keksik4/hoho/issues/1)
 
 | Kto | Zakres | Odbiór |
 | --- | --- | --- |
@@ -59,7 +59,14 @@ Użytkownik to fan i pracownik obsługi biletów. Potencjalny płatnik to organi
 
 **Pięć minut przy stoliku.** 120 s na produkt, 60 s na reguły, 90 s na testy na żywo i 30 s na własny scenariusz jurora. Na ekranie zawsze można wpisać własny tekst. Do finału przechodzą trzy zespoły.
 
-**Uruchomienie** - repo jest na etapie planu. A przy integracji wpisze zweryfikowane polecenia instalacji, startu, resetu i testów oraz wersje modeli. Wymagany Node 24.8+ i lokalny ANTHROPIC_API_KEY po stronie serwera. Klony nie zawierają sekretów.
+## Uruchomienie API
+
+Node 24.8+ z linii 24. W katalogu głównym uruchom `npm ci`, potem `npm start`. Serwer nasłuchuje na 127.0.0.1:3217 i tworzy lokalną bazę .encore/demo.sqlite. Każda przeglądarka dostaje własny zestaw danych przez GET /api/state. POST /api/reset z JSON `{}` odnawia wyłącznie bieżącą demonstrację. Wszystkie żądania POST wymagają application/json. Przeglądarka korzysta z względnego /api.
+
+Ustaw ANTHROPIC_API_KEY w środowisku serwera lub prywatnym pliku .env.local w katalogu głównym. Domyślny model to claude-haiku-5-5. Bez klucza działają portfel, zmiana osoby i reset. Agent zwraca wtedy 503. Nie kopiuj klucza do web/.
+
+- `npm run check` sprawdza typy. `npm test` uruchamia lokalne testy jednostkowe bez ruchu do dostawcy.
+- `npm run check:offers` wykonuje dwa rzeczywiste wywołania Claude przez lokalne API na osobnej bazie w pamięci. Sprawdza decyzję, zapis zdarzenia i niezmieniony portfel. To weryfikacja integracji przed testami konkursowymi.
 
 **Materiały do prywatnej weryfikacji przed ewentualnym zgłoszeniem** - 14 wymaganych pól i opcjonalne inne narzędzia. Drużyna, track, numer stolika, skład i prezenter. Nazwa, commit lub tag, modele, opis do trzech linii, problem, użytkownik, sposób testowania, publiczny GitHub z kodem i testami, link do nagrania do 2 min, tabela reguł z wynikami /5, obszary, koszt i czas. Deklaracje o własnym produkcie, syntetycznych danych, pracy zespołu, wcześniejszym kodzie i zgodzie na publikację. Ujawnij pochodzenie użytych komponentów i nagrań. Przed upublicznieniem sprawdź całą historię pod kątem sekretów i uprawnienia do materiałów.
 

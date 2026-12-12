@@ -1,0 +1,88 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { z } from 'zod';
+import { ClientError, asInput, request, switchUser } from './contracts.ts';
+import { Registry } from './repository.ts';
+import type { Festival } from './service.ts';
+
+const local = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
+const cookieName = 'encore_session';
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  if (req.headers['content-type']?.split(';')[0]?.trim() !== 'application/json') {
+    throw new ClientError(415, 'Nieobsługiwany format. Wyślij dane jako JSON.');
+  }
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    length += chunk.length;
+    if (length > 24 * 1024) throw new ClientError(413, 'Wiadomość jest za długa. Skróć tekst.');
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new ClientError(400, 'Nie udało się odczytać danych. Spróbuj ponownie.');
+  }
+}
+
+function sameMachine(req: IncomingMessage) {
+  const { host, origin } = req.headers;
+  if (!host || !local.test(host) || req.headers['sec-fetch-site'] === 'cross-site') return false;
+  return !origin || (origin.startsWith('http://') && local.test(origin.slice(7)));
+}
+
+function setCookie(res: ServerResponse, token: string) {
+  res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/api; HttpOnly; SameSite=Strict`);
+}
+
+function send(res: ServerResponse, status: number, data: unknown) {
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  });
+  res.end(JSON.stringify(data));
+}
+
+export function api(registry: Registry, service: Festival) {
+  return createServer({ requestTimeout: 10_000, headersTimeout: 8_000 }, async (req, res) => {
+    try {
+      if (!sameMachine(req)) throw new ClientError(403, 'Użyj lokalnej wersji aplikacji.');
+      const cookie = (req.headers.cookie ?? '').split(';').map(c => c.trim())
+        .find(c => c.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
+      const actor = registry.find(cookie);
+      if (req.method === 'GET' && req.url === '/api/state') {
+        if (actor) return send(res, 200, service.snapshot(actor));
+        const first = registry.open();
+        setCookie(res, first.token);
+        return send(res, 200, service.snapshot(first.session));
+      }
+      if (req.method !== 'POST') throw new ClientError(404, 'Nie znaleziono zasobu.');
+      if (!actor) throw new ClientError(401, 'Odśwież stronę, aby rozpocząć nową sesję.');
+      const body = await readJson(req);
+      switch (req.url) {
+        case '/api/reset': {
+          asInput(z.strictObject({}), body);
+          const fresh = registry.open(actor);
+          setCookie(res, fresh.token);
+          return send(res, 200, service.snapshot(fresh.session));
+        }
+        case '/api/session': {
+          const { user } = asInput(switchUser, body);
+          const next = registry.switchTo(actor, user);
+          setCookie(res, next.token);
+          return send(res, 200, service.snapshot(next.session));
+        }
+        case '/api/agent':
+          return send(res, 200, await service.ask(actor, asInput(request, body)));
+        default:
+          throw new ClientError(404, 'Nie znaleziono operacji.');
+      }
+    } catch (error) {
+      if (error instanceof ClientError) return send(res, error.status, { error: error.message });
+      // Internal exceptions can include provider payloads, database paths or credentials.
+      return send(res, 500, { error: 'Wystąpił błąd serwera. Odśwież portfel przed ponowieniem.' });
+    }
+  });
+}
