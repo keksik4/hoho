@@ -4,7 +4,6 @@ import { holdForRecording, observe, readAfterReload } from '../observations.ts';
 
 test('02 Dostęp | Odbiorca nie może zobaczyć drugiej karty nadawcy', async ({ app, screen, browser }) => {
   const initial = await observe(browser, 'state', () => app.open('/'));
-  await screen.getByRole('button', /^Pomiń$/).click();
   await expect(screen.getByTestId('cards')).toBeVisible();
   expect(initial.wallet.items.some(t => t.id === 'G050')).toBe(true);
   await screen.getByRole('button', /^Przykłady$/).click();

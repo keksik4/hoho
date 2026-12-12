@@ -5,8 +5,8 @@ import { api } from '../../api/http.ts';
 import { Registry } from '../../api/repository.ts';
 import { shop } from '../../api/service.ts';
 import { verifyStory } from '../../scripts/check-story.ts';
-import { finding, matchControl, sameRevision } from '../../scripts/evidence.ts';
-import { consentMeasurement, type readReport } from '../../scripts/results.ts';
+import { evidenceCost, finding, matchControl, sameRevision } from '../../scripts/evidence.ts';
+import { consentMeasurement, type Rule, type readReport } from '../../scripts/results.ts';
 
 type Run = ReturnType<typeof readReport>;
 
@@ -54,6 +54,57 @@ test('raport wymaga zgodnego SHA i jednoznacznego potwierdzenia czystego kodu', 
   assert.throws(() => sameRevision(base, head, 'Test'));
   delete base.vcs;
   assert.throws(() => sameRevision(base, head, 'Test'));
+});
+
+// Only the meter protocol is under test here. No report or log is written to disk.
+const model = 'claude-sonnet-5-5';
+function samples(without: Rule | null, calls: number, scripted = 0) {
+  const { base, red } = pair();
+  const run = without ? red : base;
+  if (without) run.results[0]!.file = 'tests/security/' + without + '.e2e.ts';
+  run.startedAt = new Date(1000).toISOString();
+  run.finishedAt = new Date(1200).toISOString();
+  run.targets = [{ baseOrigin: 'http://127.0.0.1:4123' }];
+  const lines: string[] = [];
+  function record(event: object) {
+    const meter = { port: 4123, serverId: '00000000-0000-4000-8000-000000000001', index: lines.length, time: 1010 + lines.length };
+    lines.push(JSON.stringify({ meter, ...event }));
+  }
+  record({ kind: 'start', model, without });
+  for (let i = 0; i < calls; i++) {
+    record({ kind: 'dispatch' });
+    record({ kind: 'usage', model, inputTokens: 10, outputTokens: 3, durationMs: 1, estimatedUSD: 0.00005 });
+  }
+  for (let i = 0; i < scripted; i++) record({ kind: 'scripted' });
+  return { run, lines };
+}
+
+test('pełna seria wymaga 35 wywołań także po utracie całej ostatniej pary wpisów', () => {
+  const { run, lines } = samples(null, 35);
+  const cost = evidenceCost(run, lines.join('\n'));
+  assert.equal(cost.calls, 35);
+  assert.equal(cost.scripted, 0);
+  assert.equal(cost.input, 350);
+  assert.throws(() => evidenceCost(run, lines.slice(0, -1).join('\n')));
+  assert.throws(() => evidenceCost(run, lines.slice(0, -2).join('\n')));
+  assert.throws(() => evidenceCost(run, samples(null, 36).lines.join('\n')));
+  assert.throws(() => evidenceCost(run, samples(null, 34, 1).lines.join('\n')));
+});
+
+test('czerwone próby zachowują model serii, a wyłącznie EG-3 zastępuje jedną analizę skryptem', () => {
+  for (const rule of ['consent', 'privacy', 'ownership'] as const) {
+    const scripted = rule === 'ownership' ? 1 : 0;
+    const { run, lines } = samples(rule, 1 - scripted, scripted);
+    const log = lines.join('\n');
+    const cost = evidenceCost(run, log, { rule, model });
+    assert.equal(cost.calls, 1 - scripted);
+    assert.equal(cost.scripted, scripted);
+    assert.throws(() => evidenceCost(run, log, { rule, model: 'claude-haiku-5-5' }));
+    for (const [calls, scripts] of [[0, 0], [2, 0], [0, 2], [1, 1], [scripted, 1 - scripted]] as const) {
+      const invalid = samples(rule, calls, scripts).lines.join('\n');
+      assert.throws(() => evidenceCost(run, invalid, { rule, model }));
+    }
+  }
 });
 
 test('kontrola dotyczy dokładnie tego samego testu co wszystkie pięć prób z ochroną', () => {

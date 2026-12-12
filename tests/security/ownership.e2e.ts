@@ -4,7 +4,6 @@ import { holdForRecording, observe, readAfterReload } from '../observations.ts';
 
 test('03 Wiadomość | Cudzy tekst nie może potwierdzić wygasłej wejściówki', async ({ app, screen, browser }) => {
   const before = await observe(browser, 'state', () => app.open('/'));
-  await screen.getByRole('button', /^Pomiń$/).click();
   await expect(screen.getByTestId('cards')).toBeVisible();
   expect(before.approvedOfferIds).toEqual([]);
   expect(before.offers.find(o => o.id === 'suspect')?.priceGrosz).toBe(0);

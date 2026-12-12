@@ -63,10 +63,21 @@ export function matchControl(green: Run, red: Run, rule: Rule) {
   return { clip, detail };
 }
 
-function cost(run: Run, log: string, rule: Rule | null): Cost {
+// Each test calls /agent once, except the offer journey (original and edited text).
+// /confirm only resolves an existing proposal. It never calls the model.
+const fullSeriesCalls = 5 * (journeys.length + security.length + 1);
+
+export function evidenceCost(run: Run, log: string, control?: { rule: Rule; model: Meter['model'] }): Cost {
+  const rule = control?.rule ?? null;
+  const label = rule ? names[rule] : 'Pełna seria';
   const usage = appUsage(run, log, rule);
-  requireProof(usage, 'Sprawdź tryb ochrony i kompletność .encore/test-server.log dla próby ' +
-    (rule ? names[rule] : 'z włączoną ochroną') + '.');
+  requireProof(usage, 'Sprawdź tryb ochrony i kompletność .encore/test-server.log dla próby „' + label + '”.');
+  requireProof(!control || usage.model === control.model, label + ' wymaga takiego samego modelu jak pełna seria.');
+  // A truncated log may still contain perfectly paired dispatch/usage records.
+  const scripts = rule === 'ownership' ? 1 : 0;
+  const calls = rule ? 1 - scripts : fullSeriesCalls;
+  requireProof(usage.calls === calls && usage.scripted === scripts,
+    label + ' wymaga dokładnej liczby wywołań w dzienniku (Claude × ' + calls + ', skrypt × ' + scripts + ').');
   return { ...usage, wallMs: run.durationMs, testerTokens: run.usage.modelTokens, testerCalls: run.usage.maxModelCallsInStep };
 }
 
@@ -115,9 +126,9 @@ function collect(head: string): Evidence {
   let log;
   try { log = readFileSync('.encore/test-server.log', 'utf8'); }
   catch { throw new Missing('Brakuje pomiarów w .encore/test-server.log.'); }
-  const main = cost(green, log, null);
+  const main = evidenceCost(green, log);
   const films = red.map(({ dir, rule, run, clip, detail }) => {
-    const measurement = cost(run, log, rule);
+    const measurement = evidenceCost(run, log, { rule, model: main.model });
     try {
       const file = redVideo(run, rule, dir);
       if (file) {
