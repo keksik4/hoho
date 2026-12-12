@@ -1,10 +1,7 @@
 .radio {
-  position: absolute;
-  bottom: 3%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(91%, 648px);
-  padding: 18px 22px;
+  position: relative;
+  width: 100%;
+  padding: 15px 17px;
   border-radius: 27px;
   background: #101a39f7;
   border: 2px solid #fff9;
@@ -57,13 +54,11 @@
 @keyframes pulse { from { box-shadow: 0 0 0 0 #ffffffe0 } to { box-shadow: 0 0 0 10px #fff0 } }
 @keyframes beat { to { transform: scaleY(.4) } }
 @media (min-width:951px) and (max-height: 800px) {
-  .radio { padding: 12px 19px; bottom: 2.5% }
+  .radio { padding: 12px 15px }
   .speech { margin: 6px 0 }
 }
 @media (max-width:950px) {
-  .world:has(.radio) { height: auto; padding-top: clamp(263px,52vw,365px); margin-bottom: 30px }
-  .world:has(.radio) .art { bottom: auto; top: 0; height: clamp(350px,73vw,518px) }
-  .radio { position: relative; bottom: auto; width: var(--desk); padding: 15px; margin-bottom: 14px }
+  .radio { padding: 15px }
   .radio-title { font-size: 13px }
   .radio-title span { font-size: 12px }
   .speech { align-items: flex-start; gap: 12px }

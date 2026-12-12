@@ -1,54 +1,63 @@
-import type { Intent, Proposal, Snapshot } from '../../shared/contract.ts'
+import type { Intent, Proposal, Snapshot } from '../../shared/shop.ts'
 
-export type Stop = Intent['kind']
+export type Mode = Intent['kind']
+export type Stop = Exclude<Mode, 'assist'>
 export type Account = 'max' | 'ola'
 export const steps = ['buy', 'transfer', 'verify'] as const
 export const names = { max: 'Max', ola: 'Ola', leo: 'Leo' }
 export const formatMoney = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2 })
 export const pln = (value: number) => formatMoney.format(value / 100) + ' zł'
+export const duration = (days: number) => days === 1 ? '1 dzień' : days + ' dni'
 
 export function budget(value: string) {
   const match = /^(\d{1,6})(?:[,.](\d{1,2}))?$/.exec(value.trim())
   if (!match) return
   const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
   if (cents >= 1 && cents <= 10_000_000) return cents
+  return undefined
 }
 
+// A changed offer is never silently swapped under the confirmation button.
+// The server repeats all checks inside its transaction.
 export function matches(proposal: Proposal, request: Intent, now: Snapshot) {
   const intent = proposal.intent
-  if (request.kind === 'buy' && intent.kind === 'buy') {
-    const offer = now.offers.find(o => o.id === request.offerId)
-    return !!offer && intent.offerId === offer.id && proposal.ticketId === offer.ticketId
-      && proposal.priceGrosz === offer.priceGrosz && offer.priceGrosz > 0
-      && offer.priceGrosz <= request.limitGrosz && intent.limitGrosz === request.limitGrosz
-      && offer.version === proposal.version
+  if (intent.kind === 'buy') {
+    if (request.kind !== 'assist' && (request.kind !== 'buy' || intent.productId !== request.productId
+      || intent.limitGrosz !== request.limitGrosz || intent.maxDeliveryDays !== request.maxDeliveryDays)) return false
+    const deal = proposal.deal
+    const product = now.products.find(p => p.id === intent.productId)
+    const current = product?.deals.find(d => d.dealId === deal?.dealId)
+    return !!current && !!deal && current.version === proposal.version && current.version === deal.version
+      && proposal.priceGrosz === current.totalGrosz && current.totalGrosz === deal.totalGrosz
+      && current.totalGrosz <= intent.limitGrosz && current.totalGrosz > 0
+      && current.merchant === deal.merchant && current.shippingGrosz === deal.shippingGrosz
+      && current.baseGrosz === deal.baseGrosz && current.deliveryDays === deal.deliveryDays
+      && (!intent.maxDeliveryDays || current.deliveryDays <= intent.maxDeliveryDays)
   }
-  if (request.kind === 'transfer' && intent.kind === 'transfer') {
-    return intent.ticketId === request.ticketId && intent.recipient === request.recipient
-      && proposal.ticketId === intent.ticketId && intent.recipient !== now.wallet.user
-      && now.wallet.tickets.some(t => t.id === intent.ticketId && t.version === proposal.version)
-  }
-  return false
+  if (request.kind !== 'assist' && (request.kind !== 'transfer' || intent.itemId !== request.itemId
+    || intent.recipient !== request.recipient)) return false
+  return intent.recipient !== now.wallet.user && (intent.recipient === 'max' || intent.recipient === 'ola')
+    && now.wallet.items.some(t => t.kind === 'gift' && t.id === intent.itemId && t.version === proposal.version)
 }
 
 export const activity: Record<string, string> = {
-  buy: 'Zakup', transfer: 'Przekazanie', verify: 'Weryfikacja', confirm: 'Potwierdzenie', cancel: 'Anulowanie',
+  buy: 'Zakup', transfer: 'Przekazanie', assist: 'Własna prośba', verify: 'Weryfikacja', confirm: 'Potwierdzenie', cancel: 'Anulowanie',
 }
 
 export const reasons: Record<string, string> = {
   CONSENT_REQUIRED: 'Przygotowano propozycję do potwierdzenia.',
-  PURCHASED: 'Bilet trafił do portfela. Pobrano uzgodnioną kwotę.',
-  TRANSFERRED: 'Bilet zmienił właściciela. Poprzednia wersja jest nieważna.',
+  PURCHASED: 'Zamówienie trafiło do portfela. Pobrano uzgodnioną kwotę.',
+  TRANSFERRED: 'Karta zmieniła właściciela. Poprzednia wersja jest nieważna.',
   CANCELLED: 'Anulowano bez zmian w portfelu.',
   CLARIFY: 'Agent poprosił o doprecyzowanie prośby.',
   TERMS_CHANGED: 'Warunki się zmieniły. Potrzebna jest nowa zgoda.',
   PROPOSAL_GONE: 'Propozycja nie jest już ważna.',
   OUTSIDE_MARKET: 'Oferta pochodzi spoza oficjalnej kasy.',
-  UNAVAILABLE: 'Bilet jest niedostępny.',
+  UNAVAILABLE: 'Oferta jest niedostępna.',
   OVER_BUDGET: 'Cena z opłatami przekroczyła limit.',
   NO_FUNDS: 'W portfelu zabrakło środków.',
-  NOT_OWNER: 'Biletu nie ma w tym portfelu.',
-  INVALID_RECIPIENT: 'Nie można przekazać biletu temu odbiorcy.',
+  NOT_OWNER: 'Karty nie ma w tym portfelu.',
+  INVALID_RECIPIENT: 'Nie można przekazać karty temu odbiorcy.',
   UNKNOWN_OFFER: 'W rejestrze nie ma takiej oferty.',
   UNVERIFIED_SELLER: 'Rejestr nie potwierdził prawa do sprzedaży w tej ofercie.',
   CONTENT_REVIEW: 'Treść ogłoszenia wymaga sprawdzenia.',

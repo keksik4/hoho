@@ -39,7 +39,7 @@ export type Snapshot = {
   approvedOfferIds?: string[];
 };
 
-export type Purchase = { kind: 'buy'; productId: string; limitGrosz: number; maxDeliveryDays?: number };
+export type Purchase = { kind: 'buy'; productId: string; limitGrosz: number; maxDeliveryDays?: number | undefined };
 export type Transfer = { kind: 'transfer'; itemId: string; recipient: Person };
 export type Intent = Purchase | Transfer
   | { kind: 'verify'; offerId: string; text: string }

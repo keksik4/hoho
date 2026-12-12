@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { AlertCircle, BadgeCheck, CheckCircle2, ChevronDown, CircleHelp, CircleX, Info, LoaderCircle, RotateCw, ShieldX, X } from 'lucide-react'
-import type { Check, Result } from '../../shared/contract.ts'
+import type { Check, Result } from '../../shared/shop.ts'
 import { still } from './glass/controls.tsx'
 
 export const decisions = {
@@ -29,8 +29,12 @@ export function Issue({ message, retry, refresh }: { message: string; retry?: ()
 }
 
 const titles: Record<string, string> = {
-  PURCHASED: 'Bilet jest Twój!',
-  TRANSFERRED: 'Bilet przekazany!',
+  PURCHASED: 'Zamówienie przyjęte',
+  TRANSFERRED: 'Karta przekazana',
+  TERMS_CHANGED: 'Zakup zatrzymany. Cena się zmieniła',
+  OVER_BUDGET: 'Cena przekracza limit',
+  NO_FUNDS: 'Brakuje środków na zakup',
+  CLARIFY: 'Uzupełnij prośbę',
   UNVERIFIED_SELLER: 'Nie kupuj tego biletu',
   REGISTRY_MATCH: 'Oferta potwierdzona',
   CONTENT_REVIEW: 'Potrzeba więcej informacji',
@@ -72,13 +76,29 @@ export function Proof({ items }: { items?: Check[] }) {
   )
 }
 
-export function Outcome({ result }: { result: Result }) {
+export function MarkedText({ result, text }: { result: Result; text: string }) {
+  const marks = result.highlights ?? []
+  if (!marks.length || marks.some((part, i) => part.end > text.length || part.start < (marks[i - 1]?.end ?? 0))) return null
+  return (
+    <figure className="marked">
+      <blockquote>{marks.map((mark, i) => (
+        <span key={mark.start}>{text.slice(marks[i - 1]?.end ?? 0, mark.start)}
+          <mark title={mark.label}>{text.slice(mark.start, mark.end)}</mark>
+        </span>
+      ))}{text.slice(marks.at(-1)?.end)}</blockquote>
+      <figcaption>{[...new Set(marks.map(h => h.label))].join(' · ')}</figcaption>
+    </figure>
+  )
+}
+
+export function Outcome({ result, text }: { result: Result; text?: string }) {
   const neutral = result.evidence.reason === 'CANCELLED'
   const { icon: Icon, label } = neutral ? { icon: Info, label: 'Anulowano' } : decisions[result.decision]
   const checks = result.checks ?? result.evidence.checks ?? []
   const blockers = checks.filter(check => check.status === 'block' && check.source === 'registry')
   const other = checks.filter(check => !blockers.includes(check))
-  const signals = result.signals.filter(s => !checks.some(c => s === c.label + ': ' + c.value))
+  const signals = result.signals.filter(s => !checks.some(c => s === c.label + ': ' + c.value)
+    && !result.highlights?.some(mark => text && mark.label === s))
   const section = useRef<HTMLElement>(null)
   useEffect(() => {
     const node = section.current
@@ -92,8 +112,9 @@ export function Outcome({ result }: { result: Result }) {
     <section ref={section} className={'outcome ' + (neutral ? 'neutral' : result.decision)}
       aria-label="Decyzja" data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
       <h3><Icon />{titles[result.evidence.reason] || label}</h3>
-      <Checks items={blockers} />
       <p>{result.explanation}</p>
+      {text && <MarkedText result={result} text={text} />}
+      <Checks items={blockers} />
       {signals.length > 0 && <ul>{signals.map((s, i) => <li key={i}>{s}</li>)}</ul>}
       <Proof items={other} />
       <div className="fine">

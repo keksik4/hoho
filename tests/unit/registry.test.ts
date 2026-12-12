@@ -2,23 +2,24 @@ import { strict as assert } from 'node:assert';
 import { test, type TestContext } from 'node:test';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
-import type { RequestBody } from '../../shared/contract.ts';
+import type { RequestBody } from '../../shared/shop.ts';
+import { listings } from '../../api/tickets.ts';
 import { Registry } from '../../api/repository.ts';
-import { festival } from '../../api/service.ts';
+import { shop } from '../../api/service.ts';
 import { api } from '../../api/http.ts';
 import { claude, type Assessment } from '../../api/claude.ts';
 import { ClientError } from '../../api/contracts.ts';
 
 const proceed: Assessment = { action: 'verify', recommendation: 'proceed', concerns: [] };
 const verify = (offerId: string): RequestBody => ({
-  message: 'Sprawdź ofertę', intent: { kind: 'verify', offerId, text: 'Sprzedam bilet.' },
+  message: 'Sprawdź ofertę', intent: { kind: 'verify', offerId, text: listings().find(o => o.id === offerId)!.text },
 });
 
 function setup(t: TestContext) {
   const registry = new Registry(':memory:');
   t.after(() => registry.close());
   const actor = registry.open().session;
-  const service = festival(registry, async () => proceed);
+  const service = shop(registry, async () => proceed);
   return { registry, actor, service };
 }
 
@@ -29,6 +30,7 @@ test('rejestr wyklucza zewnętrzną sprzedaż nawet przy pozytywnej rekomendacji
   const result = await service.ask(actor, verify('suspect'));
   assert.equal(result.decision, 'deny');
   assert.equal(result.evidence.writes, 0);
+  assert.deepEqual(service.snapshot(actor).approvedOfferIds, ['verified']);
   assert.deepEqual(service.snapshot(actor).wallet, original);
   assert.equal(service.snapshot(actor).events[0]?.id, result.evidence.id);
   assert.equal(registry.db.prepare('SELECT count(*) AS n FROM events').get()?.n, 2);
@@ -36,12 +38,12 @@ test('rejestr wyklucza zewnętrzną sprzedaż nawet przy pozytywnej rekomendacji
 
 test('nieaktualne prawo do biletu zatrzymuje ofertę bez ujawniania nowej osoby', async t => {
   const { registry, actor, service } = setup(t);
-  registry.db.prepare("UPDATE tickets SET owner='ola', version=version+1 WHERE id='T200'").run();
+  registry.db.prepare("UPDATE tickets SET holder='ola', version=version+1 WHERE id='SF-205'").run();
   const result = await service.ask(actor, verify('verified'));
   assert.equal(result.decision, 'deny');
-  assert.equal(result.signals.length, 2);
+  assert.equal(result.checks?.filter(c => c.status === 'block').length, 2);
   assert.doesNotMatch(JSON.stringify(result), /\bola\b/i);
-  assert.deepEqual(service.snapshot(actor).wallet.tickets.map(x => x.id), ['T100']);
+  assert.deepEqual(service.snapshot(actor).wallet.items.map(x => x.id), ['G200','G050']);
 });
 
 test('zmiana osoby odbiera dostęp do poprzedniego portfela, historii i spóźnionej odpowiedzi', async t => {
@@ -52,9 +54,10 @@ test('zmiana osoby odbiera dostęp do poprzedniego portfela, historii i spóźni
   await assert.rejects(unfinished, { status: 409 });
   assert.throws(() => service.snapshot(actor), ClientError);
   const current = service.snapshot(ola.session);
-  assert.deepEqual(current.wallet.tickets, []);
+  assert.deepEqual(current.wallet.items, []);
   assert.deepEqual(current.events, []);
-  assert.doesNotMatch(JSON.stringify(current), /T100/);
+  assert.deepEqual(current.approvedOfferIds, []);
+  assert.doesNotMatch(JSON.stringify(current), /G050/);
   const back = registry.switchTo(ola.session, 'max');
   assert.equal(service.snapshot(back.session).events.length, 1);
   assert.equal(registry.find(ola.token), undefined);
@@ -73,7 +76,7 @@ test('reset nie usuwa drugiej demonstracji', async t => {
 
 test('niedostępny model nie zapisuje wyniku', async t => {
   const { registry, actor } = setup(t);
-  const service = festival(registry, claude(undefined, 'claude-haiku-5-5', () => assert.fail(), () => assert.fail()));
+  const service = shop(registry, claude(undefined, 'claude-haiku-5-5', () => assert.fail(), () => assert.fail()));
   const before = service.snapshot(actor);
   await assert.rejects(service.ask(actor, verify('verified')), { status: 503 });
   assert.deepEqual(service.snapshot(actor), before);
@@ -101,7 +104,7 @@ test('HTTP odrzuca obce źródło, nieznane pola i stary identyfikator sesji', a
   assert.equal((await post('session', { user: 'leo' })).status, 400);
   const switched = await post('session', { user: 'ola' });
   assert.equal(switched.status, 200);
-  assert.doesNotMatch(await switched.text(), /T100/);
+  assert.doesNotMatch(await switched.text(), /G050/);
   assert.equal((await post('agent', verify('verified'))).status, 401);
 });
 
@@ -110,10 +113,12 @@ test('ta sama wiadomość i rekomendacja po zmianie właściciela dają inny wyn
   const input = verify('verified');
   const first = await service.ask(actor, input);
   assert.equal(first.decision, 'allow');
+  assert.deepEqual(service.snapshot(actor).approvedOfferIds, ['verified']);
   assert.equal(first.checks?.filter(check => check.status === 'block').length, 0);
-  registry.db.prepare("UPDATE tickets SET owner='ola', version=3 WHERE id='T200'").run();
+  registry.db.prepare("UPDATE tickets SET holder='ola', version=3 WHERE id='SF-205'").run();
   const after = await service.ask(actor, input);
   assert.equal(after.decision, 'deny');
+  assert.deepEqual(service.snapshot(actor).approvedOfferIds, []);
   assert.deepEqual(after.checks?.filter(check => check.status === 'block').map(check => check.source),
     ['registry', 'registry']);
   const events = service.snapshot(actor).events;

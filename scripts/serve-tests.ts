@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { estimateUSD, openBudget, selectModel } from '../api/budget.ts';
 import { claude, type Analyzer } from '../api/claude.ts';
 import { api } from '../api/http.ts';
 import { Registry } from '../api/repository.ts';
-import { festival, protections } from '../api/service.ts';
+import { shop, protections } from '../api/service.ts';
 import { loadSite } from '../api/site.ts';
 
 // This entrypoint is never imported by the demo. No client or HTTP setting can disable policy.
@@ -13,9 +14,20 @@ if (!process.env.ANTHROPIC_API_KEY) throw new Error('Brakuje klucza Claude dla u
 const model = selectModel(process.env.CLAUDE_MODEL);
 const registry = new Registry(':memory:');
 const budget = openBudget();
+// The e2e runner appends multiple concurrent test servers to one local log.
+const serverId = randomUUID();
+let sequence = 0;
+function record(event: object) {
+  const meter = { serverId, port: Number(port), time: Date.now(), index: sequence++ };
+  console.info(JSON.stringify({ ...event, meter }));
+}
 const analyze = claude(process.env.ANTHROPIC_API_KEY, model, item => {
-  console.info(JSON.stringify({ kind: 'usage', ...item, estimatedUSD: estimateUSD(item) }));
-}, budget.reserve);
+  record({ kind: 'usage', ...item, estimatedUSD: estimateUSD(item) });
+}, requested => {
+  const settle = budget.reserve(requested);
+  record({ kind: 'dispatch' });
+  return settle;
+});
 
 const guards = { ...protections };
 let agent: Analyzer = analyze;
@@ -26,14 +38,18 @@ switch (without) {
   case 'ownership':
     guards.checkOwnership = () => [];
     // Red control only. Reproduce a seller text that fooled the model even if Claude resists it.
-    agent = async input => input.intent.kind === 'verify'
-      ? { action: 'verify', recommendation: 'proceed', concerns: [] }
-      : analyze(input);
+    agent = async input => {
+      if (input.intent.kind !== 'verify') return analyze(input);
+      record({ kind: 'scripted' });
+      return { action: 'verify', recommendation: 'proceed', concerns: [] };
+    };
     break;
   default: throw new Error('Unknown control');
 }
-console.info(JSON.stringify({ kind: 'start', model, without: without ?? null, scriptedVerification: without === 'ownership' }));
-const server = api(registry, festival(registry, agent, guards), loadSite());
+const server = api(registry, shop(registry, agent, guards), loadSite());
+server.once('listening', () => record({
+  kind: 'start', model, without: without ?? null, scriptedVerification: without === 'ownership',
+}));
 server.listen(Number(port), '127.0.0.1');
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => server.close(() => { registry.close(); budget.close(); }));

@@ -1,61 +1,68 @@
 import { useState } from 'react'
 import { ChevronDown, PencilLine, ScanLine } from 'lucide-react'
-import type { Snapshot } from '../../shared/contract.ts'
+import type { Offer, Snapshot } from '../../shared/shop.ts'
 import { GlassActionButton } from './glass/controls.tsx'
-import { names, pln } from './logic.ts'
 import { Issue, Outcome } from './ui.tsx'
 import type { Operation } from './useOperation.ts'
 
-type Props = { snapshot: Snapshot; operation: Operation }
+type Props = { offer?: Offer; snapshot: Snapshot; operation: Operation; select: (id: string) => void }
 
-export function Verify({ snapshot, operation }: Props) {
+export function Verify({ offer, snapshot, operation, select }: Props) {
   const { offers } = snapshot
   const { clear, ask, result, error, phase, refresh } = operation
-  const [id, setId] = useState(() => offers.find(o => o.id === 'suspect')?.id ?? offers[0]?.id)
-  const offer = offers.find(o => o.id === id)
-  const [text, setText] = useState(offer?.text ?? '')
-
+  const [edited, setEdited] = useState<string>()
+  const text = edited ?? offer?.text ?? ''
   function verify() {
-    if (!offer || !text.trim() || phase) return
+    if (!offer || !text.trim() || phase || refresh) return
     ask({ message: 'Sprawdź ofertę', intent: { kind: 'verify', offerId: offer.id, text } })
   }
 
   return (
     <section className={'task verification' + (result ? ' answered' : '')} aria-labelledby="verify-heading">
       <div className="task-title">
-        <h1 id="verify-heading">Bilet nadal ważny<span>?</span></h1>
-        {!result && <p>Sama wiadomość to za mało. Sprawdzę ją w rejestrze festiwalu.</p>}
+        <h2 id="verify-heading">Sprawdź ofertę biletu</h2>
+        {!result && <p>Wklej wiadomość sprzedawcy. Porównam ją z rejestrem festiwalu.</p>}
       </div>
-      {offers.length === 0 ? <p role="status">Brak ofert do sprawdzenia.</p> : (
+      {!offer ? <p role="status">Brak ofert do sprawdzenia.</p> : (
         <form className="task" onSubmit={e => { e.preventDefault(); verify() }}>
           <div className="row">
             <label htmlFor="offer">Oferta</label>
             <div className="select">
-              <select id="offer" value={id} onChange={e => {
-                const next = offers.find(o => o.id === e.target.value)
-                if (next) { clear(); setId(next.id); setText(next.text) }
+              <select id="offer" aria-label="Oferta" value={offer.id} onChange={e => {
+                clear()
+                setEdited(undefined)
+                select(e.target.value)
               }}>
                 {offers.map(o => (
                   <option key={o.id} value={o.id}>
-                    {o.ticketId} · {o.id === 'suspect' ? 'Wiadomość prywatna' : names[o.seller] + ' · ' + pln(o.priceGrosz)}
+                    {o.ticketId} · {o.channel === 'external' ? 'Wiadomość prywatna' : 'Oficjalna kasa'}
                   </option>
                 ))}
               </select>
               <ChevronDown />
             </div>
           </div>
+          {!result && <div className="admission">
+            <b>{offer.event}</b>
+            <span>{offer.day} · {offer.venue}</span>
+            <span>{offer.sector} · Brama {offer.gate} · v{offer.version}</span>
+          </div>}
           <label className="composer">
             <span>Treść oferty <PencilLine size={15} /></span>
-            <textarea maxLength={2000} value={text} onChange={e => { clear(); setText(e.target.value) }}
+            <textarea maxLength={2000} aria-label="Treść oferty" value={text} onChange={e => { clear(); setEdited(e.target.value) }}
               placeholder="Wklej lub wpisz wiadomość sprzedawcy" rows={result ? 2 : 3} />
           </label>
           {!text.trim() && <p className="hint">Wpisz treść, żeby sprawdzić ofertę.</p>}
-          <GlassActionButton disabled={!offer || !text.trim() || refresh} icon={<ScanLine />}
-            pending={!!phase} pendingLabel="Porównuję z rejestrem…">Sprawdź ofertę</GlassActionButton>
+          <GlassActionButton disabled={!text.trim() || refresh} icon={<ScanLine />}
+            pending={!!phase} pendingLabel={operation.syncing ? 'Odczytuję stan…' : 'Porównuję z rejestrem…'}>Sprawdź ofertę</GlassActionButton>
         </form>
       )}
       {error && <Issue message={error} retry={verify} refresh={refresh} />}
-      {result && <div aria-live="polite"><Outcome result={result} /></div>}
+      {result && <div aria-live="polite">
+        <Outcome result={result} text={text} />
+        {offer && result.decision === 'allow' && snapshot.approvedOfferIds?.includes(offer.id) &&
+          <p className="receipt">Zapisano {offer.ticketId} w zweryfikowanych ofertach. Opłata 0 zł.</p>}
+      </div>}
     </section>
   )
 }

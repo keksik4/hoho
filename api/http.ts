@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { z } from 'zod';
 import { ClientError, asInput, request, switchUser, confirmation } from './contracts.ts';
 import { Registry } from './repository.ts';
-import type { Festival } from './service.ts';
+import type { Shop } from './service.ts';
 import type { Site } from './site.ts';
 
 const local = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
@@ -46,7 +46,7 @@ function send(res: ServerResponse, status: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
-export function api(registry: Registry, service: Festival, site?: Site) {
+export function api(registry: Registry, service: Shop, site?: Site) {
   return createServer({ requestTimeout: 10_000, headersTimeout: 8_000 }, async (req, res) => {
     try {
       if (!sameMachine(req)) throw new ClientError(403, 'Użyj lokalnej wersji aplikacji.');
@@ -54,6 +54,21 @@ export function api(registry: Registry, service: Festival, site?: Site) {
       const cookie = (req.headers.cookie ?? '').split(';').map(c => c.trim())
         .find(c => c.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
       const actor = registry.find(cookie);
+      if (req.method === 'GET' && req.url === '/api/trace') {
+        // HTTP 204 tells EventSource to stop reconnecting with an invalidated session.
+        if (!actor) return res.writeHead(204).end();
+        res.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store, no-transform',
+          'x-content-type-options': 'nosniff', 'x-accel-buffering': 'no',
+        });
+        res.write(': connected\n\n');
+        const unsubscribe = service.traces.watch(actor, {
+          send: step => { if (!res.write('data: ' + JSON.stringify(step) + '\n\n')) res.end(); },
+          close: () => { res.end(); },
+        });
+        res.once('close', unsubscribe);
+        return;
+      }
       if (req.method === 'GET' && req.url === '/api/state') {
         if (actor) return send(res, 200, service.snapshot(actor));
         const first = registry.open();
@@ -67,22 +82,29 @@ export function api(registry: Registry, service: Festival, site?: Site) {
         case '/api/reset': {
           asInput(z.strictObject({}), body);
           const fresh = registry.open(actor);
+          service.traces.disconnect(actor);
           setCookie(res, fresh.token);
           return send(res, 200, service.snapshot(fresh.session));
         }
         case '/api/session': {
           const { user } = asInput(switchUser, body);
           const next = registry.switchTo(actor, user);
+          service.traces.disconnect(actor);
           setCookie(res, next.token);
           return send(res, 200, service.snapshot(next.session));
         }
+        case '/api/market':
+          return send(res, 200, service.reprice(actor, asInput(confirmation, body).proposalId));
         case '/api/confirm':
         case '/api/cancel': {
           const { proposalId } = asInput(confirmation, body);
           return send(res, 200, service.resolve(actor, proposalId, req.url === '/api/confirm' ? 'confirm' : 'cancel'));
         }
-        case '/api/agent':
-          return send(res, 200, await service.ask(actor, asInput(request, body)));
+        case '/api/agent': {
+          const aborted = new AbortController();
+          res.once('close', () => aborted.abort());
+          return send(res, 200, await service.ask(actor, asInput(request, body), aborted.signal));
+        }
         default:
           throw new ClientError(404, 'Nie znaleziono operacji.');
       }

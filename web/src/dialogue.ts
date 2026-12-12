@@ -1,4 +1,4 @@
-import type { Dialogue, DialogueLine } from '../../shared/contract.ts'
+import type { Dialogue, DialogueLine } from '../../shared/shop.ts'
 
 const validText = (v: unknown) => typeof v === 'string' && v.trim().length > 0
 const validTime = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0

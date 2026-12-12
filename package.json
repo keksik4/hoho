@@ -9,6 +9,10 @@
   "scripts": {
     "build": "npm run check && npm --prefix web run build",
     "demo": "node --env-file-if-exists=.env.local api/main.ts --web",
+    "acceptance": "npm run build && e2e run --repeat-each 5 --no-cache --retries 0 && node scripts/results.ts",
+    "live": "e2e run tests/security --no-cache --retries 0",
+    "red": "node scripts/red.ts",
+    "results": "node scripts/results.ts",
     "dev": "node --watch --env-file-if-exists=.env.local api/main.ts --development",
     "start": "node --env-file-if-exists=.env.local api/main.ts",
     "check": "tsc --noEmit",

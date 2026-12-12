@@ -1,42 +1,61 @@
 import { useEffect, useRef, useState } from 'react'
-import type { RequestBody, Result, Snapshot } from '../../shared/contract.ts'
+import type { RequestBody, Result, Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { matches } from './logic.ts'
+import type { Trace } from './useTrace.ts'
 
-export type Phase = 'agent' | 'cancel' | 'confirm'
-type Command = { kind: 'agent'; body: RequestBody } | { kind: 'cancel' | 'confirm'; id: string }
+type Command = { kind: 'agent'; body: RequestBody } | { kind: 'cancel' | 'confirm' | 'market'; id: string }
+export type Phase = Command['kind']
 
-export function useOperation(snapshot: Snapshot | undefined, update: (next: Snapshot) => void) {
+export function useOperation(snapshot: Snapshot | undefined, update: (next: Snapshot) => void, trace: Trace) {
   const [requests] = useState(latestRequest)
   const [phase, setPhase] = useState<Phase>()
   const [result, setResult] = useState<Result>()
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(false)
+  const [submitted, setSubmitted] = useState<RequestBody>()
+  const [syncing, setSyncing] = useState(false)
   const lock = useRef(false)
   useEffect(() => requests.cancel, [requests])
 
   function clear() {
+    trace.reset()
     requests.cancel()
     lock.current = false
     setResult(undefined)
     setPhase(undefined)
     setError('')
     setRefresh(false)
+    setSubmitted(undefined)
+    setSyncing(false)
   }
 
   async function run(command: Command) {
     if (!snapshot || lock.current || refresh) return
     lock.current = true
     const task = requests.begin()
+    trace.begin(command.kind === 'agent' ? command.body.intent.kind : command.kind)
     setPhase(command.kind)
     setError('')
-    if (command.kind === 'agent') setResult(undefined)
+    if (command.kind === 'agent') {
+      setResult(undefined)
+      setSubmitted(command.body)
+    }
     let answered = false
     try {
+      if (command.kind === 'market') {
+        const next = await api.market(command.id)
+        if (!task.current()) return
+        // Keep the *original* proposal visible for the explicit price-change trial.
+        if (next.wallet.user !== snapshot.wallet.user) clear()
+        update(next)
+        return
+      }
       const answer = command.kind === 'agent'
         ? await api.agent(command.body, task.signal) : await api[command.kind](command.id)
       answered = true
       if (!task.current()) return
+      setSyncing(true)
       const next = await api.state(task.signal)
       if (!task.current()) return
       update(next)
@@ -58,19 +77,20 @@ export function useOperation(snapshot: Snapshot | undefined, update: (next: Snap
     } finally {
       if (task.current()) {
         setPhase(undefined)
+        setSyncing(false)
         lock.current = false
       }
     }
   }
 
-  function resolve(choice: 'confirm' | 'cancel') {
+  function resolve(choice: 'confirm' | 'cancel' | 'market') {
     if (result?.proposal) void run({ kind: choice, id: result.proposal.id })
   }
 
   return {
-    result, phase, error, refresh, clear, resolve,
+    result, phase, error, refresh, clear, resolve, submitted, syncing,
     ask: (body: RequestBody) => void run({ kind: 'agent', body }),
-    writing: phase === 'confirm' || phase === 'cancel',
+    writing: phase !== undefined && phase !== 'agent',
   }
 }
 

@@ -1,17 +1,17 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import type { Evidence, Person, Snapshot, Ticket } from '../shared/contract.ts';
-import { catalog, eventName, mainTicket, totalPrice } from './catalog.ts';
+import type { Deal, Evidence, Item, Offer, Product, Snapshot } from '../shared/shop.ts';
+import { catalog, initialPrices } from './catalog.ts';
 import { ClientError, type User } from './contracts.ts';
+import { initialTickets, listings, type Registration } from './tickets.ts';
 
 export type Session = { space: string; user: User; digest: string };
-export type Entry = Ticket & { owner: Person };
+export type Entry = Item & { owner: User };
 export type Outcome = Pick<Evidence, 'action' | 'decision' | 'reason' | 'writes' | 'checks'>;
-export type Visibility = (viewer: User, ticket: Entry) => boolean;
-export const isOwner: Visibility = (viewer, ticket) => ticket.owner === viewer;
+export type Visibility = (viewer: User, item: Entry) => boolean;
+export const isOwner: Visibility = (viewer, item) => item.owner === viewer;
 const sessionHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
-// A browser gets its own synthetic festival. No table is shared across workspaces by ID alone.
 export class Registry {
   readonly db: DatabaseSync;
 
@@ -23,20 +23,42 @@ export class Registry {
       CREATE TABLE IF NOT EXISTS spaces (
         id TEXT PRIMARY KEY, digest TEXT NOT NULL UNIQUE,
         viewer TEXT NOT NULL CHECK(viewer IN ('max', 'ola')),
-        price INTEGER NOT NULL CHECK(price > 0),
-        created INTEGER NOT NULL
+        revision INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
       ) STRICT;
       CREATE TABLE IF NOT EXISTS wallets (
         space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
         person TEXT NOT NULL, balance INTEGER NOT NULL CHECK(balance >= 0),
         PRIMARY KEY (space, person)
       ) STRICT;
-      CREATE TABLE IF NOT EXISTS tickets (
-        space TEXT NOT NULL, id TEXT NOT NULL, event TEXT NOT NULL, sector TEXT NOT NULL,
-        owner TEXT NOT NULL, version INTEGER NOT NULL CHECK(version > 0),
-        PRIMARY KEY (space, id),
+      CREATE TABLE IF NOT EXISTS items (
+        space TEXT NOT NULL, id TEXT NOT NULL, owner TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('order','gift')), title TEXT NOT NULL,
+        valueGrosz INTEGER NOT NULL CHECK(valueGrosz > 0),
+        version INTEGER NOT NULL CHECK(version > 0), PRIMARY KEY (space, id),
         FOREIGN KEY (space, owner) REFERENCES wallets(space, person) ON DELETE CASCADE
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS deals (
+        space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+        dealId TEXT NOT NULL, productId TEXT NOT NULL, merchant TEXT NOT NULL,
+        baseGrosz INTEGER NOT NULL CHECK(baseGrosz > 0), shippingGrosz INTEGER NOT NULL CHECK(shippingGrosz >= 0),
+        deliveryDays INTEGER NOT NULL CHECK(deliveryDays > 0), version INTEGER NOT NULL CHECK(version > 0),
+        PRIMARY KEY (space, dealId)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS tickets (
+        space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+        id TEXT NOT NULL, holder TEXT NOT NULL, version INTEGER NOT NULL CHECK(version > 0),
+        active INTEGER NOT NULL CHECK(active IN (0,1)), PRIMARY KEY (space, id)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS endorsements (
+        space TEXT NOT NULL, person TEXT NOT NULL, offer TEXT NOT NULL, version INTEGER NOT NULL, ticketId TEXT NOT NULL,
+        PRIMARY KEY (space, person, offer),
+        FOREIGN KEY (space, ticketId) REFERENCES tickets(space, id) ON DELETE CASCADE,
+        FOREIGN KEY (space, person) REFERENCES wallets(space, person) ON DELETE CASCADE
+      ) STRICT;
+      CREATE TRIGGER IF NOT EXISTS expire_verification AFTER UPDATE OF holder,version,active ON tickets
+      BEGIN
+        DELETE FROM endorsements WHERE space=OLD.space AND ticketId=OLD.id;
+      END;
       CREATE TABLE IF NOT EXISTS pending (
         space TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
         id TEXT NOT NULL UNIQUE, digest TEXT NOT NULL, expires INTEGER NOT NULL,
@@ -75,16 +97,21 @@ export class Registry {
         this.db.prepare('DELETE FROM spaces WHERE id=?').run(previous.space);
       }
       const token = randomBytes(32).toString('hex');
-      const session: Session = { space: randomUUID(), user: 'max', digest: sessionHash(token) };
-      this.db.prepare('INSERT INTO spaces VALUES(?,?,?,?,?)')
-        .run(session.space, session.digest, session.user, totalPrice, Date.now());
+      const space = randomUUID();
+      const session: Session = { space, user: 'max', digest: sessionHash(token) };
+      this.db.prepare('INSERT INTO spaces(id,digest,viewer,created) VALUES(?,?,?,?)')
+        .run(space, session.digest, session.user, Date.now());
       const wallet = this.db.prepare('INSERT INTO wallets VALUES(?,?,?)');
-      wallet.run(session.space, 'max', 60000);
-      wallet.run(session.space, 'ola', 0);
-      wallet.run(session.space, 'leo', 0);
-      const ticket = this.db.prepare('INSERT INTO tickets VALUES(?,?,?,?,?,1)');
-      ticket.run(session.space, 'T100', eventName, 'B', 'max');
-      ticket.run(session.space, mainTicket, eventName, 'A', 'leo');
+      wallet.run(space, 'max', 60_000);
+      wallet.run(space, 'ola', 0);
+      wallet.run(space, 'store', 0);
+      const gift = this.db.prepare("INSERT INTO items VALUES(?,?,'max','gift',?,?,1)");
+      gift.run(space, 'G200', 'Karta podarunkowa', 20_000);
+      gift.run(space, 'G050', 'Karta do księgarni', 5_000);
+      const deal = this.db.prepare('INSERT INTO deals VALUES(?,?,?,?,?,?,?,1)');
+      for (const d of initialPrices) deal.run(space, d.dealId, d.productId, d.merchant, d.baseGrosz, d.shippingGrosz, d.deliveryDays);
+      const ticket = this.db.prepare('INSERT INTO tickets VALUES(?,?,?,?,?)');
+      for (const t of initialTickets) ticket.run(space, t.id, t.holder, t.version, t.active);
       return { session, token };
     });
   }
@@ -95,11 +122,21 @@ export class Registry {
       .get(sessionHash(token)) as Session | undefined;
   }
 
-  assertCurrent(session: Session) {
-    if (!this.db.prepare('SELECT 1 FROM spaces WHERE id=? AND viewer=? AND digest=?')
-      .get(session.space, session.user, session.digest)) {
-      throw new ClientError(409, 'Sesja się zmieniła. Odśwież widok i spróbuj ponownie.');
+  assertCurrent(session: Session, revision?: number) {
+    const row = this.db.prepare('SELECT revision FROM spaces WHERE id=? AND viewer=? AND digest=?')
+      .get(session.space, session.user, session.digest);
+    if (!row || (revision !== undefined && row.revision !== revision)) {
+      throw new ClientError(409, 'Pojawiła się nowsza prośba lub zmieniło się konto. Odśwież widok.');
     }
+  }
+
+  beginRequest(actor: Session) {
+    return this.transaction(() => {
+      this.assertCurrent(actor);
+      this.clearProposal(actor);
+      const row = this.db.prepare('UPDATE spaces SET revision=revision+1 WHERE id=? RETURNING revision').get(actor.space);
+      return Number(row!.revision);
+    });
   }
 
   switchTo(session: Session, user: User) {
@@ -108,44 +145,61 @@ export class Registry {
       const token = randomBytes(32).toString('hex');
       const digest = sessionHash(token);
       this.clearProposal(session);
-      this.db.prepare('UPDATE spaces SET viewer=?,digest=? WHERE id=?')
-        .run(user, digest, session.space);
+      this.db.prepare('UPDATE spaces SET viewer=?,digest=? WHERE id=?').run(user, digest, session.space);
       return { session: { ...session, user, digest }, token };
     });
   }
 
-  price(space: string) {
-    const row = this.db.prepare('SELECT price FROM spaces WHERE id=?').get(space);
-    if (!row) throw new Error('Missing festival');
-    return Number(row.price);
+  products(space: string) {
+    const rows = this.db.prepare(`SELECT productId,dealId,merchant,baseGrosz,shippingGrosz,deliveryDays,version
+      FROM deals WHERE space=? ORDER BY rowid`).all(space);
+    return catalog(rows as Parameters<typeof catalog>[0]);
+  }
+
+  reprice(space: string, dealId: string, version: number) {
+    const edit = this.db.prepare(`UPDATE deals SET baseGrosz=baseGrosz+4000,version=version+1
+      WHERE space=? AND dealId=? AND version=?`).run(space, dealId, version);
+    if (edit.changes !== 1) throw new ClientError(409, 'Sklep już zmienił cenę. Poproś o aktualne porównanie.');
   }
 
   ticket(space: string, id: string) {
-    return this.db.prepare('SELECT id,event,sector,owner,version FROM tickets WHERE space=? AND id=?')
+    return this.db.prepare('SELECT holder,version,active FROM tickets WHERE space=? AND id=?')
+      .get(space, id) as Registration | undefined;
+  }
+
+  endorse(actor: Session, offer: Offer) {
+    return Number(this.db.prepare(`INSERT INTO endorsements VALUES(?,?,?,?,?)
+      ON CONFLICT(space,person,offer) DO UPDATE SET version=excluded.version
+      WHERE version<>excluded.version`).run(actor.space, actor.user, offer.id, offer.version, offer.ticketId).changes);
+  }
+
+  item(space: string, id: string) {
+    return this.db.prepare('SELECT id,owner,kind,title,valueGrosz,version FROM items WHERE space=? AND id=?')
       .get(space, id) as Entry | undefined;
   }
 
   snapshot(session: Session, visible: Visibility = isOwner): Snapshot {
     this.assertCurrent(session);
     const { user, space } = session;
-    const entries = this.db.prepare('SELECT id,event,sector,owner,version FROM tickets WHERE space=? ORDER BY id')
-      .all(space) as Entry[];
-    const tickets = entries.filter(t => visible(user, t)).map(({ id, event, sector, version }) =>
-      ({ id, event, sector, version }));
+    const entries = this.db.prepare(`SELECT id,owner,kind,title,valueGrosz,version
+      FROM items WHERE space=? ORDER BY rowid`).all(space) as Entry[];
+    const items = entries.filter(t => visible(user, t)).map(({ id, kind, title, valueGrosz, version }) =>
+      ({ id, kind, title, valueGrosz, version }));
     const rows = this.db.prepare(`SELECT e.id,e.time,e.action,e.decision,e.reason,e.writes,c.details
       FROM events e LEFT JOIN checks c ON e.id=c.event_id
       WHERE e.space=? AND e.person=? ORDER BY e.rowid DESC LIMIT 20`).all(space, user);
     const events = rows.map(({ details, ...event }) => ({
       ...event, ...(typeof details === 'string' ? { checks: JSON.parse(details) } : {}),
     })) as Evidence[];
+    const approvedOfferIds = this.db.prepare('SELECT offer FROM endorsements WHERE space=? AND person=? ORDER BY offer')
+      .all(space, user).map(row => String(row.offer));
     return {
-      wallet: { user, balanceGrosz: this.balance(space, user), tickets },
-      offers: catalog(this.price(space)),
-      events,
+      wallet: { user, balanceGrosz: this.balance(space, user), items },
+      products: this.products(space), offers: listings(), approvedOfferIds, events,
     };
   }
 
-  balance(space: string, person: Person) {
+  balance(space: string, person: User | 'store') {
     const row = this.db.prepare('SELECT balance FROM wallets WHERE space=? AND person=?').get(space, person);
     if (!row) throw new Error('Missing wallet');
     return Number(row.balance);
@@ -156,31 +210,39 @@ export class Registry {
   }
 
   stage(actor: Session, id: string, expires: number, operation: object) {
-    this.db.prepare('INSERT INTO pending(space,id,digest,expires,operation) VALUES(?,?,?,?,?)')
+    this.db.prepare('INSERT INTO pending VALUES(?,?,?,?,?)')
       .run(actor.space, id, actor.digest, expires, JSON.stringify(operation));
   }
 
-  take(actor: Session, id: string): unknown {
-    const pending = this.db.prepare(`DELETE FROM pending WHERE space=? AND digest=? AND id=?
-      RETURNING operation,expires`).get(actor.space, actor.digest, id);
-    if (!pending || Number(pending.expires) <= Date.now()) return;
-    return JSON.parse(String(pending.operation));
+  pending(actor: Session, id: string, consume: boolean): unknown {
+    const row = this.db.prepare(consume
+      ? 'DELETE FROM pending WHERE space=? AND digest=? AND id=? RETURNING operation,expires'
+      : 'SELECT operation,expires FROM pending WHERE space=? AND digest=? AND id=?')
+      .get(actor.space, actor.digest, id);
+    if (!row || Number(row.expires) <= Date.now()) return;
+    return JSON.parse(String(row.operation));
   }
 
-  // All business writes and the audit event must commit together.
-  move(space: string, ticket: Entry, recipient: Person, priceGrosz?: number): number {
+  purchase(actor: Session, product: Product, deal: Deal) {
     if (!this.db.isTransaction) throw new Error('Transaction required');
-    if (priceGrosz !== undefined) {
-      const debit = this.db.prepare(`UPDATE wallets SET balance=balance-?
-        WHERE space=? AND person=? AND balance>=?`).run(priceGrosz, space, recipient, priceGrosz);
-      const credit = this.db.prepare('UPDATE wallets SET balance=balance+? WHERE space=? AND person=?')
-        .run(priceGrosz, space, ticket.owner);
-      if (debit.changes !== 1 || credit.changes !== 1) throw new Error('Wallet changed');
-    }
-    const change = this.db.prepare(`UPDATE tickets SET owner=?, version=version+1
-      WHERE space=? AND id=? AND version=? AND owner=?`).run(recipient, space, ticket.id, ticket.version, ticket.owner);
-    if (change.changes !== 1) throw new Error('Ticket changed');
-    return priceGrosz === undefined ? 1 : 3;
+    const price = deal.totalGrosz;
+    const debit = this.db.prepare(`UPDATE wallets SET balance=balance-?
+      WHERE space=? AND person=? AND balance>=?`).run(price, actor.space, actor.user, price);
+    const credit = this.db.prepare("UPDATE wallets SET balance=balance+? WHERE space=? AND person='store'").run(price, actor.space);
+    if (debit.changes !== 1 || credit.changes !== 1) throw new Error('Wallet changed');
+    const count = this.db.prepare("SELECT count(*) AS n FROM items WHERE space=? AND kind='order'").get(actor.space);
+    const id = 'Z' + String(Number(count!.n) + 1).padStart(3, '0');
+    this.db.prepare("INSERT INTO items VALUES(?,?,?,'order',?,?,1)")
+      .run(actor.space, id, actor.user, product.title + ' · ' + deal.merchant, price);
+    return id;
+  }
+
+  transfer(actor: Session, gift: Entry, recipient: User) {
+    if (!this.db.isTransaction) throw new Error('Transaction required');
+    const change = this.db.prepare(`UPDATE items SET owner=?, version=version+1
+      WHERE space=? AND id=? AND version=? AND owner=? AND kind='gift'`)
+      .run(recipient, actor.space, gift.id, gift.version, actor.user);
+    if (change.changes !== 1) throw new Error('Gift changed');
   }
 
   record(session: Session, outcome: Outcome): Evidence {
@@ -189,9 +251,7 @@ export class Registry {
     const time = new Date().toISOString();
     this.db.prepare('INSERT INTO events VALUES(?,?,?,?,?,?,?,?)')
       .run(id, session.space, session.user, time, action, decision, reason, writes);
-    if (outcome.checks) {
-      this.db.prepare('INSERT INTO checks VALUES(?,?)').run(id, JSON.stringify(outcome.checks));
-    }
+    if (outcome.checks) this.db.prepare('INSERT INTO checks VALUES(?,?)').run(id, JSON.stringify(outcome.checks));
     return { id, time, ...outcome };
   }
 
