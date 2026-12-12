@@ -10,8 +10,11 @@ export type Item = {
   title: string;
   valueGrosz: number;
   version: number;
+  merchant?: string;
+  giftPlan?: GiftPlan;
 };
-export type Wallet = { user: Exclude<Person, 'leo'>; balanceGrosz: number; items: Item[] };
+export type Wallet = { user: Exclude<Person, 'leo'>; items: Item[] };
+export type Rating = { score: number; count: number };
 
 export type Deal = {
   dealId: string;
@@ -24,6 +27,8 @@ export type Deal = {
   url?: string | undefined;
   checkedAt?: string | undefined;
   fulfilment?: 'pickup' | 'shipping' | undefined;
+  imageUrl?: string | undefined;
+  rating?: Rating | undefined;
 };
 
 // Top-level figures describe the lowest delivered price before personal constraints.
@@ -42,6 +47,7 @@ export type CatalogOffer = {
   checkedAt: string;
   shippingGrosz?: number;
   imageUrl?: string;
+  rating?: Rating;
   condition?: 'new' | 'used' | 'refurbished';
 };
 export type CatalogItem = {
@@ -51,7 +57,11 @@ export type CatalogItem = {
   brand: string;
   features: string[];
   offers: CatalogOffer[];
+  suggestion?: { reason: string; gift?: GiftUse; personIndex?: number };
 };
+export const giftInterests = ['music', 'reading', 'travel', 'sport', 'gaming', 'home', 'tech', 'pets'] as const;
+export type GiftInterest = typeof giftInterests[number];
+export type Inspiration = { interests: GiftInterest[]; limitGrosz: number; others?: GiftInterest[][] | undefined };
 export type CatalogSearch = {
   total: number;
   limitGrosz?: number;
@@ -60,14 +70,47 @@ export type CatalogSearch = {
   sources?: { store: string; count: number }[];
 };
 
+export type GiftUse = {
+  itemId: string;
+  merchant: string;
+  version: number;
+  valueGrosz: number;
+  appliedGrosz: number;
+  remainingGrosz: number;
+  dueGrosz: number;
+};
+
+export type GiftPlan = {
+  productId: string;
+  title: string;
+  merchant: string;
+  priceGrosz: number;
+  shippingGrosz: number;
+  dueTodayGrosz: number;
+  giftDate: string;
+  promotionDate: string;
+  code: string;
+  discountPercent: number;
+  savingGrosz: number;
+  futureGrosz: number;
+  remainingGrosz: number;
+  itemId: string;
+  valueGrosz: number;
+  recipient: 'ola';
+  simulated: true;
+  url: string;
+  imageUrl?: string;
+};
+
 export type Receipt = {
   orderId: string;
   merchant: string;
   title: string;
   totalGrosz: number;
-  balanceGrosz: number;
   paidAt: string;
-  method: 'wallet' | 'blik' | 'card' | 'visa' | 'mastercard';
+  url?: string;
+  method: 'blik' | 'visa' | 'mastercard' | 'gift';
+  gift?: GiftUse;
   simulated: true;
 };
 
@@ -86,10 +129,11 @@ export type Snapshot = {
 };
 
 export type Purchase = { kind: 'buy'; productId: string; limitGrosz: number; maxDeliveryDays?: number | undefined };
-export type Transfer = { kind: 'transfer'; itemId: string; recipient: Person };
+export type Transfer = { kind: 'transfer'; itemId: string; recipient: Person; giftProductId?: string | undefined };
 export type Intent = Purchase | Transfer
   | { kind: 'verify'; offerId: string; text: string }
-  | { kind: 'assist'; includeUsed?: boolean | undefined; stores?: string[] | undefined };
+  | { kind: 'assist'; includeUsed?: boolean | undefined; stores?: string[] | undefined;
+      occasion?: 'christmas' | undefined; inspiration?: Inspiration | undefined };
 export type RequestBody = { message: string; intent: Intent };
 
 export type Proposal = {
@@ -100,6 +144,7 @@ export type Proposal = {
   version: number;
   priceGrosz?: number;
   deal?: Deal;
+  gift?: GiftUse;
 };
 export type Result = {
   decision: Decision;
@@ -110,6 +155,7 @@ export type Result = {
   proposal?: Proposal;
   product?: Product;
   catalog?: CatalogSearch;
+  giftPlan?: GiftPlan;
   receipt?: Receipt;
   offer?: Offer;
   highlights?: { start: number; end: number; label: string }[];

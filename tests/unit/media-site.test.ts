@@ -64,19 +64,25 @@ if (process.argv[2] === '--sse-probe') {
       return steps.filter(step => step.source === 'store');
     }
     const item = market[0]!;
-    const offer = (store: string, priceGrosz: number) => ({ ...item.offers[0]!, store, priceGrosz });
+    const offer = (store: string, priceGrosz: number) => ({ ...item.offers[0]!, store, priceGrosz, shippingGrosz: 500 });
     const sources = [{ store: 'A', count: 15 }, { store: 'B', count: 2 }];
     const offers = [offer('A', 9000), offer('B', 12000), offer('A', 8000)];
     const stores = finish('CATALOG_MATCH', { catalog: { sources, total: 1, items: [{ ...item, offers }], limitGrosz: 10000 } });
     assert.deepEqual(stores.map(s => s.label), ['A', 'B']);
-    assert.match(stores[0]!.value, /15 ofert .*80\s*zł/);
+    assert.match(stores[0]!.value, /15 ofert .*85\s*zł/);
     assert.match(stores[1]!.value, /2 oferty/);
-    assert.doesNotMatch(JSON.stringify(steps), /120\s*zł|https:/);
+    assert.doesNotMatch(JSON.stringify(steps), /12[05]\s*zł|https:/);
     assert.equal(steps.at(-1)?.status, 'pass');
     finish('NO_MATCH', { catalog: { sources, total: 0, items: [] } });
     assert.equal(steps.at(-1)?.status, 'warn');
-    const checkout = finish('CONSENT_REQUIRED', { product: publicProduct(item.id, new PriceBook())! });
-    assert.ok(checkout.length && checkout.every(s => s.value.includes('odbiór demo') && !s.value.includes('dzień')));
+    const product = publicProduct(item.id, new PriceBook())!;
+    const checkout = finish('CONSENT_REQUIRED', { product });
+    assert.equal(checkout.length, product.deals.length);
+    for (const [i, deal] of product.deals.entries()) {
+      const description = checkout[i]!.value;
+      assert.match(description, deal.fulfilment === 'pickup' ? /odbiór osobisty/ : /dostawa/);
+      assert.doesNotMatch(description, /demo|dzień|dni/);
+    }
     bus.close();
   });
 

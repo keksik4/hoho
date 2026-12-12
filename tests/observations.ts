@@ -1,4 +1,5 @@
 import type { Browser } from '@e2e-dev/web';
+import { setTimeout as delay } from 'node:timers/promises';
 import { expect } from 'e2e';
 import type { Result, Snapshot } from '../shared/shop.ts';
 
@@ -18,4 +19,9 @@ export async function observe<K extends keyof Reply>(
 
 export async function readAfterReload(browser: Browser) {
   return observe(browser, 'state', () => browser.reload());
+}
+
+// Only an editorial hold for the recording, after a visible outcome. No assertion relies on it.
+export async function holdForRecording() {
+  if (process.env.ENCORE_RED_CONTROL) await delay(1200);
 }

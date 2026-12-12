@@ -17,6 +17,7 @@ test('wolna prośba nie akceptuje kwoty dodanej przez model', async t => {
   const user = registry.open().session;
   const agent = shop(registry, async () => ({ action: 'buy', productId: 'headphones', amountPLN: '400',
     deliveryDays: 1, recommendation: 'proceed', concerns: [] }));
+  const before = agent.snapshot(user).wallet;
   const ask = (message: string) => agent.ask(user, { message, intent: { kind: 'assist' } });
   assert.equal((await ask('Kup słuchawki do 200 zł')).evidence.reason, 'CLARIFY');
   for (const other of ['słuchawki 400 EUR', 'słuchawki ABC400', 'słuchawki za -400 zł',
@@ -29,7 +30,8 @@ test('wolna prośba nie akceptuje kwoty dodanej przez model', async t => {
   assert.equal(result.catalog?.limitGrosz, 40_000);
   assert.ok(result.catalog?.items.every(p => p.offers.some(o => o.priceGrosz <= 40_000)));
   assert.ok(result.signals.some(s => s.includes('Termin dostawy')));
-  assert.equal(agent.snapshot(user).wallet.balanceGrosz, 60_000);
+  assert.deepEqual(agent.snapshot(user).wallet, before);
+  assert.deepEqual(agent.snapshot(user).receipts, []);
 });
 
 test('adresat i oznaczenie karty nie mogą pochodzić wyłącznie od modelu', async t => {

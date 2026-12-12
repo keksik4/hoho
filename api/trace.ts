@@ -12,9 +12,10 @@ const plural = new Intl.PluralRules('pl');
 function storeSummary(catalog: CatalogSearch) {
   const prices = new Map<string, number>();
   for (const product of catalog.items) {
-    for (const { store, priceGrosz } of product.offers) {
-      if (catalog.limitGrosz !== undefined && priceGrosz > catalog.limitGrosz) continue;
-      prices.set(store, Math.min(prices.get(store) ?? Infinity, priceGrosz));
+    for (const { store, priceGrosz, shippingGrosz } of product.offers) {
+      const total = priceGrosz + (shippingGrosz ?? 0);
+      if (catalog.limitGrosz !== undefined && total > catalog.limitGrosz) continue;
+      prices.set(store, Math.min(prices.get(store) ?? Infinity, total));
     }
   }
   return (catalog.sources ?? []).map(({ store, count }) => {
@@ -88,8 +89,8 @@ export class TraceBus {
           }
         } else if (result.product && (action === 'buy' || action === 'assist')) {
           for (const offer of result.product.deals) {
-            const delivery = result.product.referenceId ? 'odbiór demo'
-              : offer.deliveryDays + (offer.deliveryDays === 1 ? ' dzień' : ' dni');
+            const delivery = offer.fulfilment === 'pickup' ? 'odbiór osobisty'
+              : (offer.shippingGrosz === 0 ? 'darmowa dostawa' : 'dostawa ' + money(offer.shippingGrosz));
             emit('store', offer.merchant, money(offer.totalGrosz) + ' · ' + delivery, offer.dealId === picked ? 'pass' : 'warn');
           }
         }

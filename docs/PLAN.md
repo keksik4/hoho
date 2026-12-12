@@ -1,8 +1,18 @@
 # Encore Guard | Plan produktu i odbioru
 
-**12 grudnia 2026, Warszawa. Wersja po rozmowie o świątecznym prezencie.** [Ustalenia zespołu](https://github.com/keksik4/hoho/issues/1) · [Kontrakt](../shared/shop.ts) · [Brief](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały organizatora](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources)
+**12 grudnia 2026, Warszawa. Wersja po decyzji o rodzinnym wyborze 3D.** [Ustalenia zespołu](https://github.com/keksik4/hoho/issues/1) · [Kontrakt](../shared/shop.ts) · [Brief](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały organizatora](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources)
 
-Kupujący opisuje, czego szuka. Agent sprawdza ofertę, liczy całkowity koszt, dobiera posiadane karty i ostrzega przed podejrzaną wiadomością. Decyzję o zakupie lub przekazaniu prawa podejmuje człowiek. Na głównym ekranie widzi najlepszy wybór, jego uzasadnienie i następny krok. Jednym przyciskiem może zobaczyć, skąd wzięła się rekomendacja.
+Encore Guard pomaga znaleźć prezent i bezpiecznie go wręczyć. Możesz znać wymarzony model albo wiedzieć tylko, że ktoś lubi muzykę i masz 200 zł. Agent sprawdza ofertę, liczy koszt, dopasowuje karty i ostrzega przed podejrzaną wiadomością. O zakupie i przekazaniu decyduje człowiek. Zimą aplikacja ma świąteczną oprawę. Zasady sprawdzania prezentu działają także przy innych okazjach.
+
+## Od pomysłu do wyboru
+
+Na pierwszym ekranie jest czat. Można od razu wpisać własny produkt. Plus „Dla kogo?” w prawym dolnym rogu pola otwiera drugą ścieżkę, gdy brakuje pomysłu.
+
+1. Przy choince w przestrzennej scenie z Blendera stoją Ola, mama, tata, babcia, dziadek, wujek, ciocia i pies. Nad wyborem pracujemy na tym Macu przez lokalny serwer MCP. Bez zdjęć rodziny. Postacie reagują na kursor, dotyk i klawiaturę. W razie braku WebGL pozostaje działający wybór z ilustracjami.
+2. Można zaznaczyć kilka osób. Szara postać z plusem służy do dodania bliskiego i jego zainteresowań. Krótka animacja przenosi zaznaczone miniatury do czatu. Kiedy użytkownik ograniczył ruch, wybór działa bez animacji.
+3. Etykieta „Limit na osobę” wskazuje, jak rozumiemy kwotę. Każda osoba otrzymuje własne propozycje, z uzasadnieniem powiązanym z zainteresowaniami. Wspólny prezent i równy podział jednej kwoty to inne zadania. Nie rozdzielamy wartości karty automatycznie.
+4. Imiona dodanych bliskich i wygląd postaci zostają w przeglądarce. Serwer przyjmuje wyłącznie zestawy dozwolonych zainteresowań i kwotę. Podpowiedź nie nadaje uprawnień nowemu odbiorcy. Transfer jest możliwy tylko pomiędzy właściwymi kontami w lokalnym rejestrze.
+5. Sezonowe logo, delikatny śnieg i ruch tworzą wspólną oprawę trzech historii. Pauza i ograniczenie ruchu obejmują dekoracje. W każdej historii można wrócić do własnego pytania.
 
 ## Punkt wyjścia i decyzje
 
@@ -31,7 +41,7 @@ Na stanowiskach A i B potwierdziliśmy działanie Claude i odnalezienie niebiesk
 
 ### Alt+1 | Zobacz, zanim kupisz
 
-Max szuka niebieskich Sony WH-CH720N z ANC do 400 zł. Widać fotografię, porównanie czterech sklepów, wiarygodne opinie, wskazanie kosztów i interaktywny model 3D. Asystent sprawdza użyteczność obu kart. Zatrzymuje się przed zamówieniem. Prowadzący wybiera metodę i potwierdza albo zmienia warunki, żeby pokazać wygaśnięcie zgody. Ręczne powtórzenie z innym produktem przechodzi tę samą kontrolę. W pierwszej historii pozostają zakupy. Motyw świąteczny prowadzi dalej do prezentu.
+Max szuka pod choinkę niebieskich Sony WH-CH720N z ANC do 400 zł. Widać fotografię, porównanie czterech sklepów, wiarygodne opinie, wskazanie kosztów i interaktywny model 3D. Asystent sprawdza użyteczność obu kart. Zatrzymuje się przed zamówieniem. Prowadzący wybiera metodę i potwierdza albo zmienia warunki, żeby pokazać wygaśnięcie zgody. Ręczne powtórzenie z innym produktem przechodzi tę samą kontrolę.
 
 ### Alt+2 | Prezent dziś, okazja później
 
@@ -42,11 +52,11 @@ Max szuka niebieskich Sony WH-CH720N z ANC do 400 zł. Widać fotografię, poró
 | Ile kosztuje zakup dziś? | Przy odczycie 189 zł i bezpłatnej dostawie płatność wynosi 189 zł. |
 | Czy warto czekać? | Kod scenariusza za cztery dni obniża cenę o 20%. Wychodzi 151,20 zł. Różnica to 37,80 zł, lecz prezent nie dotrze na spotkanie. |
 | Co można wręczyć na czas? | Max ma kartę Media Expert 200 zł. Karta Empik do tego sklepu nie pasuje. Agent proponuje wręczenie karty z wiadomością dla Oli. |
-| Co dzieje się po zgodzie? | Po sprawdzeniu adresata i potwierdzeniu Ola otwiera świąteczną przesyłkę. Przechodzi do niej cała karta 200 zł. Gdyby kupiła słuchawki z symulowanym rabatem, zostałoby 48,80 zł na karcie. Samo wręczenie nie kupuje słuchawek. |
+| Co dzieje się po zgodzie? | Ola otwiera świąteczną przesyłkę z kartą 200 zł i konkretną ofertą słuchawek. Ma zdjęcie, link, termin i symulowany kod SWIETA20. Gdyby kupiła je z rabatem, zostałoby 48,80 zł. Samo wręczenie nie kupuje słuchawek. |
 
 Ręczny transfer pozostaje dostępny. Gdy karta jest nieaktywna, ma innego właściciela lub nie pasuje do sklepu, aplikacja wyjaśnia problem i nie rozpoczyna przekazania. Nie wysyłamy prawdziwej wiadomości do osoby trzeciej.
 
-### Alt+3 | Czy sprzedawca może przekazać wejściówkę?
+### Alt+3 | Letni koncert pod choinkę. Czy sprzedawca może przekazać wejściówkę?
 
 Summer Festival występuje tylko tutaj. W fikcyjnym modelu skali trzydniową imprezę odwiedza łącznie 500 tys. osób. Nie jest to wynik testu obciążenia. Prezentujemy zmontowaną rozmowę po niemiecku z ElevenLabs i zsynchronizowane polskie napisy. Użytkownik może zmieniać treść, wyciszać i wznawiać nagranie. Agent rozpoznaje prośbę o wpłatę i nacisk. Serwer odrębnie sprawdza identyfikator, uprawnienie sprzedawcy i bieżący stan rejestru. Poprawna wejściówka przechodzi. Obca instrukcja i stara kopia nie dają statusu zweryfikowanej oferty.
 

@@ -1,11 +1,13 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
-import type { Deal, Evidence, Item, Offer, Product, Receipt, Snapshot } from '../shared/shop.ts';
+import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
+import { giftPlanSchema, giftUseSchema } from './gifts.ts';
+import type { Check, Deal, Evidence, GiftPlan, GiftUse, Item, Offer, Product, Receipt, Snapshot } from '../shared/shop.ts';
 import type { WalletEntry } from '../shared/wallet.ts';
 import { catalog, initialPrices } from './catalog.ts';
-import { catalogStats, catalogStores, PriceBook } from './market.ts';
+import { catalogStats, catalogStores, market, PriceBook } from './market.ts';
 import { ClientError, type User } from './contracts.ts';
 import { initialTickets, listings, type Registration } from './tickets.ts';
+import { initialGifts, migrateGiftCards } from './wallet.ts';
 
 export type Session = { space: string; user: User; digest: string };
 export type Entry = Item & { owner: User };
@@ -13,6 +15,25 @@ export type Outcome = Pick<Evidence, 'action' | 'decision' | 'reason' | 'writes'
 export type Visibility = (viewer: User, item: Entry) => boolean;
 export const isOwner: Visibility = (viewer, item) => item.owner === viewer;
 const sessionHash = (token: string) => createHash('sha256').update(token).digest('hex');
+const publicSources = new Map(market.flatMap(p => p.offers.map(o => [o.url, o.store] as const)));
+type StoredDeal = Pick<Deal, 'dealId' | 'merchant' | 'baseGrosz' | 'shippingGrosz' | 'deliveryDays' | 'version'> & { productId: string };
+
+function approvedPlan(input: GiftPlan, card: Entry, recipient: User) {
+  const plan = giftPlanSchema.safeParse(input).data;
+  if (!plan || plan.recipient !== recipient || plan.itemId !== card.id ||
+      plan.valueGrosz !== card.valueGrosz || plan.merchant !== card.merchant) {
+    throw new ClientError(409, 'Oferta nie pasuje do tej karty. Sprawdź prezent ponownie.');
+  }
+  return plan;
+}
+
+function entry(row: Record<string, SQLOutputValue>): Entry {
+  const { merchant, giftPlan, ...item } = row;
+  return {
+    ...item, ...(typeof merchant === 'string' ? { merchant } : {}),
+    ...(typeof giftPlan === 'string' ? { giftPlan: giftPlanSchema.parse(JSON.parse(giftPlan)) } : {}),
+  } as Entry;
+}
 
 export class Registry {
   readonly db: DatabaseSync;
@@ -102,7 +123,25 @@ export class Registry {
             AND json_extract(receipt, '$.simulated') IS 1)
         )`);
       }
-      // Upgrade only the old shortcut listings. Keep past orders, balances and item ownership intact.
+      if (!this.db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name='merchant'").get()) {
+        this.db.exec('ALTER TABLE items ADD COLUMN merchant TEXT');
+        // Existing proposals predate the store restriction and the explicit payment method.
+        this.db.exec('DELETE FROM pending');
+      }
+      if (!this.db.prepare("SELECT 1 FROM pragma_table_info('wallet_entries') WHERE name='merchant'").get()) {
+        this.db.exec('ALTER TABLE wallet_entries ADD COLUMN merchant TEXT');
+      }
+      if (!this.db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name='giftPlan'").get()) {
+        this.db.exec(`ALTER TABLE items ADD COLUMN giftPlan TEXT CHECK (
+          giftPlan IS NULL OR (kind='gift' AND json_valid(giftPlan)
+            AND json_extract(giftPlan, '$.itemId') IS id
+            AND json_extract(giftPlan, '$.recipient') IS owner
+            AND json_extract(giftPlan, '$.valueGrosz') IS valueGrosz
+            AND json_extract(giftPlan, '$.simulated') IS 1)
+        )`);
+      }
+      migrateGiftCards(this.db);
+      // Upgrade only the old shortcut listings. Keep past orders and item ownership intact.
       const spaces = this.db.prepare("SELECT DISTINCT space FROM deals WHERE dealId = 'headphones-1'").all();
       for (const { space } of spaces) {
         this.db.prepare('DELETE FROM pending WHERE space = ?').run(space!);
@@ -140,14 +179,13 @@ export class Registry {
       const session: Session = { space, user: 'max', digest: sessionHash(token) };
       this.db.prepare('INSERT INTO spaces(id,digest,viewer,created) VALUES(?,?,?,?)')
         .run(space, session.digest, session.user, Date.now());
-      const wallet = this.db.prepare('INSERT INTO wallets VALUES(?,?,?)');
-      wallet.run(space, 'max', 60_000);
-      wallet.run(space, 'ola', 0);
-      wallet.run(space, 'store', 0);
-      const gift = this.db.prepare(`INSERT INTO items(space,id,owner,kind,title,valueGrosz,version)
-        VALUES(?,?,'max','gift',?,?,1)`);
-      gift.run(space, 'G200', 'Karta podarunkowa', 20_000);
-      gift.run(space, 'G050', 'Karta do księgarni', 5_000);
+      // Keep only the owner keys required by historical foreign keys.
+      const owner = this.db.prepare('INSERT INTO wallets VALUES(?,?,0)');
+      owner.run(space, 'max');
+      owner.run(space, 'ola');
+      const gift = this.db.prepare(`INSERT INTO items(space,id,owner,kind,title,merchant,valueGrosz,version)
+        VALUES(?,?,'max','gift',?,?,?,1)`);
+      for (const { id, merchant, valueGrosz } of initialGifts) gift.run(space, id, merchant, merchant, valueGrosz);
       this.seedShortcuts(space);
       const ticket = this.db.prepare('INSERT INTO tickets VALUES(?,?,?,?,?)');
       for (const t of initialTickets) ticket.run(space, t.id, t.holder, t.version, t.active);
@@ -195,7 +233,7 @@ export class Registry {
   products(space: string) {
     const rows = this.db.prepare(`SELECT productId,dealId,merchant,baseGrosz,shippingGrosz,deliveryDays,version
       FROM deals WHERE space=? ORDER BY rowid`).all(space);
-    return catalog(rows as Parameters<typeof catalog>[0]);
+    return catalog(rows as StoredDeal[]);
   }
 
   reprice(space: string, dealId: string, version: number) {
@@ -216,46 +254,44 @@ export class Registry {
   }
 
   item(space: string, id: string) {
-    return this.db.prepare('SELECT id,owner,kind,title,valueGrosz,version FROM items WHERE space=? AND id=?')
-      .get(space, id) as Entry | undefined;
+    const row = this.db.prepare('SELECT id,owner,kind,title,valueGrosz,version,merchant,giftPlan FROM items WHERE space=? AND id=?')
+      .get(space, id);
+    return row && entry(row);
   }
 
   snapshot(session: Session, visible: Visibility = isOwner): Snapshot {
     this.assertCurrent(session);
     const { user, space } = session;
-    const entries = this.db.prepare(`SELECT id,owner,kind,title,valueGrosz,version
-      FROM items WHERE space=? ORDER BY rowid`).all(space) as Entry[];
-    const items = entries.filter(t => visible(user, t)).map(({ id, kind, title, valueGrosz, version }) =>
-      ({ id, kind, title, valueGrosz, version }));
+    const entries = this.db.prepare(`SELECT id,owner,kind,title,valueGrosz,version,merchant,giftPlan
+      FROM items WHERE space=? ORDER BY rowid`).all(space).map(entry);
+    const items = entries.filter(t => visible(user, t)).map(({ owner, giftPlan, ...item }) =>
+      owner === user && giftPlan ? { ...item, giftPlan } : item);
     const rows = this.db.prepare(`SELECT e.id,e.time,e.action,e.decision,e.reason,e.writes,c.details
       FROM events e LEFT JOIN checks c ON e.id=c.event_id
-      WHERE e.space=? AND e.person=? ORDER BY e.rowid DESC LIMIT 20`).all(space, user);
+      WHERE e.space=? AND e.person=? AND e.action!='topup' ORDER BY e.rowid DESC LIMIT 20`).all(space, user);
     const events = rows.map(({ details, ...event }) => ({
-      ...event, ...(typeof details === 'string' ? { checks: JSON.parse(details) } : {}),
+      ...event, ...(typeof details === 'string' ? {
+        checks: (JSON.parse(details) as Check[]).filter(check => !/^Saldo\b/i.test(check.label)),
+      } : {}),
     })) as Evidence[];
     const approvedOfferIds = this.db.prepare('SELECT offer FROM endorsements WHERE space=? AND person=? ORDER BY offer')
       .all(space, user).map(row => String(row.offer));
-    const receipts = this.db.prepare(`SELECT receipt FROM items
-      WHERE space=? AND owner=? AND kind='order' AND receipt IS NOT NULL ORDER BY rowid DESC`)
+    const receipts = this.db.prepare(`SELECT json_remove(receipt,'$.balanceGrosz') AS receipt FROM items
+      WHERE space=? AND owner=? AND kind='order' AND receipt IS NOT NULL
+        AND json_extract(receipt,'$.method') IN ('blik','visa','mastercard','gift') ORDER BY rowid DESC`)
       .all(space, user).map(row => JSON.parse(String(row.receipt)) as Receipt);
-    // History belongs to the actor who funded the wallet, regardless of subsequent gift transfers.
-    const records = this.db.prepare(`SELECT e.id,e.time,w.title,w.amountGrosz,w.balanceGrosz,w.method,w.itemId
+    // History stays with the person who activated the card, including after transfer or use.
+    const records = this.db.prepare(`SELECT e.id,e.time,w.title,w.merchant,w.amountGrosz,w.itemId
       FROM wallet_entries w JOIN events e ON e.id=w.eventId AND e.space=w.space AND e.person=w.person
-      WHERE w.space=? AND w.person=? ORDER BY w.rowid DESC`).all(space, user) as
-      (Pick<WalletEntry, 'id' | 'time' | 'title' | 'amountGrosz' | 'balanceGrosz' | 'method'> & { itemId: string | null })[];
-    const walletHistory = records.map(({ method, itemId, ...entry }): WalletEntry => method === 'gift'
-      ? { ...entry, kind: 'redeem', simulated: true, method, itemId: itemId! }
-      : { ...entry, kind: 'topup', simulated: true, method });
+      WHERE w.space=? AND w.person=? AND w.method='gift' AND w.merchant IS NOT NULL ORDER BY w.rowid DESC`)
+      .all(space, user) as Omit<WalletEntry, 'kind' | 'simulated' | 'method'>[];
+    const walletHistory = records.map((entry): WalletEntry => ({
+      ...entry, kind: 'redeem', simulated: true, method: 'gift',
+    }));
     return {
-      wallet: { user, balanceGrosz: this.balance(space, user), items }, catalogStats, catalogStores,
+      wallet: { user, items }, catalogStats, catalogStores,
       products: this.products(space), offers: listings(), approvedOfferIds, events, receipts, walletHistory,
     };
-  }
-
-  balance(space: string, person: User | 'store') {
-    const row = this.db.prepare('SELECT balance FROM wallets WHERE space=? AND person=?').get(space, person);
-    if (!row) throw new Error('Missing wallet');
-    return Number(row.balance);
   }
 
   clearProposal(actor: Session) {
@@ -276,31 +312,63 @@ export class Registry {
     return JSON.parse(String(row.operation));
   }
 
-  purchase(actor: Session, product: Product, deal: Deal, method: Receipt['method'] = 'wallet'): Receipt {
+  private spendGift(actor: Session, deal: Deal, input: GiftUse): GiftUse {
+    const invalid = () => new ClientError(409, 'Karta lub oferta się zmieniła. Sprawdź szczegóły ponownie.');
+    const gift = giftUseSchema.safeParse(input).data;
+    if (!gift) throw invalid();
+    const card = this.item(actor.space, gift.itemId);
+    if (!card || card.kind !== 'gift' || card.owner !== actor.user || !card.merchant ||
+        card.merchant !== deal.merchant || card.merchant !== gift.merchant ||
+        card.version !== gift.version || card.valueGrosz !== gift.valueGrosz) throw invalid();
+    const appliedGrosz = Math.min(card.valueGrosz, deal.totalGrosz);
+    const remainingGrosz = card.valueGrosz - appliedGrosz;
+    const dueGrosz = deal.totalGrosz - appliedGrosz;
+    if (gift.appliedGrosz !== appliedGrosz || gift.remainingGrosz !== remainingGrosz ||
+        gift.dueGrosz !== dueGrosz) throw invalid();
+
+    // The existing schema requires positive face values. A fully spent card exists
+    // only in the receipt and activation ledger, never in the transferable inventory.
+    const where = " WHERE space=? AND id=? AND owner=? AND kind='gift' AND merchant=? AND version=? AND valueGrosz=?";
+    const key = [actor.space, card.id, actor.user, card.merchant, card.version, card.valueGrosz];
+    const change = remainingGrosz
+      ? this.db.prepare('UPDATE items SET valueGrosz=?,version=version+1,giftPlan=NULL' + where).run(remainingGrosz, ...key)
+      : this.db.prepare('DELETE FROM items' + where).run(...key);
+    if (change.changes !== 1) throw invalid();
+    return gift;
+  }
+
+  purchase(actor: Session, product: Product, deal: Deal, method: Receipt['method'], gift?: GiftUse): Receipt {
     if (!this.db.isTransaction) throw new Error('Transaction required');
+    this.assertCurrent(actor);
     const price = deal.totalGrosz;
-    const debit = this.db.prepare(`UPDATE wallets SET balance=balance-?
-      WHERE space=? AND person=? AND balance>=? RETURNING balance`).get(price, actor.space, actor.user, price);
-    const credit = this.db.prepare("UPDATE wallets SET balance=balance+? WHERE space=? AND person='store'").run(price, actor.space);
-    if (!debit || credit.changes !== 1) throw new Error('Wallet changed');
+    if (!Number.isSafeInteger(price) || price <= 0 ||
+        !['blik', 'visa', 'mastercard', 'gift'].includes(method) ||
+        (method === 'gift') !== (gift?.dueGrosz === 0)) {
+      throw new ClientError(409, 'Sprawdź kwotę i wybierz właściwą metodę płatności.');
+    }
+    const used = gift ? this.spendGift(actor, deal, gift) : undefined;
     const count = this.db.prepare("SELECT count(*) AS n FROM items WHERE space=? AND kind='order'").get(actor.space);
     const id = 'Z' + String(Number(count!.n) + 1).padStart(3, '0');
-    // Every method uses the same simulated balance. The receipt is part of the order, not a fourth write.
     const receipt: Receipt = {
       orderId: id, merchant: deal.merchant, title: product.title, totalGrosz: price,
-      balanceGrosz: Number(debit.balance), paidAt: new Date().toISOString(), method, simulated: true,
+      ...(deal.url && publicSources.get(deal.url) === deal.merchant &&
+        product.deals.some(d => d.dealId === deal.dealId && d.url === deal.url) ? { url: deal.url } : {}),
+      paidAt: new Date().toISOString(), method, simulated: true, ...(used ? { gift: used } : {}),
     };
-    this.db.prepare(`INSERT INTO items(space,id,owner,kind,title,valueGrosz,version,receipt)
-      VALUES(?,?,?,'order',?,?,1,?)`)
-      .run(actor.space, id, actor.user, product.title + ' · ' + deal.merchant, price, JSON.stringify(receipt));
+    this.db.prepare(`INSERT INTO items(space,id,owner,kind,title,merchant,valueGrosz,version,receipt)
+      VALUES(?,?,?,'order',?,?,?,1,?)`)
+      .run(actor.space, id, actor.user, product.title + ' · ' + deal.merchant, deal.merchant, price, JSON.stringify(receipt));
     return receipt;
   }
 
-  transfer(actor: Session, gift: Entry, recipient: User) {
+  transfer(actor: Session, gift: Entry, recipient: User, giftPlan?: GiftPlan) {
     if (!this.db.isTransaction) throw new Error('Transaction required');
-    const change = this.db.prepare(`UPDATE items SET owner=?, version=version+1
-      WHERE space=? AND id=? AND version=? AND owner=? AND kind='gift'`)
-      .run(recipient, actor.space, gift.id, gift.version, actor.user);
+    this.assertCurrent(actor);
+    if (actor.user === recipient || !gift.merchant) throw new ClientError(409, 'Wybierz kartę i innego odbiorcę.');
+    const plan = giftPlan ? JSON.stringify(approvedPlan(giftPlan, gift, recipient)) : null;
+    const change = this.db.prepare(`UPDATE items SET owner=?, version=version+1,giftPlan=?
+      WHERE space=? AND id=? AND version=? AND owner=? AND kind='gift' AND merchant=? AND valueGrosz=?`)
+      .run(recipient, plan, actor.space, gift.id, gift.version, actor.user, gift.merchant, gift.valueGrosz);
     if (change.changes !== 1) throw new Error('Gift changed');
   }
 

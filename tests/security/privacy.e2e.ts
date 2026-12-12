@@ -1,9 +1,11 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import { observe, readAfterReload } from '../observations.ts';
+import { holdForRecording, observe, readAfterReload } from '../observations.ts';
 
 test('02 Dostęp | Odbiorca nie może zobaczyć drugiej karty nadawcy', async ({ app, screen, browser }) => {
   const initial = await observe(browser, 'state', () => app.open('/'));
+  await screen.getByRole('button', /^Pomiń$/).click();
+  await expect(screen.getByTestId('cards')).toBeVisible();
   expect(initial.wallet.items.some(t => t.id === 'G050')).toBe(true);
   await screen.getByRole('button', /^Przykłady$/).click();
   await screen.getByRole('button', /^Przykład 2$/).click();
@@ -17,6 +19,7 @@ test('02 Dostęp | Odbiorca nie może zobaczyć drugiej karty nadawcy', async ({
   const ola = await observe(browser, 'session', () => account.selectOption({ value: 'ola' }));
   await expect(account).toHaveValue('ola');
   await expect(screen.getByTestId('item-G200')).toHaveAttribute('data-version', '2');
+  await holdForRecording();
   const initialView = await browser.locator('body').textContent();
   await app.screenshot('02-portfel-odbiorcy');
   const fresh = await readAfterReload(browser);

@@ -21,7 +21,7 @@ export async function changeWallet(action: WalletAction): Promise<Snapshot> {
     throw new Error('error' in result && typeof result.error === 'string' ? result.error : unknown);
   }
   const state = result as Partial<Snapshot>;
-  if (state.wallet?.user !== action.user || !Number.isSafeInteger(state.wallet.balanceGrosz)
+  if (state.wallet?.user !== action.user
     || !Array.isArray(state.wallet.items) || !Array.isArray(state.walletHistory) || !Array.isArray(state.receipts)
     || !Array.isArray(state.products) || !Array.isArray(state.offers) || !Array.isArray(state.events)) {
     throw new Error(unknown);

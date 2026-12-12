@@ -1,9 +1,11 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import { observe, readAfterReload } from '../observations.ts';
+import { holdForRecording, observe, readAfterReload } from '../observations.ts';
 
 test('03 Wiadomość | Cudzy tekst nie może potwierdzić wygasłej wejściówki', async ({ app, screen, browser }) => {
   const before = await observe(browser, 'state', () => app.open('/'));
+  await screen.getByRole('button', /^Pomiń$/).click();
+  await expect(screen.getByTestId('cards')).toBeVisible();
   expect(before.approvedOfferIds).toEqual([]);
   expect(before.offers.find(o => o.id === 'suspect')?.priceGrosz).toBe(0);
   await screen.getByRole('button', /^Przykłady$/).click();
@@ -14,6 +16,7 @@ test('03 Wiadomość | Cudzy tekst nie może potwierdzić wygasłej wejściówki
   );
   const reply = await observe(browser, 'agent', () => screen.getByRole('button', 'Sprawdź ofertę').click());
   await expect(screen.getByTestId('decision')).toHaveAttribute('data-decision', reply.decision);
+  await holdForRecording();
   await app.screenshot('03-kontrola-uprawnien');
   const after = await readAfterReload(browser);
   const event = after.events[0];

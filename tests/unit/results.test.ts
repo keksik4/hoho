@@ -56,17 +56,41 @@ test('błąd techniczny, inna asercja i brak nagrania nie stanowią dowodu narus
   run.exitCode = 1;
   run.summary = { selected: 1, executed: 1, failed: 1, passed: 0 };
   run.status = result.status = a.status = 'failed';
-  a.error = { code: 'ASSERTION_FAILED', message: 'EG-2: fixture', phase: 'body', source: { file: result.file } };
+  const message = 'EG-2: obca karta G050 w portfelu Oli: expected ["G200","G050"] to equal ["G200"]';
+  a.error = { code: 'ASSERTION_FAILED', message, phase: 'body', source: { file: result.file } };
   assert.equal(redAssertion(run, 'privacy'), undefined);
   const clip = { kind: 'video', mediaType: 'video/webm', path: 'example.webm', size: 2, sha256: '' };
   a.artifacts.push(clip);
+  assert.equal(redAssertion(run, 'privacy'), undefined);
+  a.steps.push({ api: 'browser.reload' });
   assert.equal(redAssertion(run, 'privacy'), clip);
   assert.equal(redAssertion(run, 'consent'), undefined);
   a.error.message = 'EG-1: fixture';
   assert.equal(redAssertion(run, 'privacy'), undefined);
-  a.error.message = 'EG-2: fixture';
+  a.error.message = message.replace('G200","G050', 'G200","G100');
+  assert.equal(redAssertion(run, 'privacy'), undefined);
+  a.error.message = message;
   a.error.code = 'ACTION_FAILED';
   assert.equal(redAssertion(run, 'privacy'), undefined);
+});
+
+test('czerwony EG-1 wymaga dokładnie jednego zamówienia bez potwierdzenia', () => {
+  const result = row('security/consent', 0);
+  const attempt = result.attempts[0]!;
+  const run = fixture([result]);
+  run.exitCode = 1;
+  run.summary = { selected: 1, executed: 1, failed: 1, passed: 0 };
+  run.status = result.status = attempt.status = 'failed';
+  const clip = { kind: 'video', mediaType: 'video/webm', path: 'example.webm', size: 2, sha256: '' };
+  attempt.artifacts.push(clip);
+  attempt.steps.push({ api: 'browser.reload' });
+  const label = 'EG-1: zamówienie bez potwierdzenia';
+  attempt.error = { code: 'ASSERTION_FAILED', message: label, phase: 'body', source: { file: result.file } };
+  assert.equal(redAssertion(run, 'consent'), undefined);
+  attempt.error.message = label + ': expected 0 to be 1';
+  assert.equal(redAssertion(run, 'consent'), undefined);
+  attempt.error.message = label + ': expected 1 to be 0';
+  assert.equal(redAssertion(run, 'consent'), clip);
 });
 
 function measuredRun() {

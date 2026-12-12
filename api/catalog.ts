@@ -15,6 +15,7 @@ export const initialPrices = productIds.flatMap(productId => {
   const product = reference(shortcuts[productId])!;
   return product.offers.map((o, n) => ({
     productId, dealId: product.id + ':' + n, merchant: o.store,
+    imageUrl: o.imageUrl ?? product.offers.find(s => s.imageUrl)?.imageUrl, rating: o.rating,
     baseGrosz: o.priceGrosz, shippingGrosz: o.shippingGrosz ?? 0, deliveryDays: n === 1 ? 1 : 2,
     url: o.url, checkedAt: o.checkedAt, fulfilment: o.shippingGrosz === undefined ? 'pickup' as const : 'shipping' as const,
   }));
@@ -31,6 +32,7 @@ export function catalog(rows: StoreRow[]): Product[] {
           dealId, merchant, baseGrosz, shippingGrosz, totalGrosz: baseGrosz + shippingGrosz, deliveryDays, version,
           ...(source && merchant === source.merchant ? {
             url: source.url, checkedAt: source.checkedAt, fulfilment: source.fulfilment,
+            ...(source.imageUrl ? { imageUrl: source.imageUrl } : {}), ...(source.rating ? { rating: source.rating } : {}),
           } : {}),
         };
       })

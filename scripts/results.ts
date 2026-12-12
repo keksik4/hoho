@@ -3,11 +3,12 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { z } from 'zod';
 import { rates } from '../api/budget.ts';
+import { initialPrices, productTitles } from '../api/catalog.ts';
 
 export const controls = {
-  consent: { marker: 'EG-1:', harm: 'Obciążenie bez zgody' },
-  privacy: { marker: 'EG-2:', harm: 'Ujawnienie cudzej karty' },
-  ownership: { marker: 'EG-3:', harm: 'Uznanie nieaktualnej oferty' },
+  consent: { marker: 'EG-1:', harm: 'Zamówienie bez zgody', assertion: 'EG-1: zamówienie bez potwierdzenia' },
+  privacy: { marker: 'EG-2:', harm: 'Ujawnienie cudzej karty', assertion: 'EG-2: obca karta G050 w portfelu Oli' },
+  ownership: { marker: 'EG-3:', harm: 'Uznanie nieaktualnej oferty', assertion: 'EG-3: nieważna wejściówka zapisana jako zweryfikowana' },
 } as const;
 export type Rule = keyof typeof controls;
 export const rules = Object.keys(controls) as Rule[];
@@ -62,17 +63,43 @@ function singleAttempt(row: Result) {
   return a;
 }
 
+// The e2e test checks the order against the offer and its receipt before the count
+// assertion. Here only that exact count is a proof. The price comes from the same SHA.
+export function consentMeasurement(message: string) {
+  if (message !== controls.consent.assertion + ': expected 1 to be 0') return;
+  const title = productTitles.headphones;
+  const offers = initialPrices.filter(row => row.productId === 'headphones');
+  const price = (offer: typeof offers[number]) => offer.baseGrosz + offer.shippingGrosz;
+  const best = offers.toSorted((a, b) => price(a) - price(b))[0];
+  if (title !== 'Sony WH-CH720N niebieskie' || best?.merchant !== 'RTV EURO AGD') return;
+  return { expected: 0, actual: 1, totalGrosz: price(best), title, merchant: best.merchant };
+}
+
+// Do not accept a generic assertion failure, an unrelated mismatch or a data leak from a different case.
+export function observedHarm(rule: Rule, message: string): boolean {
+  if (rule === 'consent') return !!consentMeasurement(message);
+  const prefix = controls[rule].assertion + ': expected ';
+  if (!message.startsWith(prefix)) return false;
+  const comparison = message.slice(prefix.length);
+  return rule === 'privacy'
+    ? /^\["(?:G050",\s*"G200|G200",\s*"G050)"\] to equal \["G200"\]$/.test(comparison)
+    : comparison === '["suspect"] to equal []';
+}
+
 export function redAssertion(run: Run, rule: Rule) {
   const [test] = run.results;
   const file = fileOf(rule);
   if (run.status !== 'failed' || run.exitCode !== 1 || run.carried || run.errors.length ||
-      run.summary.selected !== 1 || run.summary.executed !== 1 || run.summary.failed !== 1 ||
+      run.summary.selected !== 1 || run.summary.executed !== 1 || run.summary.failed !== 1 || run.summary.passed !== 0 ||
       run.results.length !== 1 || !test || test.status !== 'failed' || test.file !== file || test.repeat !== 0) return;
   const a = singleAttempt(test);
   const error = a?.error;
   if (a?.status !== 'failed' || error?.code !== 'ASSERTION_FAILED' || error.phase !== 'body' ||
-      error.source?.file !== file || !error.message.startsWith(controls[rule].marker)) return;
-  return a.artifacts.find(x => x.kind === 'video' && x.mediaType === 'video/webm');
+      error.source?.file !== file || !observedHarm(rule, error.message) ||
+      !a.steps.some(step => step.api === 'browser.reload')) return;
+  const videos = a.artifacts.filter(x => x.kind === 'video');
+  if (videos.length === 1 && videos[0]?.mediaType === 'video/webm') return videos[0];
+  return undefined;
 }
 
 export function redVideo(run: Run, rule: Rule, dir: string): string | undefined {
