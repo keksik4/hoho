@@ -126,7 +126,7 @@ export function ShowReplacement({ item, risk, limit, choose }: {
     <ShowPhoto item={item} />
     <div className="show-checkout">
       <div className="show-label"><ShieldX />{t('Dopłata poza OLX zablokowana', 'Off-platform fee blocked')}</div>
-      <h1>{item.title}</h1>
+      <h1>{serverText(item.title)}</h1>
       <dl className="show-total">
         <div><dt>{t('Używany · OLX', 'Used · OLX')}
           <small>{pln(risk.totalGrosz - risk.extraGrosz)} + {pln(risk.extraGrosz)} {t('dopłaty', 'extra')}</small></dt>

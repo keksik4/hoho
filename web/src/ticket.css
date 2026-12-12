@@ -128,6 +128,9 @@
   font-weight: 660;
 }
 .ticket-form .ticket-message label small { font-size: 12px; font-weight: 500; margin-left: auto }
+.ticket-form .offer-source { color: var(--ticket-detail); font-size: 13px }
+.ticket-form .offer-source summary { cursor: pointer; line-height: 1.4; padding-block: 4px }
+.ticket-form .offer-source p { padding-block: 5px; font-size: 15px }
 .verification .ticket-message.composer:focus-within { border-color: var(--ticket-title) }
 .verification .ticket-message.composer textarea:focus-visible {
   outline: 2px solid var(--ticket-title);

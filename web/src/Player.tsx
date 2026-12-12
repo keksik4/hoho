@@ -32,10 +32,7 @@ for (const line of recorded.lines) {
 
 function Subtitles({ line }: { line: Pick<DialogueLine, 'de' | 'pl'> }) {
   const translation = language() === 'en' && english.get(line.de)
-  return <>
-    <p lang="de">{line.de}</p>
-    <p lang={translation ? 'en' : 'pl'}>{translation || line.pl}</p>
-  </>
+  return <p lang={translation ? 'en' : 'pl'}>{translation || line.pl}</p>
 }
 
 type Playback = 'start' | 'playing' | 'paused' | 'finished' | 'failed'
@@ -320,7 +317,7 @@ function ManualPlayer({ autoplay, onQuestion }: Omit<PlayerProps, 'guided'>) {
       <div className="radio-title">
         <span className="speaker">{line ? speakerName(line.speaker) : t('Rozmowa', 'Conversation')} {line && <small>{index + 1}/{lines.length}</small>}</span>
         <span className="radio-credit">{t('Głosy', 'Voices')} <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a></span>
-        <span className="radio-languages">{t('DE / PL', 'DE / EN')}</span>
+        <span className="radio-languages">{t('Napisy PL', 'Subtitles EN')}</span>
       </div>
       {line && cue && (
         <>
@@ -371,7 +368,11 @@ function ManualPlayer({ autoplay, onQuestion }: Omit<PlayerProps, 'guided'>) {
               </li>
             ))}
           </ol>
-          <p>{t('Rozmowa demonstracyjna · DE / PL · Głosy syntetyczne ElevenLabs', 'Demo conversation · DE / EN · Synthetic voices by ElevenLabs')}</p>
+          <details>
+            <summary>{t('Oryginalny zapis po niemiecku', 'Original German transcript')}</summary>
+            {lines.map(item => <p key={item.id} lang="de">{item.de}</p>)}
+          </details>
+          <p>{t('Niemieckie nagranie · Głosy syntetyczne ElevenLabs', 'German audio · Synthetic voices by ElevenLabs')}</p>
         </Modal>
       )}
     </section>

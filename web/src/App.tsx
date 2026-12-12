@@ -104,7 +104,7 @@ export function App() {
   const toolsToggle = useRef<HTMLButtonElement>(null)
   const [prefs, setPrefs] = useState<Preferences>(defaults)
   const [setup, setSetup] = useState<'editing' | undefined>()
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState<{ text: string; english?: string }>({ text: '' })
   const [people, setPeople] = useState<GiftPerson[]>([])
   const [previewing, setPreviewing] = useState(false)
   const [showId, setShowId] = useState(0)
@@ -155,7 +155,7 @@ export function App() {
     setPurchase(undefined)
     setOriginal(true)
     setPeople([])
-    setDraft('')
+    setDraft({ text: '' })
     setPreviewing(false)
     setShowNotice('')
     setShowId(0)
@@ -169,11 +169,16 @@ export function App() {
   function preview(name?: string) {
     if (!name && previewing && !operation.submitted) return
     setPreviewing(true)
-    setDraft(headphoneSearch(name))
+    setDraft({
+      text: headphoneSearch(name),
+      english: !name || name === 'Sony WH-CH720N'
+        ? 'Find blue Sony WH-CH720N headphones with ANC for up to 400 zł'
+        : 'Find ' + name + ' headphones and compare prices.',
+    })
   }
-  function editDraft(text: string) {
+  function editDraft(text: string, english?: string) {
     setPreviewing(false)
-    setDraft(text)
+    setDraft({ text, english })
   }
 
   async function load(action: 'state' | 'reset' | Account = 'state') {
@@ -440,14 +445,14 @@ export function App() {
                 <div ref={consoleRef} className="user-view">
                   {!example && !purchasing && !findingTickets && (previewing && !operation.submitted
                     ? <PreviewStage close={() => setPreviewing(false)} choose={preview} paused={paused || !!setup || choosing} />
-                    : <Welcome inspect={inspect} trace={trace} guest={guest} winter={winter} draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
+                    : <Welcome inspect={inspect} trace={trace} guest={guest} winter={winter} draft={draft.text} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
                   <div className="desk">
                     <div className="workspace">
                       <section className="surface" aria-label={findingTickets ? t('Bilety', 'Tickets') : t('Asystent zakupowy', 'Shopping assistant')}>
                         {findingTickets ? <Suspense fallback={<Busy>{t('Wczytuję wyszukiwarkę…', 'Loading event search…')}</Busy>}>
                           <EventSearch key={user} user={snapshot.wallet.user} winter={winter} paused={paused}
                             onProgress={setTicketProgress} onLock={setTicketLocked} />
-                        </Suspense> : <Trade guide={!example && !previewing ? guide : undefined} selected={people} setSelected={setPeople} paused={paused} preferences={prefs} draft={draft} onDraft={editDraft} preview={preview} presenting={!!showId}
+                        </Suspense> : <Trade guide={!example && !previewing ? guide : undefined} selected={people} setSelected={setPeople} paused={paused} preferences={prefs} draft={draft.text} draftEnglish={draft.english} onDraft={editDraft} preview={preview} presenting={!!showId}
                           key={step + user + (example ?? '') + showId} snapshot={snapshot} step={step} guided={!!example}
                           operation={operation} {...fields} switchTo={load} navigate={navigate} onOriginalChange={setOriginal} />}
                       </section>
