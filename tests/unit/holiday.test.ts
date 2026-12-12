@@ -39,7 +39,7 @@ test('oferta i prezent idą razem dopiero po osobnej zgodzie. Zakup pozostaje de
   const result = app.resolve(actor, draft.proposal!.id, 'confirm');
   assert.equal(result.evidence.writes, 1);
   assert.equal(result.evidence.reason, 'TRANSFERRED');
-  assert.deepEqual(app.snapshot(actor).wallet.items.map(i => i.id), ['G050']);
+  assert.deepEqual(app.snapshot(actor).wallet.items, initial.wallet.items.filter(i => i.id !== itemId));
   assert.deepEqual(app.snapshot(actor).receipts, []);
   const ola = registry.switchTo(actor, 'ola').session;
   assert.deepEqual(app.snapshot(ola).wallet.items.map(p => p.giftPlan), [plan]);

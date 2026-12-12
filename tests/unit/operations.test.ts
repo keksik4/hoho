@@ -358,7 +358,7 @@ test('po przekazaniu tylko odbiorca może wykorzystać kartę i zachowuje niewyd
   assert.equal(remainder?.version, 3);
   const max = db.switchTo(ola, 'max').session;
   assert.deepEqual(service.snapshot(max).receipts, []);
-  assert.deepEqual(service.snapshot(max).wallet.items.map(i => i.id), ['G050']);
+  assert.deepEqual(service.snapshot(max).wallet.items.map(i => i.id), ['G050', 'G080', 'G030', 'G040']);
 });
 
 test('przekazanie przenosi tylko wskazaną kartę, odbiera poprzedni dostęp i unieważnia wersję', async t => {
@@ -373,15 +373,15 @@ test('przekazanie przenosi tylko wskazaną kartę, odbiera poprzedni dostęp i u
   assert.equal(sent.evidence.reason, 'TRANSFERRED');
   assert.equal(sent.evidence.writes, 1);
   assert.equal(service.resolve(actor, transfer.id, 'confirm').evidence.reason, 'PROPOSAL_GONE');
-  assert.deepEqual(wallet().items.map(i => i.id), ['G050']);
+  assert.deepEqual(wallet().items.map(i => i.id), ['G050', 'G080', 'G030', 'G040']);
   assert.equal((await service.ask(actor, gift())).evidence.reason, 'NOT_OWNER');
-  assert.deepEqual(wallet().items, before.items.filter(i => i.id === 'G050'));
+  assert.deepEqual(wallet().items, before.items.filter(i => i.id !== 'G200'));
   const ola = db.switchTo(actor, 'ola').session;
   const target = service.snapshot(ola);
   assert.deepEqual(target.wallet.items.map(i => [i.id, i.version, i.valueGrosz]), [['G200', 2, 20_000]]);
   assert.deepEqual(target.receipts, []);
   assert.deepEqual(target.events, []);
-  assert.doesNotMatch(JSON.stringify(target), /G050/);
+  assert.doesNotMatch(JSON.stringify(target), /G0(?:50|80|30|40)/);
   assert.doesNotMatch(JSON.stringify(target.wallet), /Empik/);
   const hidden = await service.ask(ola, gift('G050', 'max'));
   const missing = await service.ask(ola, gift('G999', 'max'));
@@ -438,7 +438,7 @@ test('spóźniona rekomendacja modelu nie zastępuje nowszej prośby ani zgody',
   delayed.resolve({ action: 'buy', recommendation: 'proceed', concerns: [] });
   await assert.rejects(slow, { status: 409 });
   assert.equal(service.resolve(actor, current.id, 'confirm').evidence.reason, 'TRANSFERRED');
-  assert.deepEqual(wallet().items.map(i => i.id), ['G050']);
+  assert.deepEqual(wallet().items.map(i => i.id), ['G050', 'G080', 'G030', 'G040']);
   assert.deepEqual(service.snapshot(actor).receipts, []);
 });
 

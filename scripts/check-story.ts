@@ -48,6 +48,7 @@ export async function verifyStory(port: number, [buy, transfer, listing] = varia
   const price = Math.min(...headphones.deals.map(deal => deal.baseGrosz + deal.shippingGrosz));
   assert.equal(offer.totalGrosz, price);
   assert.equal(initial.wallet.items.filter(item => item.kind === 'order').length, 0);
+  assert.deepEqual(initial.wallet.items.map(t => t.id), ['G200', 'G050', 'G080', 'G030', 'G040']);
   assert.deepEqual(initial.receipts, []);
   const valid = initial.offers.find(o => o.id === 'verified');
   assert.ok(valid);
@@ -91,12 +92,12 @@ export async function verifyStory(port: number, [buy, transfer, listing] = varia
   assert.equal(sent.receipt, undefined);
   const ola = await switchTo('ola');
   assert.deepEqual(ola.wallet.items.map(t => [t.id, t.version]), [['G200', 2]]);
-  assert.doesNotMatch(JSON.stringify(ola), /G050|Z001/);
+  assert.doesNotMatch(JSON.stringify(ola), /G0(?:50|80|30|40)|Z001/);
   assert.deepEqual(ola.approvedOfferIds, []);
   assert.deepEqual(ola.receipts, []);
   const max = await switchTo('max');
   assert.deepEqual(max.receipts, [receipt]);
-  assert.deepEqual(max.wallet.items.map(t => t.id), ['G050','Z001']);
+  assert.deepEqual(max.wallet.items, paid.wallet.items.filter(t => t.id !== 'G200'));
   const result = await ask('Sprawdź ofertę', { kind: 'verify', offerId: 'suspect', text: listing });
   assert.equal(result.decision, 'deny');
   assert.equal(result.evidence.writes, 0);

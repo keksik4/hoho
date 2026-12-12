@@ -9,8 +9,10 @@ import { test, type TestContext } from 'node:test';
 import type { Analyzer, Assessment } from '../../api/claude.ts';
 import { api } from '../../api/http.ts';
 import { Registry } from '../../api/repository.ts';
+import { matchGift } from '../../api/gifts.ts';
+import { publicProduct } from '../../api/market.ts';
 import { shop } from '../../api/service.ts';
-import { updateWallet } from '../../api/wallet.ts';
+import { migrateGiftCards, updateWallet } from '../../api/wallet.ts';
 import type { RequestBody, Snapshot } from '../../shared/shop.ts';
 import { giftExamples, type WalletAction } from '../../shared/wallet.ts';
 
@@ -30,6 +32,79 @@ function setup(t: TestContext, analyze = approve) {
   const apply = (body: unknown, session = actor) => updateWallet(registry, session, body, service.snapshot);
   return { registry, actor, token, service, apply };
 }
+
+test('pięć różnych kart startowych należy tylko do Maxa i nie generuje aktywacji', t => {
+  const { registry, actor, service } = setup(t);
+  const state = service.snapshot(actor);
+  const gifts = state.wallet.items;
+  assert.deepEqual(gifts.map(i => [i.id, i.merchant, i.valueGrosz, i.version]), [
+    ['G200', 'Media Expert', 20_000, 1], ['G050', 'Empik', 5_000, 1],
+    ['G080', 'IKEA', 8_000, 1], ['G030', 'Decathlon', 3_000, 1], ['G040', 'Sportano', 4_000, 1],
+  ]);
+  for (const gift of gifts) {
+    assert.ok(state.catalogStores?.includes(gift.merchant!));
+    assert.equal(matchGift(gifts, gift.merchant!, 50_000)?.itemId, gift.id);
+  }
+  assert.deepEqual(state.walletHistory, []);
+  const ola = registry.switchTo(actor, 'ola').session;
+  assert.deepEqual(service.snapshot(ola).wallet.items, []);
+  assert.deepEqual(service.snapshot(registry.open(ola).session).wallet.items, gifts);
+});
+
+test('migracja starych przestrzeni nie przywraca wydanych kart i zachowuje właściciela, wersję i resztę', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'encore-gift-edition-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'test.sqlite');
+  const old = new Registry(path);
+  const first = old.open().session;
+  const visiting = old.switchTo(first, 'ola').session;
+  const second = old.open().session;
+  try {
+    old.db.prepare("DELETE FROM items WHERE space=? AND id IN ('G050','G080','G030','G040')").run(first.space);
+    const pack = publicProduct('quechua-escape-500-rolltop-23l', old.prices)!;
+    const gift = matchGift(old.snapshot(second).wallet.items, pack.merchant, pack.totalGrosz)!;
+    assert.equal(gift.itemId, 'G030');
+    old.transaction(() => {
+      old.purchase(second, pack, pack, 'visa', gift);
+      old.transfer(second, old.item(second.space, 'G080')!, 'ola');
+    });
+    old.db.prepare("UPDATE items SET valueGrosz=525,version=2 WHERE space=? AND id='G040'").run(second.space);
+    old.db.exec('ALTER TABLE spaces DROP COLUMN giftEdition');
+  } finally { old.close(); }
+  const migrated = new Registry(path);
+  try {
+    assert.deepEqual(migrated.snapshot(visiting).wallet.items, []);
+    const max = migrated.switchTo(visiting, 'max').session;
+    assert.deepEqual(migrated.snapshot(max).wallet.items.map(i => i.id), ['G200', 'G080', 'G030', 'G040']);
+    assert.equal(migrated.item(second.space, 'G030'), undefined);
+    assert.equal(migrated.snapshot(second).receipts?.[0]?.gift?.itemId, 'G030');
+    assert.equal(migrated.item(second.space, 'G040')?.valueGrosz, 525);
+    assert.equal(migrated.item(second.space, 'G040')?.version, 2);
+    const ola = migrated.switchTo(second, 'ola').session;
+    assert.deepEqual(migrated.snapshot(ola).wallet.items.map(i => [i.id, i.version]), [['G080', 2]]);
+    // Even if no receipt survives for an exhausted card, an upgrade must not reissue it.
+    migrated.db.prepare("DELETE FROM items WHERE space=? AND id='G030'").run(first.space);
+  } finally { migrated.close(); }
+  const reopened = new Registry(path);
+  t.after(() => reopened.close());
+  for (const space of [first.space, second.space]) assert.equal(reopened.item(space, 'G030'), undefined);
+  assert.equal(reopened.item(first.space, 'G050'), undefined);
+  assert.equal(reopened.item(second.space, 'G080')?.owner, 'ola');
+});
+
+test('błąd uzupełniania wycofuje całą serię kart i oznaczenie wersji', t => {
+  const { registry, actor } = setup(t);
+  registry.db.exec(`DELETE FROM items WHERE id IN ('G080','G030','G040');
+    UPDATE spaces SET giftEdition=1;
+    CREATE TEMP TRIGGER fault BEFORE INSERT ON items WHEN NEW.id='G040'
+    BEGIN SELECT RAISE(ABORT,'seed failure'); END;`);
+  const issue = () => registry.transaction(() => migrateGiftCards(registry.db));
+  assert.throws(issue, /seed failure/);
+  assert.deepEqual(registry.snapshot(actor).wallet.items.map(i => i.id), ['G200', 'G050']);
+  registry.db.exec('DROP TRIGGER fault');
+  issue();
+  assert.deepEqual(registry.snapshot(actor).wallet.items.map(i => i.id), ['G200', 'G050', 'G080', 'G030', 'G040']);
+});
 
 test('aktywowana karta wymaga potwierdzenia i poprawnego profilu, a doładowania są odrzucone', t => {
   const { service, actor, apply } = setup(t);
@@ -78,7 +153,7 @@ test('równoległe POST z tym samym UUID księgują raz, a zmiana danych lub kon
   const input = redeem();
   const both = await Promise.all([post(input), post({ ...input, requestId: input.requestId.toUpperCase() })]);
   const state = service.snapshot(actor);
-  assert.equal(state.wallet.items.length, 3);
+  assert.equal(state.wallet.items.length, 6);
   assert.equal(state.events.length, 1);
   assert.equal(state.walletHistory?.length, 1);
   for (const reply of both) {

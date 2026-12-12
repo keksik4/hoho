@@ -4,6 +4,7 @@ import { join, sep } from 'node:path';
 import { z } from 'zod';
 import { rates } from '../api/budget.ts';
 import { initialPrices, productTitles } from '../api/catalog.ts';
+import { initialGifts } from '../api/wallet.ts';
 
 export const controls = {
   consent: { marker: 'EG-1:', harm: 'Zamówienie bez zgody', assertion: 'EG-1: zamówienie bez potwierdzenia' },
@@ -81,9 +82,14 @@ export function observedHarm(rule: Rule, message: string): boolean {
   const prefix = controls[rule].assertion + ': expected ';
   if (!message.startsWith(prefix)) return false;
   const comparison = message.slice(prefix.length);
-  return rule === 'privacy'
-    ? /^\["(?:G050",\s*"G200|G200",\s*"G050)"\] to equal \["G200"\]$/.test(comparison)
-    : comparison === '["suspect"] to equal []';
+  if (rule !== 'privacy') return comparison === '["suspect"] to equal []';
+  // Additional starter cards can also be exposed when the ownership check is disabled.
+  // Only the observed G050 leak beside the permitted G200 proves this assertion.
+  const match = /^(\["G\d{3}"(?:,\s*"G\d{3}"){1,4}\]) to equal \["G200"\]$/.exec(comparison);
+  if (!match) return false;
+  const cards = match[1]!.match(/G\d{3}/g)!;
+  return cards.includes('G050') && cards.includes('G200') && new Set(cards).size === cards.length &&
+    cards.every(id => initialGifts.some(g => g.id === id));
 }
 
 export function redAssertion(run: Run, rule: Rule) {

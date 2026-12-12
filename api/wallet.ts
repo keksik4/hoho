@@ -12,10 +12,17 @@ const action = z.strictObject({
   kind: z.literal('redeem'), code: z.string().trim().max(40).toUpperCase(),
 }) satisfies z.ZodType<WalletAction>;
 
+export const giftEdition = 2;
+const addedGifts = [
+  { id: 'G080', merchant: 'IKEA', valueGrosz: 8_000 },
+  { id: 'G030', merchant: 'Decathlon', valueGrosz: 3_000 },
+  { id: 'G040', merchant: 'Sportano', valueGrosz: 4_000 },
+] as const;
 export const initialGifts = [
   { id: 'G200', merchant: 'Media Expert', valueGrosz: 20_000 },
   { id: 'G050', merchant: 'Empik', valueGrosz: 5_000 },
-];
+  ...addedGifts,
+] as const;
 
 // A renamed sample and its historical code represent one entitlement. Never issue an old code.
 const oldCodes = new Map([['TECH-5M2V', 'KINO-5M2V'], ['DOM-7K4P', 'CZYTAJ-7K4P']]);
@@ -25,6 +32,20 @@ const samples = giftExamples.map(gift => {
 });
 
 export function migrateGiftCards(db: DatabaseSync) {
+  // The marker belongs to a space, independently of its active profile. A missing
+  // item may already have been spent. Don't recreate it on a later restart.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('spaces') WHERE name='giftEdition'").get()) {
+    db.exec('ALTER TABLE spaces ADD COLUMN giftEdition INTEGER NOT NULL DEFAULT 1');
+  }
+  const add = db.prepare(`INSERT INTO items(space,id,owner,kind,title,merchant,valueGrosz,version)
+    SELECT s.id,?,'max','gift',?,?,?,1 FROM spaces s
+    WHERE s.giftEdition < ?
+      AND NOT EXISTS (SELECT 1 FROM items i WHERE i.space=s.id AND (i.id=? OR json_extract(i.receipt,'$.gift.itemId')=?))
+      AND NOT EXISTS (SELECT 1 FROM wallet_entries w WHERE w.space=s.id AND w.itemId=?)`);
+  for (const { id, merchant, valueGrosz } of addedGifts) {
+    add.run(id, merchant, merchant, valueGrosz, giftEdition, id, id, id);
+  }
+  db.prepare('UPDATE spaces SET giftEdition=? WHERE giftEdition < ?').run(giftEdition, giftEdition);
   const seed = db.prepare("UPDATE items SET title=?,merchant=? WHERE kind='gift' AND id=? AND merchant IS NULL");
   for (const { id, merchant } of initialGifts) seed.run(merchant, merchant, id);
   const rename = db.prepare("UPDATE wallet_entries SET title=?,merchant=? WHERE method='gift' AND giftHash IN (?,?) AND merchant IS NULL");

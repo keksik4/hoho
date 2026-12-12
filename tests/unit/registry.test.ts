@@ -43,7 +43,7 @@ test('nieaktualne prawo do biletu zatrzymuje ofertę bez ujawniania nowej osoby'
   assert.equal(result.decision, 'deny');
   assert.equal(result.checks?.filter(c => c.status === 'block').length, 2);
   assert.doesNotMatch(JSON.stringify(result), /\bola\b/i);
-  assert.deepEqual(service.snapshot(actor).wallet.items.map(x => x.id), ['G200','G050']);
+  assert.deepEqual(service.snapshot(actor).wallet.items.map(x => x.id), ['G200', 'G050', 'G080', 'G030', 'G040']);
 });
 
 test('zmiana osoby odbiera dostęp do poprzedniego portfela, historii i spóźnionej odpowiedzi', async t => {

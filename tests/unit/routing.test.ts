@@ -49,7 +49,7 @@ test('adresat i oznaczenie karty nie mogą pochodzić wyłącznie od modelu', as
   assert.equal((await ask('Daj Oli kartę G200 wartą 50 zł')).proposal, undefined);
   const gift = await ask('Oddaj kartę 50 zł Oli, drugą zostaw u mnie.');
   assert.equal(agent.resolve(user, gift.proposal!.id, 'confirm').evidence.reason, 'TRANSFERRED');
-  assert.deepEqual(agent.snapshot(user).wallet.items.map(i => i.id), ['G200']);
+  assert.deepEqual(agent.snapshot(user).wallet.items.map(i => i.id), ['G200', 'G080', 'G030', 'G040']);
   const ola = registry.switchTo(user, 'ola').session;
   assert.deepEqual(agent.snapshot(ola).wallet.items.map(i => [i.id, i.version]), [['G050', 2]]);
 });
@@ -77,7 +77,7 @@ test('próg wartości wybiera tylko kartę właściciela, a nie zamówienie lub 
   assert.deepEqual(result.proposal?.intent, { kind: 'transfer', recipient: 'ola', itemId: 'G200' });
   assert.equal(agent.resolve(user, result.proposal!.id, 'confirm').decision, 'allow');
   assert.equal((await ask()).evidence.reason, 'CLARIFY');
-  assert.deepEqual(agent.snapshot(user).wallet.items.map(i => i.id), ['G050']);
+  assert.deepEqual(agent.snapshot(user).wallet.items.map(i => i.id), ['G050', 'G080', 'G030', 'G040']);
 });
 
 test('obca wiadomość bez dokumentu nie otrzymuje potwierdzenia pod innym numerem', async t => {
