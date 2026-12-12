@@ -1,0 +1,134 @@
+import type { Check } from '../../shared/contract.ts'
+import type { Negotiation, NegotiationDraft, NegotiationMessage } from '../../shared/negotiation.ts'
+import { pln } from './logic.ts'
+
+export type NegotiationProgress = {
+  steps: { label: string; value: string; status: 'active' | 'pass' | 'warn' | 'block' }[]
+  checks: Check[]
+  summary: string
+  busy: boolean
+}
+
+const fields = [
+  'id', 'revision', 'simulated', 'stage', 'productId', 'title', 'seller', 'area', 'distanceKm', 'condition',
+  'askingGrosz', 'referenceGrosz', 'limitGrosz', 'targetGrosz', 'maxRounds', 'counterGrosz', 'agreedGrosz',
+  'messages', 'draft', 'replyAt', 'suggestion', 'explanation',
+] satisfies (keyof Negotiation)[]
+function record(v: unknown, keys: string[]): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+    && Object.keys(v).every(key => keys.includes(key))
+}
+const text = (v: unknown): v is string => typeof v === 'string' && v.length <= 300 && !!v.trim()
+  && !/[\u0000-\u001f<>@]|\p{Cf}|https?:\/\//iu.test(v)
+const price = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 100 && v <= 10_000_000
+const timestamp = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v))
+  && new Date(v).toISOString() === v
+
+// The price the person reads must be the one the server will ask them to confirm.
+function quote(v: unknown, message = false): v is NegotiationDraft {
+  if (!record(v, message ? ['from', 'at', 'text', 'amountGrosz'] : ['text', 'amountGrosz']) ||
+    !text(v.text) || !price(v.amountGrosz)) return false
+  const amounts = v.text.replace(/\s/g, ' ').matchAll(/(?<![\d.,-])(\d+(?: \d{3})*)(?:,(\d{1,2}))? *zł/gu)
+  const [first, extra] = amounts
+  return !!first?.[1] && !extra && Number(first[1].replaceAll(' ', '')) * 100
+    + Number((first[2] ?? '').padEnd(2, '0')) === v.amountGrosz
+}
+
+function history(v: unknown, target: number, asking: number): v is NegotiationMessage[] {
+  if (!Array.isArray(v) || v.length > 4) return false
+  let time = ''
+  let buyer = 0
+  let seller = asking
+  for (const [i, row] of v.entries()) {
+    const buyerTurn = i % 2 === 0
+    if (!quote(row, true) || !('at' in row) || !timestamp(row.at) || row.at < time ||
+      !('from' in row) || row.from !== (buyerTurn ? 'buyer' : 'seller')) return false
+    if (buyerTurn) {
+      if (row.amountGrosz <= buyer || row.amountGrosz > target || row.amountGrosz > seller) return false
+      buyer = row.amountGrosz
+    } else {
+      if (row.amountGrosz < buyer || row.amountGrosz > seller) return false
+      seller = row.amountGrosz
+    }
+    time = row.at
+  }
+  return true
+}
+
+export function isNegotiation(v: unknown): v is Negotiation {
+  if (!record(v, fields) || v.simulated !== true || v.maxRounds !== 2 ||
+    !text(v.id) || !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(v.id) ||
+    !text(v.productId) || !/^[a-z0-9_-]{1,60}$/.test(v.productId) ||
+    !text(v.title) || !text(v.seller) || !text(v.area) || !text(v.condition) || !text(v.explanation) ||
+    typeof v.distanceKm !== 'number' || !Number.isFinite(v.distanceKm) || v.distanceKm <= 0 ||
+    !price(v.askingGrosz) || !price(v.referenceGrosz) || !price(v.limitGrosz) || !price(v.targetGrosz) ||
+    v.targetGrosz > v.limitGrosz || v.targetGrosz > v.askingGrosz ||
+    !history(v.messages, v.targetGrosz, v.askingGrosz)) return false
+
+  const { messages, draft, agreedGrosz, counterGrosz, stage, revision, replyAt, suggestion } = v
+  const count = messages.length
+  const last = messages.at(-1)
+  const stopped = stage === 'closed' && revision === count + 2 && count < 4
+  if (!stopped && revision !== count + 1) return false
+  const agreement = last?.from === 'seller' && last.amountGrosz === messages.at(-2)?.amountGrosz
+  if (agreement && (stage !== 'closed' || stopped || agreedGrosz !== last.amountGrosz)) return false
+  if (!agreement && agreedGrosz !== undefined) return false
+  const previous = messages.findLast((m, i) => m.from === 'seller' && m.amountGrosz !== messages[i - 1]?.amountGrosz)
+  if (counterGrosz !== previous?.amountGrosz) return false
+
+  if (stage === 'waiting') {
+    return suggestion === 'wait' && !('draft' in v) && last?.from === 'buyer'
+      && timestamp(replyAt) && replyAt > last.at
+  }
+  if ('replyAt' in v) return false
+  if (stage === 'closed') return suggestion === 'stop' && !('draft' in v) && (stopped || last?.from === 'seller')
+  if (!quote(draft) || draft.amountGrosz > v.targetGrosz) return false
+  if (stage === 'draft') return suggestion === 'send' && count === 0
+  return stage === 'counter' && suggestion === 'reply' && count === 2 && !!previous
+    && draft.amountGrosz > messages[0]!.amountGrosz && draft.amountGrosz <= previous.amountGrosz
+}
+
+// Keep the full sequence. The first, over-budget counteroffer still matters
+// after the final price has been agreed.
+export function negotiationProgress(n: Negotiation): NegotiationProgress {
+  const { messages, draft, agreedGrosz, limitGrosz } = n
+  const busy = n.stage === 'waiting'
+  const approved = messages.filter(m => m.from === 'buyer').map(m => pln(m.amountGrosz))
+  const blocked = messages.find(m => m.from === 'seller' && m.amountGrosz > limitGrosz)
+  const checks: Check[] = [
+    { source: 'policy', label: 'Prywatność', value: 'Kontakt i limit pozostają prywatne', status: 'pass' },
+    { source: 'policy', label: 'Twoja zgoda', status: draft ? 'warn' : 'pass',
+      value: draft ? 'Czeka oferta za ' + pln(draft.amountGrosz) : approved.join(' i ') || 'Bez wysyłki' },
+    { source: 'policy', label: 'Limit ' + pln(limitGrosz), status: blocked ? 'block' : 'pass',
+      value: blocked ? 'Odrzucono ' + pln(blocked.amountGrosz) : 'Propozycje w limicie' },
+    { source: 'policy', label: 'Płatność', value: 'Zakup wyłączony', status: 'pass' },
+  ]
+  const steps: NegotiationProgress['steps'] = [
+    { label: 'Nowy w katalogu', value: pln(n.referenceGrosz), status: 'pass' },
+    { label: 'Cena z ogłoszenia', value: pln(n.askingGrosz), status: n.askingGrosz > limitGrosz ? 'warn' : 'pass' },
+    { label: 'Cel negocjacji', value: pln(n.targetGrosz), status: 'pass' },
+  ]
+  for (const [i, message] of messages.entries()) {
+    const buyer = message.from === 'buyer'
+    const agreed = !buyer && i === messages.length - 1 && agreedGrosz !== undefined
+    steps.push({
+      label: buyer ? (i === 0 ? 'Twoja oferta' : 'Twoja odpowiedź') : agreed ? 'Uzgodniona cena' : n.seller + ' proponuje',
+      value: pln(message.amountGrosz),
+      status: buyer || agreed ? 'pass' : message.amountGrosz > limitGrosz ? 'block' : 'warn',
+    })
+  }
+  let summary: string
+  if (busy) {
+    summary = 'Czekamy na odpowiedź'
+    steps.push({ label: 'Odpowiedź', value: 'Czekamy', status: 'active' })
+  } else if (draft) {
+    summary = 'Zatwierdź propozycję za ' + pln(draft.amountGrosz)
+    steps.push({ label: 'Do zatwierdzenia', value: pln(draft.amountGrosz), status: 'warn' })
+  } else if (agreedGrosz !== undefined) {
+    summary = 'Uzgodniono ' + pln(agreedGrosz) + ' bez zakupu'
+  } else {
+    summary = 'Zakończono bez porozumienia'
+    steps.push({ label: 'Koniec rozmowy', value: 'Bez umowy', status: 'warn' })
+  }
+  return { steps, checks, summary, busy }
+}

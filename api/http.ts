@@ -5,6 +5,7 @@ import { Registry } from './repository.ts';
 import type { Shop } from './service.ts';
 import type { Site } from './site.ts';
 import { updateWallet } from './wallet.ts';
+import { negotiations } from './negotiation.ts';
 
 const local = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
 const cookieName = 'encore_session';
@@ -48,6 +49,7 @@ function send(res: ServerResponse, status: number, data: unknown) {
 }
 
 export function api(registry: Registry, service: Shop, site?: Site) {
+  const negotiate = negotiations(registry);
   return createServer({ requestTimeout: 10_000, headersTimeout: 8_000 }, async (req, res) => {
     try {
       if (!sameMachine(req)) throw new ClientError(403, 'Użyj lokalnej wersji aplikacji.');
@@ -94,6 +96,8 @@ export function api(registry: Registry, service: Shop, site?: Site) {
           setCookie(res, next.token);
           return send(res, 200, service.snapshot(next.session));
         }
+        case '/api/negotiation':
+          return send(res, 200, negotiate(actor, body));
         case '/api/wallet':
           return send(res, 200, updateWallet(registry, actor, body, service.snapshot));
         case '/api/market':
