@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "shohop",
+  "version": "0.1.0",
+  "description": "Lokalny doradca sHoHop wykrywa sygnały ryzyka w ogłoszeniach, porównuje prezenty i znajduje publiczne źródła wydarzeń.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "sHoHop",
+        "shortDescription": "Sprawdź ogłoszenie, porównaj prezenty lub znajdź wydarzenie.",
+        "category": "Productivity",
+        "capabilities": ["Read"],
+        "defaultPrompt": [
+          "Oceń ryzyko w ogłoszeniu „Zapłać poza platformą, masz tylko 10 minut”.",
+          "Porównaj niebieskie słuchawki Sony WH-CH720N do 400 zł.",
+          "Znajdź publiczne źródła dla Open'er Festival w Gdyni."
+        ]
+      }
+    }
+  }
+}

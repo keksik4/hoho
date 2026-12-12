@@ -1,4 +1,5 @@
 import type { CatalogItem, CatalogOffer, Intent, Result } from '../shared/shop.ts';
+import { animalTopics, positiveTopics } from '../shared/giftTopics.ts';
 import { check, money } from './checks.ts';
 import { catalogStores, categories, market, selection, type PriceBook } from './market.ts';
 import type { Refresh } from './public-prices.ts';
@@ -85,14 +86,10 @@ const petNeeds = [
   /\bobroz/, /\bszel(?:k|ek)/, /\bkaganiec|\bkaganc/, /\bmis(?:k|ek)/, /\btransporter/, /\bmaskotk/,
 ];
 const toy = /\b(?:zabaw|toys?\b)/;
-const species = {
-  cats: /\b(?:kot(?:a|em|y|u|ow|om|ami|ach|ek|k[aioue]|kow|kom|kiem|ce|ecz\w+)?|koci(?:e|a|at\w*|ak\w*|ar\w*|c\w*|ch|ego|ej)?|kocur\w*|cats?|kittens?|katzen?)\b/,
-  pets: /\b(?:pies|ps(?:a|y|u|ow|om|em|ami|ach)|pies(?:ek|k\w+)|psi(?:ak\w*|e|a|ch|ego|ej|ar\w*)?|szczen\w+|dogs?|puppy|puppies|hund(?:e|es)?)\b/,
-};
-type Pet = keyof typeof species;
-export function petInterests(input: string): Pet[] {
-  const text = normalize(input);
-  return (Object.keys(species) as Pet[]).filter(key => species[key].test(text));
+type Pet = keyof typeof animalTopics;
+export function petInterests(input: string, includingExcluded = false): Pet[] {
+  const text = includingExcluded ? normalize(input) : positiveTopics(input);
+  return (Object.keys(animalTopics) as Pet[]).filter(key => animalTopics[key].test(text));
 }
 
 // Only the curated catalog determines the animal, never the model or the listing title.
@@ -119,8 +116,8 @@ const custom = [/\bgrawer/, /\bpersonaliz/, /\bna zamowienie\b/];
 // Match the published fit, sport and main colour. An accent in a colourway
 // (e.g. black uppers with a white logo) does not make a shoe white.
 const shoeFeatures: [RegExp, RegExp][] = [
-  [/\b(?:mesk|dla mezczyzn|dla panow)/, /\bmesk/],
-  [/\b(?:damsk|kobiec|dla kobiet|dla pan\b)/, /\bdamsk/],
+  [/\b(?:mesk|dla mezczyzn|dla panow|dla biegacza\b)/, /\bmesk/],
+  [/\b(?:damsk|kobiec|dla kobiet|dla pan\b|dla biegaczk)/, /\bdamsk/],
   [/\bdorosl/, /\b(?:mesk|damsk|dorosl)/],
   [/\b(?:dziec|junior)/, /\bdzieciec/],
   [/\b(?:niemowl|maluch|najmlodsz)/, /\bnajmlodsz/],
@@ -136,14 +133,14 @@ const shoeFeatures: [RegExp, RegExp][] = [
 const shoeColours = [...colors, 'granatow', 'zolt', 'turkusow', 'kremow', 'zlote', 'bordow'];
 const otherShoes = /\b(?:trekking|gorsk|trail|terenow|w teren|pilk|korki|halow|tenis|siatk|zimow|sandal|szpilk|sznurowk|wkladk|pasta do but)/;
 
-function shoeFilter(request: string) {
+export function shoeFilter(request: string) {
   if (otherShoes.test(request)) return () => false;
   const attributes = shoeFeatures.filter(([phrase]) => phrase.test(request)).map(([, feature]) => feature);
   const colourText = request.replace(/\bczern\w*/g, 'czarn').replace(/\bbiel\b/g, 'bial');
   const shades = shoeColours.filter(word => (' ' + colourText).includes(' ' + word));
   // The numeric suffix identifies the variant. HJ9198-012 must never return HJ9198-003.
   const variant = /\b[a-z]{2}\d{4} \d{3}\b(?! (?:zl|pln)\b)/.exec(request)?.[0];
-  return (item: CatalogItem, title: string) => {
+  return (item: CatalogItem, title = normalize(item.title)) => {
     if (variant && !has(title, variant)) return false;
     const features = item.features.map(normalize);
     const desc = features.join(' ');
@@ -256,7 +253,7 @@ export async function search(
 ): Promise<Match> {
   const { category, limitGrosz, maxDeliveryDays } = intent;
   const { request, stores } = requestedStores(input);
-  const targets = category === 'pets' ? petInterests(request) : [];
+  const targets = category === 'pets' ? petInterests(input) : [];
   if (category === 'pets' && !targets.length && options.inspiration && !options.inspiration.others?.length) {
     targets.push(...options.inspiration.interests.filter(tag => tag === 'pets' || tag === 'cats'));
   }

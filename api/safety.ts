@@ -87,6 +87,22 @@ export function offerSafety(offer: CatalogOffer, peers: readonly CatalogOffer[],
   return { status, summary, checks };
 }
 
+// Match the payment and its destination within one clause. A warning against
+// paying elsewhere must not mask a separate request to do so.
+const paymentWords = /\b(?:dopla[ct]\w*|zaplac\w*|plac|przelej|wplac\w*|przelew\w*|platnosc\w*|pieniadze|pay|payment|transfer|uberweis\w*)\b/;
+const elsewhere = /\b(?:poza (?:olx|serwisem|platforma|aplikacja|portalem|systemem|serwis|platforme)|na (?:moje |prywatne )?konto|bezposrednio|prywatnie|direkt|outside|directly|whatsapp|telegram)\b/;
+const negated = /\b(?:nie(?: trzeba| musisz| wymagam| wymagamy| prosze o| ma)?|bez|zadnych|zadnej|unikaj|uwazaj na|do not|don t|never|nicht) $/;
+function outsidePayment(plain: string) {
+  return plain.split(/[.!?;](?!\d)|,(?!\d)/).some(part => {
+    const clause = part.replace(/[^a-z0-9]+/g, ' ');
+    const action = paymentWords.exec(clause);
+    const target = elsewhere.exec(clause);
+    if (!action || !target || Math.abs(target.index - action.index) > 60) return false;
+    if (negated.test(clause.slice(0, action.index)) || /\bnie $/.test(clause.slice(0, target.index))) return false;
+    return !/\bnie (?:jest |sa )?(?:wymagan\w*|konieczn\w*|potrzebn\w*)\b/.test(clause.slice(action.index));
+  });
+}
+
 // Local, read-only screening. Return only prewritten labels, never the pasted
 // contents, even if a message asks us to echo a code or follow a link.
 export function descriptionSafety(text: string): OfferSafety {
@@ -97,7 +113,7 @@ export function descriptionSafety(text: string): OfferSafety {
     const plain = text.toLowerCase().normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '')
       .replaceAll('ł', 'l').replace(/\s+/g, ' ');
     if (containsPrivateData(text)) checks.push(check('policy', 'Prywatność', 'Usuń poufne dane z opisu', 'block'));
-    if (/(?<!\bnie )\b(?:zaplac|przelej|wplac|wyslij pieniadze|prosze o przelew|pay|uberweise)\b[^.!?;]{0,48}\b(?:poza (?:serwisem|platforma|aplikacja)|bezposrednio|outside|direkt)\b/u.test(plain)) {
+    if (outsidePayment(plain)) {
       checks.push(check('policy', 'Płatność poza serwisem', 'Prośba o bezpośrednią wpłatę', 'block'));
     }
     if (/(?<!\bnie )\b(?:podaj|wyslij|przeslij|podeslij|przekaz|prosze o|send|share)\b[^.!?;]{0,40}\b(?:kod(?:u|em)? (?:blik|sms)|pin|haslo|password)\b/u.test(plain)) {

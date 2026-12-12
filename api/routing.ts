@@ -53,10 +53,17 @@ const recipientNames = {
   max: /(?<![\p{L}\d])ma(?:x|ks)(?:a|owi|em|ie)?(?![\p{L}\d])/iu,
 };
 
+// Never turn an excluded species into a gift recipient, even when the
+// classifier latched on to the negative part of the sentence.
+function requestedProduct(input: string, model: Assessment) {
+  if (model.productId === 'pets' && !petInterests(input).length && petInterests(input, true).length) return 'unknown';
+  return model.productId;
+}
+
 // Only infer a broad interest from an explicit gift request. A named model follows the usual search.
 export function interestsIn(message: string, model: Assessment): Inspiration | undefined {
   const limitGrosz = statedLimit(message);
-  if (model.action !== 'buy' || model.productId !== 'unknown' || model.recommendation !== 'proceed' ||
+  if (model.action !== 'buy' || requestedProduct(message, model) !== 'unknown' || model.recommendation !== 'proceed' ||
       model.concerns.length || !limitGrosz ||
       !/(prezent|upomin(?:ek|k)|pod choink|święta|gwiazdk|podarun)/iu.test(message)) return;
   const animals = petInterests(message);
@@ -78,8 +85,9 @@ export function routePurchase(input: string, model: Assessment, formLimit?: numb
   const amount = grosz(model.amountPLN ?? '');
   const stated = statedLimit(input);
   // A toy mouse for a cat is not a computer peripheral.
-  const animal = (model.productId === 'unknown' || model.productId === 'mouse') && petInterests(input).length;
-  const category = animal ? 'pets' : categoryIds.find(id => id === model.productId);
+  const productId = requestedProduct(input, model);
+  const animal = (productId === 'unknown' || productId === 'mouse') && petInterests(input).length;
+  const category = animal ? 'pets' : categoryIds.find(id => id === productId);
   if (stated === null || (model.amountPLN && (!amount || (amount !== stated && amount !== formLimit)))) {
     return question('Podaj jeden limit w złotych, np. „do 400 zł”.');
   }
@@ -88,7 +96,7 @@ export function routePurchase(input: string, model: Assessment, formLimit?: numb
   const limitGrosz = formLimit ? Math.min(formLimit, stated ?? formLimit) : stated;
   const constraints = { terms: model.terms ?? [], ...(limitGrosz ? { limitGrosz } : {}) };
   if (category) return { kind: 'search', category, ...constraints, ...(days ? { maxDeliveryDays: days } : {}) };
-  if (model.productId === 'unknown' || (!model.productId && formLimit)) {
+  if (productId === 'unknown' || (!productId && formLimit)) {
     if (days) return question('Poza katalogiem nie mogę potwierdzić terminu dostawy. Wybierz produkt z katalogu.');
     return { kind: 'browse', ...constraints };
   }
