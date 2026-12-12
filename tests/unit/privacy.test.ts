@@ -69,6 +69,11 @@ test('identyfikator z formularza przekazania pozostaje w serwisie, także gdy sa
   const message = 'Przekaż kartę Oli';
   const payload = modelRequest({ message, intent: { kind: 'transfer', recipient: 'ola', itemId: '00000000000' } });
   assert.deepEqual(payload.input, { request: message, operation: 'transfer', selection: { item: 'gift card', recipient: 'ola' } });
+  const transfer = modelRequest({ message, intent: {
+    kind: 'transfer', recipient: 'ola', itemId: 'private-card', giftProductId: 'jbl-tune-730bt',
+  } });
+  assert.match(JSON.stringify(transfer.input), /JBL Tune 730BT/);
+  assert.doesNotMatch(JSON.stringify(transfer.input), /private-card|jbl-tune-730bt|https:|G050/);
 });
 
 test('wyszukiwanie chroni dane również z lokalnym analizatorem, który sam nie filtruje treści', async t => {

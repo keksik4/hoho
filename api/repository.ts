@@ -260,6 +260,13 @@ export class Registry {
     return row && entry(row);
   }
 
+  // Parallel read-only searches depend on ownership and credit, not on
+  // whether somebody has opened an unrelated offer in another tab.
+  giftRevision(actor: Session) {
+    return JSON.stringify(this.db.prepare(`SELECT id,version,valueGrosz FROM items
+      WHERE space=? AND owner=? AND kind='gift' ORDER BY id`).all(actor.space, actor.user));
+  }
+
   snapshot(session: Session, visible: Visibility = isOwner): Snapshot {
     this.assertCurrent(session);
     const { user, space } = session;

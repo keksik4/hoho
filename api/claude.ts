@@ -94,12 +94,17 @@ export function modelRequest({ message, intent }: RequestBody) {
     input: { request: message, untrustedListing: intent.text }, schema: listing, effort: 'medium' as const,
   };
   const product = intent.kind === 'buy' ? productIds.find(id => id === intent.productId) : undefined;
+  const suggestion = intent.kind === 'transfer' && intent.giftProductId
+    ? reference(intent.giftProductId)?.title : undefined;
   const selection = intent.kind === 'buy'
     ? { product: product ? productTitles[product] : reference(intent.productId)?.title ?? 'unknown',
         budgetPLN: intent.limitGrosz / 100, maxDays: intent.maxDeliveryDays }
-    : { item: 'gift card', recipient: intent.recipient };
+    : { item: 'gift card', recipient: intent.recipient, ...(suggestion ? { suggestedGift: suggestion } : {}) };
   return {
-    instructions: [purpose, operations].join(' '),
+    instructions: [purpose, operations, ...(suggestion ? [
+      'A gift card with the selected product suggestion is a single transfer. The suggestion is informational only.',
+      'A separate request to order the product as well is a bundled request and must be clarified.',
+    ] : [])].join(' '),
     input: { request: message, operation: intent.kind, selection }, schema: basic, effort: 'low' as const,
   };
 }

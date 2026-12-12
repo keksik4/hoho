@@ -120,7 +120,7 @@ test('model nie zmienia odczytu w zakup, przekazanie, potwierdzenie biletu ani a
   assert.equal(app.resolve(actor, original.id, 'confirm', 'visa').evidence.reason, 'PROPOSAL_GONE');
 });
 
-test('zmiana osoby i zwykła prośba odrzucają spóźnione odczyty bez dopisania dowodu', async t => {
+test('zmiana osoby odrzuca spóźniony odczyt, otwarcie zakupu nie przerywa innych pomysłów', async t => {
   const release = Promise.withResolvers<void>();
   const { app, actor, registry } = setup(t, async ({ intent }) => {
     if (intent.kind === 'assist' && intent.inspiration) await release.promise;
@@ -131,11 +131,16 @@ test('zmiana osoby i zwykła prośba odrzucają spóźnione odczyty bez dopisani
   const second = app.ask(other, inspiration());
   const third = app.ask(other, inspiration());
   const next = registry.switchTo(actor, 'ola').session;
-  const plain = await app.ask(other, { intent: { kind: 'assist' }, message: 'Prezent dla kota do 100 zł' });
+  const plain = await app.ask(other, buy);
   release.resolve();
-  await Promise.all([first, second, third].map(result => assert.rejects(result, { status: 409 })));
+  await assert.rejects(first, { status: 409 });
+  const completed = await Promise.all([second, third]);
+  assert.ok(completed.every(r => r.catalog?.items.length && r.evidence.writes === 0));
   assert.deepEqual(app.snapshot(next).events, []);
-  assert.deepEqual(app.snapshot(other).events.map(event => event.id), [plain.evidence.id]);
+  assert.deepEqual(new Set(app.snapshot(other).events.map(event => event.id)),
+    new Set([plain.evidence.id, ...completed.map(r => r.evidence.id)]));
+  assert.ok(plain.proposal);
+  assert.equal(app.resolve(other, plain.proposal.id, 'confirm', 'visa').evidence.writes, 1);
 });
 
 test('zatwierdzenie przekazania karty podczas odświeżania cen unieważnia stary odczyt portfela', async t => {
