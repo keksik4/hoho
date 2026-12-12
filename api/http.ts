@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { ClientError, asInput, request, switchUser, confirmation } from './contracts.ts';
+import { ClientError, asInput, request, switchUser, confirmation, proposalRef } from './contracts.ts';
 import { Registry } from './repository.ts';
 import type { Shop } from './service.ts';
 import type { Site } from './site.ts';
@@ -94,11 +94,12 @@ export function api(registry: Registry, service: Shop, site?: Site) {
           return send(res, 200, service.snapshot(next.session));
         }
         case '/api/market':
-          return send(res, 200, service.reprice(actor, asInput(confirmation, body).proposalId));
-        case '/api/confirm':
-        case '/api/cancel': {
-          const { proposalId } = asInput(confirmation, body);
-          return send(res, 200, service.resolve(actor, proposalId, req.url === '/api/confirm' ? 'confirm' : 'cancel'));
+          return send(res, 200, service.reprice(actor, asInput(proposalRef, body).proposalId));
+        case '/api/cancel':
+          return send(res, 200, service.resolve(actor, asInput(proposalRef, body).proposalId, 'cancel'));
+        case '/api/confirm': {
+          const { proposalId, method } = asInput(confirmation, body);
+          return send(res, 200, service.resolve(actor, proposalId, 'confirm', method));
         }
         case '/api/agent': {
           const aborted = new AbortController();

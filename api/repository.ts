@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import type { Deal, Evidence, Item, Offer, Product, Snapshot } from '../shared/shop.ts';
+import type { Deal, Evidence, Item, Offer, Product, Receipt, Snapshot } from '../shared/shop.ts';
 import { catalog, initialPrices } from './catalog.ts';
 import { ClientError, type User } from './contracts.ts';
 import { initialTickets, listings, type Registration } from './tickets.ts';
@@ -76,6 +76,17 @@ export class Registry {
       ) STRICT;
       CREATE INDEX IF NOT EXISTS event_owner ON events(space, person);
     `);
+    // Older orders have no historical payment details. Keep them intact without inventing receipts.
+    this.transaction(() => {
+      if (!this.db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name='receipt'").get()) {
+        this.db.exec(`ALTER TABLE items ADD COLUMN receipt TEXT CHECK (
+          receipt IS NULL OR (kind='order' AND json_valid(receipt)
+            AND json_extract(receipt, '$.orderId') IS id
+            AND json_extract(receipt, '$.totalGrosz') IS valueGrosz
+            AND json_extract(receipt, '$.simulated') IS 1)
+        )`);
+      }
+    });
   }
 
   transaction<T>(work: () => T): T {
@@ -105,7 +116,8 @@ export class Registry {
       wallet.run(space, 'max', 60_000);
       wallet.run(space, 'ola', 0);
       wallet.run(space, 'store', 0);
-      const gift = this.db.prepare("INSERT INTO items VALUES(?,?,'max','gift',?,?,1)");
+      const gift = this.db.prepare(`INSERT INTO items(space,id,owner,kind,title,valueGrosz,version)
+        VALUES(?,?,'max','gift',?,?,1)`);
       gift.run(space, 'G200', 'Karta podarunkowa', 20_000);
       gift.run(space, 'G050', 'Karta do księgarni', 5_000);
       const deal = this.db.prepare('INSERT INTO deals VALUES(?,?,?,?,?,?,?,1)');
@@ -193,9 +205,12 @@ export class Registry {
     })) as Evidence[];
     const approvedOfferIds = this.db.prepare('SELECT offer FROM endorsements WHERE space=? AND person=? ORDER BY offer')
       .all(space, user).map(row => String(row.offer));
+    const receipts = this.db.prepare(`SELECT receipt FROM items
+      WHERE space=? AND owner=? AND kind='order' AND receipt IS NOT NULL ORDER BY rowid DESC`)
+      .all(space, user).map(row => JSON.parse(String(row.receipt)) as Receipt);
     return {
       wallet: { user, balanceGrosz: this.balance(space, user), items },
-      products: this.products(space), offers: listings(), approvedOfferIds, events,
+      products: this.products(space), offers: listings(), approvedOfferIds, events, receipts,
     };
   }
 
@@ -223,18 +238,24 @@ export class Registry {
     return JSON.parse(String(row.operation));
   }
 
-  purchase(actor: Session, product: Product, deal: Deal) {
+  purchase(actor: Session, product: Product, deal: Deal, method: Receipt['method'] = 'wallet'): Receipt {
     if (!this.db.isTransaction) throw new Error('Transaction required');
     const price = deal.totalGrosz;
     const debit = this.db.prepare(`UPDATE wallets SET balance=balance-?
-      WHERE space=? AND person=? AND balance>=?`).run(price, actor.space, actor.user, price);
+      WHERE space=? AND person=? AND balance>=? RETURNING balance`).get(price, actor.space, actor.user, price);
     const credit = this.db.prepare("UPDATE wallets SET balance=balance+? WHERE space=? AND person='store'").run(price, actor.space);
-    if (debit.changes !== 1 || credit.changes !== 1) throw new Error('Wallet changed');
+    if (!debit || credit.changes !== 1) throw new Error('Wallet changed');
     const count = this.db.prepare("SELECT count(*) AS n FROM items WHERE space=? AND kind='order'").get(actor.space);
     const id = 'Z' + String(Number(count!.n) + 1).padStart(3, '0');
-    this.db.prepare("INSERT INTO items VALUES(?,?,?,'order',?,?,1)")
-      .run(actor.space, id, actor.user, product.title + ' · ' + deal.merchant, price);
-    return id;
+    // Every method uses the same simulated balance. The receipt is part of the order, not a fourth write.
+    const receipt: Receipt = {
+      orderId: id, merchant: deal.merchant, title: product.title, totalGrosz: price,
+      balanceGrosz: Number(debit.balance), paidAt: new Date().toISOString(), method, simulated: true,
+    };
+    this.db.prepare(`INSERT INTO items(space,id,owner,kind,title,valueGrosz,version,receipt)
+      VALUES(?,?,?,'order',?,?,1,?)`)
+      .run(actor.space, id, actor.user, product.title + ' · ' + deal.merchant, price, JSON.stringify(receipt));
+    return receipt;
   }
 
   transfer(actor: Session, gift: Entry, recipient: User) {

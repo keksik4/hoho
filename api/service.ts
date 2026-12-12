@@ -1,4 +1,4 @@
-import type { RequestBody, Result } from '../shared/shop.ts';
+import type { Receipt, RequestBody, Result } from '../shared/shop.ts';
 import { findings, type Analyzer } from './claude.ts';
 import { explicitConsent, prepare, resolveProposal, repriceProposal, type Consent } from './operations.ts';
 import { Registry, type Session, type Visibility, isOwner } from './repository.ts';
@@ -67,13 +67,13 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         throw error;
       }
     },
-    resolve(actor: Session, id: string, choice: 'confirm' | 'cancel'): Result {
+    resolve(actor: Session, id: string, choice: 'confirm' | 'cancel', method?: Receipt['method']): Result {
       registry.assertCurrent(actor);
       const run = traces.start(actor, choice);
       try {
         const result = registry.transaction(() => {
           registry.assertCurrent(actor);
-          const { action, outcome } = resolveProposal(registry, actor, id, choice, guards.consent);
+          const { action, outcome } = resolveProposal(registry, actor, id, choice, guards.consent, method);
           return audited(actor, action, outcome);
         });
         run.finish(result);

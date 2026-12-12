@@ -5,7 +5,8 @@ import { productIds } from './catalog.ts';
 export const user = z.enum(['max', 'ola']);
 export type User = z.infer<typeof user>;
 export const switchUser = z.strictObject({ user });
-export const confirmation = z.strictObject({ proposalId: z.uuid() });
+export const proposalRef = z.strictObject({ proposalId: z.uuid() });
+export const confirmation = proposalRef.extend({ method: z.enum(['wallet', 'blik', 'card']).optional() });
 
 const text = z.string().max(2000).refine(t => t.trim().length > 0);
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,48}$/);
