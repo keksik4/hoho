@@ -28,5 +28,7 @@ export type Result = {
 };
 export type DialogueLine = {
   id: string; speaker: 'fan' | 'guide'; de: string; pl: string; audio: string;
+  durationMs?: number;
+  cues?: { atMs: number; de: string; pl: string }[];
 };
 export type Dialogue = { lines: DialogueLine[] };

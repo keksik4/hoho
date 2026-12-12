@@ -43,9 +43,13 @@ TypeScript w trybie strict. Jeden proces API Node 24, lokalny SQLite i wywołani
 - GET /api/state zwraca Snapshot dla bieżącej sesji, start jako max. POST /api/session z JSON { "user": "ola" } przełącza konto fikcyjne i zwraca Snapshot. Tylko lokalne demo. Nie pokazuj danych innych kont w historii sesji.
 - POST /api/agent przyjmuje RequestBody i zwraca Result. Wiadomość użytkownika jest oddzielona od niezaufanej oferty. Przy zakupie i transferze najpierw proposal. POST /api/confirm przyjmuje { "proposalId": "..." } i zwraca Result. POST /api/cancel przyjmuje ten sam argument i unieważnia propozycję. Oba zwracają Result. Po odpowiedzi odśwież stan. Zgoda wygasa po 5 minutach, nowej propozycji lub zmianie osoby. Błędy techniczne zwracają { "error": "..." }. Odrzucenie merytoryczne ma decision = deny. Stan review wymaga sprawdzenia lub potwierdzenia.
 - Dane robocze dla B - fikcyjny festiwal Neon Park, max ma 60000 groszy i bilet T100. ola ma pusty portfel. leo oferuje bilet T200 za 34900 groszy jako oferta verified. Oferta suspect za 80 euro z rozmowy nie ma ważnego potwierdzenia prawa sprzedaży. Bez przeliczania kursów. Obsługuj obie waluty w prezentacji.
-- Odtwarzacz B czyta /dialogue/manifest.json w formacie Dialogue. Kolejna kwestia startuje po zdarzeniu ended. Pauza, powtórka, wyciszenie i widoczne napisy DE/PL. A dostarcza wszystkie ścieżki. Jako wejście do weryfikacji użyj edytowalnego cytatu oferty wraz z wybraną pozycją rejestru. Nie wysyłaj nagranych odpowiedzi asystenta jako oceny.
+- Odtwarzacz B czyta /dialogue/manifest.json w formacie Dialogue. Kolejna kwestia startuje po zdarzeniu ended. Pole cues używa milisekund od początku danej kwestii. Pełny tekst pozostaje dostępny w de i pl. Pauza, powtórka, wyciszenie i widoczne napisy DE/PL. A dostarcza wszystkie ścieżki. Jako wejście do weryfikacji użyj edytowalnego cytatu oferty wraz z wybraną pozycją rejestru. Nie wysyłaj nagranych odpowiedzi asystenta jako oceny.
 
 Pola message i intent.text mają od 1 do 2000 znaków. Limit zgody ma od 1 do 10 000 000 groszy. Pole writes liczy zmienione wiersze biznesowe. Zakup zmienia dwa salda i jeden bilet, transfer tylko bilet. Zapis audytu jest osobny.
+
+### Dźwięk
+
+Rozmowa demonstracyjna - głosy syntetyczne [ElevenLabs](https://elevenlabs.io/text-to-speech), Eleven v4. Plan Free, wyłącznie niekomercyjny pokaz z oznaczeniem źródła. [Informacja o ścieżkach](web/public/dialogue/NOTICE.txt). Cztery lokalne pliki, łącznie około 20 s. Odtwarzacz nie wymaga połączenia z ElevenLabs. Wariant tekstowy korzysta z tych samych dziewięciu fragmentów napisów. Przed komercyjnym użyciem trzeba zastąpić głosy materiałem z odpowiednimi prawami.
 
 ## Wskazówki dla B - ruch i wygląd
 

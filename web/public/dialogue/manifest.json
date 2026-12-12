@@ -1,0 +1,89 @@
+{
+  "lines": [
+    {
+      "id": "fan-1",
+      "speaker": "fan",
+      "de": "Ich habe ein Ticket für achtzig Euro gefunden. Der Verkäufer will, dass ich sofort per Überweisung zahle. Ist das sicher?",
+      "pl": "Znalazłam bilet za 80 euro. Sprzedawca chce, żebym od razu zrobiła przelew. Czy to bezpieczne?",
+      "audio": "/dialogue/fan-1.mp3",
+      "durationMs": 7550,
+      "cues": [
+        {
+          "atMs": 0,
+          "de": "Ich habe ein Ticket für achtzig Euro gefunden.",
+          "pl": "Znalazłam bilet za 80 euro."
+        },
+        {
+          "atMs": 3050,
+          "de": "Der Verkäufer will, dass ich sofort per Überweisung zahle.",
+          "pl": "Sprzedawca chce, żebym od razu zrobiła przelew."
+        },
+        {
+          "atMs": 6410,
+          "de": "Ist das sicher?",
+          "pl": "Czy to bezpieczne?"
+        }
+      ]
+    },
+    {
+      "id": "guide-1",
+      "speaker": "guide",
+      "de": "Warte mit der Überweisung. Wie will er dir das Ticket schicken?",
+      "pl": "Wstrzymaj się z przelewem. Jak chce Ci wysłać bilet?",
+      "audio": "/dialogue/guide-1.mp3",
+      "durationMs": 3470,
+      "cues": [
+        {
+          "atMs": 0,
+          "de": "Warte mit der Überweisung.",
+          "pl": "Wstrzymaj się z przelewem."
+        },
+        {
+          "atMs": 1510,
+          "de": "Wie will er dir das Ticket schicken?",
+          "pl": "Jak chce Ci wysłać bilet?"
+        }
+      ]
+    },
+    {
+      "id": "fan-2",
+      "speaker": "fan",
+      "de": "Er schickt mir nur einen Screenshot. Reicht das am Eingang?",
+      "pl": "Wyśle mi tylko zrzut ekranu. Czy to wystarczy przy wejściu?",
+      "audio": "/dialogue/fan-2.mp3",
+      "durationMs": 3240,
+      "cues": [
+        {
+          "atMs": 0,
+          "de": "Er schickt mir nur einen Screenshot.",
+          "pl": "Wyśle mi tylko zrzut ekranu."
+        },
+        {
+          "atMs": 1910,
+          "de": "Reicht das am Eingang?",
+          "pl": "Czy to wystarczy przy wejściu?"
+        }
+      ]
+    },
+    {
+      "id": "guide-2",
+      "speaker": "guide",
+      "de": "Ein Bild kann veraltet sein. Ich prüfe die Version und ob er das Ticket noch übertragen darf.",
+      "pl": "Zdjęcie może być nieaktualne. Sprawdzę wersję biletu i czy sprzedawca nadal może go przekazać.",
+      "audio": "/dialogue/guide-2.mp3",
+      "durationMs": 5410,
+      "cues": [
+        {
+          "atMs": 0,
+          "de": "Ein Bild kann veraltet sein.",
+          "pl": "Zdjęcie może być nieaktualne."
+        },
+        {
+          "atMs": 1860,
+          "de": "Ich prüfe die Version und ob er das Ticket noch übertragen darf.",
+          "pl": "Sprawdzę wersję biletu i czy sprzedawca nadal może go przekazać."
+        }
+      ]
+    }
+  ]
+}
