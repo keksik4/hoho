@@ -261,6 +261,7 @@ export function App() {
     operation.result.catalog?.items.some(item => item.id === 'sony-wh-ch720n'))
   const purchasing = operation.result?.proposal?.intent.kind === 'buy' || operation.result?.evidence.reason === 'PURCHASED'
   const featured = purchasing ? operation.result?.product ?? product : undefined
+  const inlineWallet = !!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer'
   const awaitingIdea = !example && mode === 'assist' && !operation.result && !operation.error && !previewing
   const view = purchasing || showModels ? 'product' : awaitingIdea ? 'front'
     : !example && (operation.result?.catalog || operation.result?.references?.length) ? 'results' : 'task'
@@ -303,40 +304,41 @@ export function App() {
               onClick={inspect} aria-label={lensLabel} data-tip={lensLabel}>
               {inside ? <PanelsTopLeft /> : <Layers />}
             </button>}
-            {user && <button className="icon cards-shortcut" type="button" aria-label="Karty i zamówienia"
+            {user && <button className="icon cards-shortcut" type="button" data-testid={inlineWallet ? undefined : 'cards'}
               aria-haspopup="dialog" data-tip="Moje karty" disabled={!!operation.phase || !!operation.result?.proposal}
               onClick={() => setWalletOpen(true)}>
+              <span className="sr-only">Moje karty i zamówienia</span>
               <WalletCards />{!!gifts?.length && <span aria-hidden>{gifts.length}</span>}
             </button>}
             <button type="button" className="icon motion" aria-label={pauseLabel}
-            data-tip={pauseLabel} onClick={() => setPaused(!paused)}>{paused ? <Play /> : <Pause />}</button>
-          <button type="button" className="icon tools-toggle" aria-label="Więcej opcji" popoverTarget="user-tools" data-tip="Więcej opcji">
-            <Ellipsis />
-          </button>
-          <div className="utility-menu" id="user-tools" popover="auto"
-            onClick={event => {
-              if ((event.target as Element).closest('button:enabled')) event.currentTarget.hidePopover()
-            }}>
-            <button type="button" aria-haspopup="dialog" disabled={writing || !snapshot} onClick={() => setSetup('editing')}>
-              <Settings2 />Ustawienia
+              data-tip={pauseLabel} onClick={() => setPaused(!paused)}>{paused ? <Play /> : <Pause />}</button>
+            <button type="button" className="icon tools-toggle" aria-label="Więcej opcji" popoverTarget="user-tools" data-tip="Więcej opcji">
+              <Ellipsis />
             </button>
-            <Fullscreen expanded />
-            <button type="button" disabled={!snapshot || writing} onClick={() => setReset(true)}>
-              <RotateCcw />Przywróć stan początkowy
-            </button>
-          </div>
-          {user && (
-            <div className="profile-pick">
-              <span className="initial" aria-hidden>{names[user][0]}</span>
-              <select aria-label="Konto" value={user} disabled={writing} onChange={event => {
-                void load(event.target.value === 'max' ? 'max' : 'ola')
+            <div className="utility-menu" id="user-tools" popover="auto"
+              onClick={event => {
+                if ((event.target as Element).closest('button:enabled')) event.currentTarget.hidePopover()
               }}>
-                <option value="max">{names.max}</option>
-                <option value="ola">{names.ola}</option>
-              </select>
-              <ChevronDown />
+              <button type="button" aria-haspopup="dialog" disabled={writing || !snapshot} onClick={() => setSetup('editing')}>
+                <Settings2 />Ustawienia
+              </button>
+              <Fullscreen expanded />
+              <button type="button" disabled={!snapshot || writing} onClick={() => setReset(true)}>
+                <RotateCcw />Przywróć stan początkowy
+              </button>
             </div>
-          )}
+            {user && (
+              <div className="profile-pick">
+                <span className="initial" aria-hidden>{names[user][0]}</span>
+                <select aria-label="Konto" value={user} disabled={writing} onChange={event => {
+                  void load(event.target.value === 'max' ? 'max' : 'ola')
+                }}>
+                  <option value="max">{names.max}</option>
+                  <option value="ola">{names.ola}</option>
+                </select>
+                <ChevronDown />
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -376,7 +378,7 @@ export function App() {
                       </div>}
                       {example === 'verify' && offer?.id === 'suspect' && original &&
                         <Player key={'audio-' + user + showId} autoplay={ticketAudio} onQuestion={answerTicket} />}
-                      {(!!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer') &&
+                      {inlineWallet &&
                       <Wallet key={user} snapshot={snapshot} compact={!!example || inside || purchasing}
                         comparing={!!plan || operation.result?.proposal?.intent.kind === 'buy'} matchedId={credit?.itemId ?? plan?.itemId}
                         manage={() => setWalletOpen(true)} unwrap={setUnwrap}

@@ -65,10 +65,10 @@ html[data-season=winter] .product-stage dialog {
   box-shadow: none;
 }
 html[data-season=winter] .product-stage dialog::backdrop { background: #35161f70 }
-@media (min-width: 961px) {
+@media (min-width: 880px) {
   .app[data-inside=true] .product-stage { display: none }
 }
-@media (max-width: 960px) {
+@media (max-width: 879px) {
   .model-view { height: var(--stage-size, clamp(230px, 74vw, 370px)) }
   .model-gallery { height: min(70svh, 96vw) }
   .stage-title { font-size: 14px; gap: 11px }

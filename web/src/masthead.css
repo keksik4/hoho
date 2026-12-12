@@ -61,7 +61,7 @@
 .mast-actions .peek[aria-pressed=true] { color: var(--blue); background: color-mix(in srgb,var(--blue) 8%,transparent) }
 .masthead .examples-link { padding-inline: 5px; font-size: 14px; font-weight: 550; color: var(--body) }
 .masthead .show { border: 0; padding: 6px 12px; min-height: 34px; border-radius: 99px }
-.masthead .cards-shortcut span {
+.masthead .cards-shortcut span[aria-hidden] {
   position: absolute; top: -1px; right: 0; background: var(--blue); font: 680 11px/16px 'DM Sans Variable',sans-serif;
   color: white; min-width: 16px; height: 16px; border-radius: 12px; text-align: center;
 }
