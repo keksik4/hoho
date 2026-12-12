@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { BadgeCheck, CircleAlert, Clock3, RefreshCw, ShieldCheck } from 'lucide-react'
-import type { Deal, Proposal, Snapshot } from '../../shared/shop.ts'
+import type { Deal, Proposal, Receipt, Snapshot } from '../../shared/shop.ts'
 import { duration, names, pln } from './logic.ts'
 import { GlassSlideToConfirm, still } from './glass/controls.tsx'
+import { Payment } from './Payment.tsx'
 import { Proof } from './ui.tsx'
 import type { Operation } from './useOperation.ts'
 
@@ -29,7 +30,7 @@ export function Merchant({ name }: { name: string }) {
 
 export function Offers({ deals, pick }: { deals: Deal[]; pick?: Deal }) {
   return (
-    <div className="offers" aria-label="Ceny z dostawą">
+    <div className="offers" data-count={deals.length} aria-label="Ceny z dostawą">
       {deals.map(deal => (
         <div className="deal" key={deal.dealId} data-picked={deal.dealId === pick?.dealId}>
           <div className="row">
@@ -49,11 +50,13 @@ type ConsentProps = { snapshot: Snapshot; proposal: Proposal; operation: Operati
 
 export function Consent({ snapshot, proposal, operation, guided }: ConsentProps) {
   const { phase, resolve, result } = operation
+  const [method, setMethod] = useState<Receipt['method']>('wallet')
   const [expires, setExpires] = useState(false)
   const section = useRef<HTMLElement>(null)
   const { intent, deal } = proposal
   const buy = intent.kind === 'buy'
-  const current = buy ? snapshot.products.find(p => p.id === intent.productId) : undefined
+  const current = buy ? snapshot.products.find(p => p.id === intent.productId) ?? result?.product : undefined
+  const confirm = () => resolve('confirm', buy ? method : undefined)
   const price = current?.deals.find(d => d.dealId === deal?.dealId)
   const changed = deal && price && (deal.totalGrosz !== price.totalGrosz || deal.version !== price.version)
   const time = new Date(proposal.expiresAt)
@@ -76,37 +79,40 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
       </div>
       <h2>{buy ? current?.title : 'Potwierdź przekazanie karty'}</h2>
       {buy && current && <Offers deals={current.deals} pick={changed ? undefined : deal} />}
-      <p className="summary">{proposal.summary}</p>
-      {!changed && result?.signals[0] && <p className="hint">{result.signals[0]}</p>}
+      <p className={buy && !current?.referenceId ? 'sr-only' : 'summary'}>{proposal.summary}</p>
+      {!changed && result?.signals[0] && <p className="signal">{result.signals[0]}</p>}
       {changed && <div role="alert" className="price-change">
         <CircleAlert />
         <div>
           <strong>Cena się zmieniła</strong>
           <p>W propozycji {pln(deal.totalGrosz)}. W sklepie {pln(price.totalGrosz)}.</p>
-          <p>Sprawdź, co zrobi agent z poprzednią zgodą.</p>
+          <p>Potwierdzenie dotyczy tylko pierwotnej ceny.</p>
         </div>
       </div>}
       <div className="total row">
-        <span>{buy ? 'Z limitu ' + pln(intent.limitGrosz) : intent.itemId + ' · v' + proposal.version + ' →'}</span>
+        <span>{buy ? 'Do zapłaty z limitu ' + pln(intent.limitGrosz) : intent.itemId + ' · v' + proposal.version + ' →'}</span>
         <strong>{buy ? pln(deal!.totalGrosz) : names[intent.recipient]}</strong>
       </div>
-      <Proof items={result?.checks ?? result?.evidence.checks} />
+      {buy && <Payment value={method} choose={setMethod} disabled={!!phase || expires} />}
+      <div className="consent-info">
+        <Proof items={result?.checks ?? result?.evidence.checks} signals={result?.signals} />
+        {guided && buy && !changed && !expires && (
+          <button type="button" disabled={!!phase} className="market plain" onClick={() => resolve('market')}>
+            <RefreshCw /> Zmień cenę w sklepie
+          </button>
+        )}
+      </div>
       {expires ? <p role="status">Czas minął. Anuluj i poproś o nową propozycję.</p> : (
-        <GlassSlideToConfirm label="Przesuń, by potwierdzić" disabled={!!phase} onConfirm={() => resolve('confirm')} />
+        <GlassSlideToConfirm label="Przesuń, by potwierdzić" disabled={!!phase} onConfirm={confirm} />
       )}
       <div className="confirm-actions">
         <button type="button" className="plain" disabled={!!phase} onClick={() => resolve('cancel')}>
           {phase === 'cancel' ? 'Anuluję…' : 'Anuluj'}
         </button>
-        <button type="button" className="small" disabled={!!phase || expires} onClick={() => resolve('confirm')}>
+        <button type="button" className="small" disabled={!!phase || expires} onClick={confirm}>
           {phase === 'confirm' ? 'Zapisuję…' : buy ? 'Potwierdź zakup' : 'Potwierdź przekazanie'}
         </button>
       </div>
-      {guided && buy && !changed && !expires && (
-        <button type="button" disabled={!!phase} className="market plain" onClick={() => resolve('market')}>
-          <RefreshCw /> Zmień cenę w sklepie
-        </button>
-      )}
     </section>
   )
 }

@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import type { Deal, Offer, Proposal, Result, Snapshot } from '../../shared/shop.ts'
+import type { CatalogOffer, CatalogSearch, Deal, Offer, Proposal, Receipt, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
 import { api, describeError, isSnapshot, isResult, latestRequest } from '../src/api.ts'
 
 const event = {
@@ -33,6 +33,30 @@ const proposal = {
 const quote = {
   ...result, product, proposal, signals: [],
   evidence: { ...event, action: 'buy', reason: 'CONSENT_REQUIRED' },
+} satisfies Result
+const listing = {
+  store: 'Fala', url: 'https://fala.example/produkt-1', checkedAt: '2026-12-12',
+  priceGrosz: 32_900, shippingGrosz: 2_000, imageUrl: 'https://images.example/produkt-1.webp', condition: 'new',
+} satisfies CatalogOffer
+const item = {
+  id: 'public-1', title: 'Słuchawki Test 1', brand: 'Test', category: 'headphones',
+  features: ['Bluetooth', 'USB-C'], offers: [listing],
+}
+const catalog = {
+  total: 15, limitGrosz: 40_000, items: [item],
+  sources: [{ store: 'Fala', count: 10 }, { store: 'Piksel', count: 5 }],
+} satisfies CatalogSearch
+const search = {
+  ...result, catalog,
+  evidence: { ...event, action: 'assist', reason: 'CATALOG_MATCH' },
+} satisfies Result
+const receipt = {
+  orderId: 'Z001', merchant: deal.merchant, title: product.title, totalGrosz: deal.totalGrosz,
+  balanceGrosz: 25_100, paidAt: '2026-12-12T10:01:00Z', method: 'wallet', simulated: true,
+} satisfies Receipt
+const purchased = {
+  decision: 'allow', explanation: 'Pobrano 349 zł.', signals: [], product,
+  evidence: { ...event, action: 'buy', decision: 'allow', reason: 'PURCHASED', writes: 3 },
 } satisfies Result
 
 function capture(t: TestContext, reply: () => Response) {
@@ -109,6 +133,73 @@ test('delivered totals must add up on the product, every listed deal and the pro
     assert(!isSnapshot({ ...state, products: [listed] }))
     assert(!isResult({ ...quote, product: listed }))
     assert(!isResult({ ...quote, proposal: { ...proposal, deal: invalid } }))
+  }
+})
+
+test('a public search may return a limited page, several conditions or no items at all', () => {
+  const minimal = { store: 'Piksel', url: 'https://piksel.example/1', checkedAt: event.time, priceGrosz: 1 }
+  const offers = [minimal, listing, { ...listing, condition: 'used', shippingGrosz: 0 },
+    { ...listing, condition: 'refurbished' }]
+  assert(isResult({ ...search, catalog: { ...catalog, items: [{ ...item, offers }] } }))
+  assert(isResult({ ...search, evidence: { ...search.evidence, reason: 'NO_MATCH' }, catalog: { total: 0, items: [] } }))
+  for (const change of [
+    { total: 0 }, { total: 1.5 }, { limitGrosz: -1 }, { items: null }, { sources: {} },
+    { sources: [{ store: 'Fala', count: -1 }] }, { sources: [{ store: null, count: 1 }] },
+  ]) assert(!isResult({ ...search, catalog: { ...catalog, ...change } }))
+  for (const change of [{ id: null }, { category: null }, { brand: 1 }, { features: [1] }, { offers: [] }]) {
+    assert(!isResult({ ...search, catalog: { ...catalog, items: [{ ...item, ...change }] } }))
+  }
+})
+
+test('every public shop and photo URL must be absolute HTTPS without credentials', () => {
+  const accept = (change: object) => isResult({
+    ...search, catalog: { ...catalog, items: [{ ...item, offers: [listing, { ...listing, ...change }] }] },
+  })
+  assert(accept({ url: 'https://sklep.example/page?q=lamp#offer', imageUrl: 'https://cdn.example/1' }))
+  for (const value of [
+    null, '', '/offer/1', '//shop.example/1', 'https://', 'http://shop.example/1', 'data:text/plain,test',
+    'javascript:void(0)', 'https://name@shop.example/1', 'https://:demo@shop.example/1',
+  ]) {
+    assert(!accept({ url: value }))
+    assert(!accept({ imageUrl: value }))
+  }
+  for (const change of [
+    { priceGrosz: 0 }, { priceGrosz: 1.2 }, { shippingGrosz: -1 }, { condition: 'broken' },
+    { store: null }, { checkedAt: 'invalid' },
+  ]) assert(!accept(change))
+})
+
+test('the wallet accepts optional public catalog size only as complete whole-number counters', () => {
+  const stats = { products: 10, offers: 16, stores: 3 }
+  assert(isSnapshot({ ...state, catalogStats: stats }))
+  for (const change of [{ products: -1 }, { offers: 1.5 }, { stores: undefined }]) {
+    assert(!isSnapshot({ ...state, catalogStats: { ...stats, ...change } }))
+  }
+})
+
+test('reference products identify themselves both in the decision and in a wallet snapshot', () => {
+  const reference = { ...product, id: item.id, referenceId: item.id, title: item.title }
+  const dynamic = { ...proposal, intent: { ...proposal.intent, productId: item.id } }
+  assert(isResult({ ...quote, proposal: dynamic, product: reference }))
+  assert(isSnapshot({ ...state, products: [reference] }))
+  const other = { ...reference, referenceId: 'other' }
+  assert(!isResult({ ...quote, proposal: dynamic, product: other }))
+  assert(!isSnapshot({ ...state, products: [other] }))
+})
+
+test('only a successful purchase may issue a receipt and all stored receipts must be simulated', () => {
+  assert(isResult({ ...purchased, receipt }))
+  assert(isSnapshot({ ...state, receipts: [receipt] }))
+  assert(!isResult({ ...quote, receipt }))
+  assert(!isResult({ ...purchased, receipt, evidence: { ...purchased.evidence, reason: 'TRANSFERRED' } }))
+  assert(!isResult({ ...purchased, receipt, decision: 'deny', evidence: { ...purchased.evidence, decision: 'deny' } }))
+  for (const change of [
+    { simulated: false }, { simulated: undefined }, { method: 'wire' }, { paidAt: 'invalid' },
+    { orderId: null }, { title: null }, { merchant: null }, { totalGrosz: 1.5 }, { balanceGrosz: -1 },
+  ]) {
+    const invalid = { ...receipt, ...change }
+    assert(!isResult({ ...purchased, receipt: invalid }))
+    assert(!isSnapshot({ ...state, receipts: [receipt, invalid] }))
   }
 })
 
@@ -226,6 +317,26 @@ test('a free-form request sends no inferred product, card or price from the clie
   assertPost(calls, 'agent', body)
 })
 
+test('a filtered search forwards stores and used inventory without initiating checkout', async t => {
+  const body = {
+    message: 'Znajdź słuchawki do 400 zł.',
+    intent: { kind: 'assist', includeUsed: true, stores: ['Piksel', 'Fala'] },
+  } satisfies RequestBody
+  const calls = capture(t, () => Response.json(search))
+  assert.deepEqual(await api.agent(body), search)
+  assertPost(calls, 'agent', body)
+})
+
+test('selecting a public item requests just a quote for its ID and limit', async t => {
+  const intent = { ...proposal.intent, productId: item.id }
+  const reference = { ...product, id: item.id, referenceId: item.id, title: item.title }
+  const body = { message: 'Przygotuj zakup ' + item.title + ' do 400 zł.', intent }
+  const response = { ...quote, proposal: { ...proposal, intent }, product: reference }
+  const calls = capture(t, () => Response.json(response))
+  assert.deepEqual(await api.agent(body), response)
+  assertPost(calls, 'agent', body)
+})
+
 test('a market price change returns a fresh snapshot and sends only the proposal ID', async t => {
   const changed = { ...deal, baseGrosz: 36_900, totalGrosz: 38_900, version: 2 }
   const next = { ...state, products: [{ ...product, ...alternative, deals: [alternative, changed] }] }
@@ -245,14 +356,20 @@ test('confirmation preserves a refusal when shop terms changed after the quote',
 })
 
 test('confirmation of an unchanged purchase returns the final evidence without another proposal', async t => {
-  const purchased = {
-    decision: 'allow', explanation: 'Pobrano 349 zł.', signals: [], product,
-    evidence: { ...event, action: 'buy', decision: 'allow', reason: 'PURCHASED', writes: 3 },
-  } satisfies Result
   const calls = capture(t, () => Response.json(purchased))
   assert.deepEqual(await api.confirm(proposal.id), purchased)
   assertPost(calls, 'confirm', { proposalId: proposal.id })
 })
+
+for (const method of ['wallet', 'blik', 'card'] as const) {
+  test('explicit confirmation via ' + method + ' sends no payment details or client-supplied amount', async t => {
+    const response = { ...purchased, receipt: { ...receipt, method } }
+    const calls = capture(t, () => Response.json(response))
+    assert.deepEqual(await api.confirm(proposal.id, method), response)
+    const expected = method === 'wallet' ? { proposalId: proposal.id } : { proposalId: proposal.id, method }
+    assertPost(calls, 'confirm', expected)
+  })
+}
 
 for (const action of ['cancel', 'confirm', 'market'] as const) {
   test(action + ' sends only the proposal ID and never retries a failed write', async t => {

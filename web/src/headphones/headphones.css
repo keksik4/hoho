@@ -1,0 +1,110 @@
+.hp-stage {
+  --hp-edge: clamp(7px, 3%, 20px);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: min(216px, 55svh);
+  aspect-ratio: 450 / 325;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--hp-radius, 21px);
+  color: #233147;
+  background:
+    radial-gradient(ellipse at 38% 10%, #ffffffed 0%, #fff8 36%, transparent 76%),
+    linear-gradient(154deg, #eff1f7, #e6e9f2 72%, #f5f5f9);
+  box-shadow: inset 0 0 0 1px #59647e0c;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  container-type: inline-size;
+}
+.hp-touch, .hp-touch canvas, .hp-touch > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hp-touch {
+  display: grid;
+  place-items: center;
+  touch-action: pan-y pinch-zoom;
+  border-radius: inherit;
+  overscroll-behavior-x: contain;
+}
+.hp-touch canvas, .hp-touch > img { pointer-events: none; object-fit: contain }
+.hp-touch canvas { visibility: hidden }
+.hp-stage[data-view=model] .hp-touch { cursor: grab }
+.hp-stage[data-view=model] .hp-touch:active { cursor: grabbing }
+.hp-stage[data-view=model] .hp-touch canvas { visibility: visible }
+.hp-touch:focus-visible { outline-offset: -4px }
+.hp-stage button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  border-radius: 50%;
+  transition: color .16s, background-color .18s, box-shadow .22s, transform .26s var(--spring);
+}
+.hp-stage button:focus-visible { outline-offset: 1px }
+.hp-stage .hp-arrow {
+  top: 50%;
+  touch-action: pan-y pinch-zoom;
+  translate: 0 -50%;
+  width: clamp(34px, 8.6cqi, 42px);
+  aspect-ratio: 1;
+  background: #ffffffc9;
+  box-shadow: 0 2px 6px #2032490c, 0 0 0 1px #2032490c;
+}
+.hp-stage .hp-arrow svg { width: 20px; height: 20px; stroke-width: 2.15 }
+.hp-stage .hp-prev, .hp-stage .hp-motion { left: var(--hp-edge) }
+.hp-stage .hp-next, .hp-stage .hp-reset { right: var(--hp-edge) }
+.hp-stage .hp-arrow::before, .hp-stage .hp-motion::before, .hp-stage .hp-reset::before {
+  content: '';
+  position: absolute;
+  width: 44px;
+  height: 44px;
+}
+.hp-motion, .hp-reset { bottom: var(--hp-edge); width: 32px; height: 32px; background: #ffffff70 }
+.hp-stage .hp-motion svg, .hp-stage .hp-reset svg { width: 15px; height: 15px; stroke-width: 2 }
+.hp-stage .hp-motion svg { width: 13px; height: 13px; fill: currentColor }
+.hp-stage .hp-dots {
+  position: absolute;
+  bottom: 1.5%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+}
+.hp-stage .hp-dots button { position: relative; width: 27px; height: 26px; border-radius: 8px }
+.hp-stage .hp-dots button::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: #758096;
+  transition: width .32s var(--ease), background-color .24s;
+}
+.hp-stage .hp-dots button[aria-current]::after { width: 17px; background: #283c5a }
+@media (hover: hover) {
+  .hp-stage :is(.hp-arrow, .hp-motion, .hp-reset):hover {
+    color: var(--blue);
+    background-color: #fff;
+    box-shadow: 0 4px 10px #20324914;
+    transform: scale(1.055);
+  }
+  .hp-stage .hp-dots button:hover::after { background-color: var(--blue); width: 11px }
+}
+.hp-stage button:active:enabled { transform: scale(.93) }
+@media (max-height: 380px) {
+  .hp-stage .hp-dots { bottom: 0 }
+  .hp-stage .hp-dots button { height: 24px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-stage button, .hp-stage button::after { transition: none }
+}

@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ChevronDown, CornerDownLeft, LockKeyhole, Minus, Plus, Search, Sparkles } from 'lucide-react'
+import { ArrowRight, Backpack, BookOpen, ChevronDown, CornerDownLeft, Headphones, LampDesk, ListFilter, LockKeyhole, Minus, Package, Plus, Search, Speaker } from 'lucide-react'
 import type { Item, Offer, Product, RequestBody, Snapshot } from '../../shared/shop.ts'
 import { GlassActionButton } from './glass/controls.tsx'
 import { budget, duration, names, pln } from './logic.ts'
 import type { Account, Mode, Stop } from './logic.ts'
 import { flyTicket } from './motion.ts'
-import { Issue, Outcome } from './ui.tsx'
+import { Issue, Modal, Outcome } from './ui.tsx'
 import type { Operation } from './useOperation.ts'
+import { giftPrompt, purchasePrompt } from './presentation.ts'
 import { Consent } from './Consent.tsx'
+import { CatalogResults } from './CatalogResults.tsx'
+import { ReceiptCard } from './Payment.tsx'
 import { Verify } from './Verify.tsx'
-import { ObjectArt } from './art/Objects.tsx'
+
 
 type Props = {
+  onDraft: (value: string) => void
   step: Mode
   guided: boolean
   snapshot: Snapshot
@@ -58,16 +62,22 @@ const shortNames: Record<string, string> = {
   headphones: 'Słuchawki', speaker: 'Głośnik', reader: 'Czytnik', backpack: 'Plecak', lamp: 'Lampka',
 }
 
+const devices: Record<string, typeof Package> = {
+  headphones: Headphones, speaker: Speaker, reader: BookOpen, backpack: Backpack, lamp: LampDesk,
+}
 function Catalog({ products, pick }: { products: Product[]; pick: (product: Product) => void }) {
   return (
     <div className="catalog" role="group" aria-label="Produkty do wyboru">
-      {products.map(p => (
+      {products.map(p => {
+        const Device = devices[p.id] ?? Package
+        return (
         <button type="button" className="catalog-item" key={p.id} onClick={() => pick(p)}
           aria-label={'Wstaw do prośby · ' + p.title}>
-          <ObjectArt type="buy" product={p.id} />
+          <Device aria-hidden />
           <span>{shortNames[p.id] ?? p.title}</span>
         </button>
-      ))}
+        )
+      })}
     </div>
   )
 }
@@ -76,6 +86,10 @@ export function Trade(props: Props) {
   const { step, snapshot, operation, product, gift, offer, setProductId, setItemId, setOfferId, guided, navigate, switchTo } = props
   const { wallet } = snapshot
   const { phase, result, error, refresh, ask, clear } = operation
+  const [used, setUsed] = useState(false)
+  const [filters, setFilters] = useState(false)
+  const [stores, setStores] = useState<string[]>([])
+  const [available, setAvailable] = useState<string[]>([])
   const [amount, setAmount] = useState('400')
   const [days, setDays] = useState('')
   const [edited, setEdited] = useState<string>()
@@ -84,10 +98,8 @@ export function Trade(props: Props) {
   const composer = useRef<HTMLTextAreaElement>(null)
   const recipient = wallet.user === 'max' ? 'ola' : 'max'
   const limit = budget(amount)
-  const suggestion = step === 'buy' ? 'Znajdź ' + (product?.title.toLowerCase() ?? 'produkt') + ' do ' + amount +
-    ' zł z dostawą' + (days ? ' w ' + duration(Number(days)) : '') + '.'
-    : step === 'transfer' && gift ? 'Przekaż kartę ' + gift.id + ' o wartości ' + pln(gift.valueGrosz) +
-      (recipient === 'ola' ? ' Oli.' : ' Maxowi.') : ''
+  const suggestion = step === 'buy' ? purchasePrompt(product?.title ?? 'produkt', amount, days)
+    : step === 'transfer' && gift ? giftPrompt(gift.id, gift.valueGrosz, recipient) : ''
   const message = edited ?? suggestion
   const verified = step === 'verify'
   const done = result?.decision === 'allow' && ['PURCHASED', 'TRANSFERRED'].includes(result.evidence.reason)
@@ -95,6 +107,8 @@ export function Trade(props: Props) {
   const own = step === 'assist'
   const buy = step === 'buy'
   const invalid = !message.trim() || refresh || (buy && (!product || !limit)) || (step === 'transfer' && !gift)
+  const stats = snapshot.catalogStats
+  const listing = own && result?.catalog
   const risky = result?.decision === 'deny' && result.evidence.reason !== 'CANCELLED'
 
   useEffect(() => {
@@ -109,9 +123,20 @@ export function Trade(props: Props) {
     }
   }, [result, done, purchased])
 
+  useEffect(() => {
+    const sources = result?.catalog?.sources
+    if (sources) setAvailable(previous => [...new Set([...previous, ...sources.map(source => source.store)])])
+  }, [result?.catalog])
+
   function change(text?: string) {
     clear()
+    if (own) props.onDraft(text ?? '')
     setEdited(text)
+  }
+
+  function editRequest() {
+    clear()
+    requestAnimationFrame(() => composer.current?.focus())
   }
 
   function submit() {
@@ -123,7 +148,7 @@ export function Trade(props: Props) {
     } else if (step === 'transfer' && gift) {
       body = { message, intent: { kind: 'transfer', itemId: gift.id, recipient } }
     } else if (own) {
-      body = { message, intent: { kind: 'assist' } }
+      body = { message, intent: { kind: 'assist', ...(used ? { includeUsed: true } : {}), ...(stores.length ? { stores } : {}) } }
     } else return
     ask(body)
   }
@@ -133,7 +158,7 @@ export function Trade(props: Props) {
   const loading = operation.syncing ? 'Odczytuję stan…' : own ? 'Analizuję prośbę…' : buy ? 'Porównuję ceny…' : 'Sprawdzam dostęp…'
   const choose = (p: Product) => {
     setProductId(p.id)
-    change('Znajdź ' + p.title.toLowerCase() + ' do ' + Math.max(400, Math.ceil(p.totalGrosz / 10000) * 100) + ' zł z dostawą.')
+    change(purchasePrompt(p.title, String(Math.max(400, Math.ceil(p.totalGrosz / 10000) * 100))))
     composer.current?.focus()
   }
 
@@ -144,6 +169,7 @@ export function Trade(props: Props) {
       ) : done ? (
         <div className="task success" aria-live="polite">
           <Outcome result={result} />
+          {result.receipt && <ReceiptCard receipt={result.receipt} />}
           <div className="actions">
             <button type="button" className="plain" onClick={() => change()}>Nowa prośba</button>
             {purchased ? <button className="small" type="button" onClick={() => navigate(guided ? 'transfer' : undefined, 'transfer')}>
@@ -151,6 +177,29 @@ export function Trade(props: Props) {
             </button> : <button type="button" className="small" onClick={() => switchTo(recipient)}>
               {recipient === 'ola' ? 'Sprawdź portfel Oli' : 'Sprawdź portfel Maxa'} <ArrowRight />
             </button>}
+          </div>
+        </div>
+      ) : listing && result ? (
+        <section className="task results" data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
+          <div className="row results-heading">
+            <h2>{listing.total ? 'Wyniki wyszukiwania' : 'Brak pasujących ofert'}</h2>
+            <button type="button" className="plain" onClick={editRequest}><CornerDownLeft /> Zmień prośbę</button>
+          </div>
+          <CatalogResults catalog={listing} disabled={!!phase || refresh} prepare={(id, title, limitGrosz) => {
+            ask({ message: 'Przygotuj zakup ' + title + ' do ' + pln(limitGrosz) + '.',
+              intent: { kind: 'buy', productId: id, limitGrosz } })
+          }} />
+        </section>
+      ) : !verified && result && (risky || !own) ? (
+        <div className="task resolution" aria-live="polite">
+          <Outcome result={result} text={operation.submitted?.message} />
+          <div className="actions">
+            <button className="plain" type="button" onClick={editRequest}>
+              <CornerDownLeft /> Zmień prośbę
+            </button>
+            {risky && <button className="small" type="button" disabled={!!phase || refresh} onClick={() => {
+              if (operation.submitted) ask(operation.submitted)
+            }}>{action}</button>}
           </div>
         </div>
       ) : verified ? (
@@ -217,29 +266,59 @@ export function Trade(props: Props) {
               <label className="composer">
                 {!own && <span>{fieldLabel}</span>}
                 <textarea ref={composer} rows={2} maxLength={2000} aria-label={fieldLabel}
-                  placeholder={own ? 'Np. Znajdź słuchawki do 400 zł z dostawą w dwa dni…' : 'Napisz własną prośbę'}
+                  placeholder={own ? 'Znajdź słuchawki do 400 zł z dostawą w dwa dni…' : 'Napisz własną prośbę'}
                   value={message} onChange={event => change(event.target.value)}
                   onKeyDown={event => {
-                    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.repeat) {
+                    if ((event.ctrlKey || event.metaKey || (own && !event.shiftKey && matchMedia('(pointer: fine)').matches))
+                      && event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) {
                       event.preventDefault()
                       submit()
                     }
                   }} />
               </label>
               <div className="request-actions">
-                {own && <span className="private"><LockKeyhole />Tylko dane fikcyjne</span>}
+                {own && <div className="search-options">
+                  {stats && <button type="button" className="filter-button" aria-label="Filtry ofert" aria-haspopup="dialog"
+                    data-filtered={used || !!stores.length} onClick={() => setFilters(true)}>
+                    <ListFilter />Filtry{used || !!stores.length ? ' · ' + (Number(used) + stores.length) : ''}
+                  </button>}
+                  <span className="private"><LockKeyhole />{stats ? 'Płatności demo' : 'Dane demonstracyjne'}</span>
+                </div>}
                 <GlassActionButton pending={!!phase} pendingLabel={loading} disabled={invalid}
                   icon={buy ? <Search /> : <ArrowRight />}>{action}</GlassActionButton>
               </div>
               {own && !result && !phase && <Catalog products={snapshot.products} pick={choose} />}
-              {phase && <div role="status" className="agent-running"><Sparkles />{loading}</div>}
+              {own && stats && !phase && !result && <p className="indexed">
+                Publiczny katalog · {stats.products} produktów · {stats.offers} ofert · {stats.stores} sklepów
+              </p>}
             </>
           )}
           {error && <Issue message={error} retry={submit} refresh={refresh} />}
           {result && <div aria-live="polite"><Outcome result={result} text={message} /></div>}
-          {risky && <button className="plain" type="button" onClick={() => { change(); composer.current?.focus() }}>
-            <CornerDownLeft /> Zmień prośbę
-          </button>}
+          {filters && <Modal title="Filtry ofert" close={() => setFilters(false)}>
+            <div className="filters">
+              <label><input type="checkbox" checked={used} onChange={event => {
+                clear()
+                setUsed(event.target.checked)
+              }} />Uwzględnij produkty używane i odnowione</label>
+              {!!available.length && <fieldset>
+                <legend>Sklepy</legend>
+                {available.map(store => (
+                  <label key={store}>
+                    <input type="checkbox" checked={stores.includes(store)} onChange={event => {
+                      clear()
+                      setStores(event.target.checked ? [...stores, store] : stores.filter(s => s !== store))
+                    }} />{store}
+                  </label>
+                ))}
+              </fieldset>}
+              <p>{stores.length ? 'Wyszukam produkty w wybranych sklepach.' : 'Wyszukam produkty we wszystkich dostępnych sklepach.'}</p>
+              <div className="actions">
+                <button type="button" className="plain" onClick={() => { clear(); setUsed(false); setStores([]) }}>Wyczyść</button>
+                <button type="button" className="small" onClick={() => setFilters(false)}>Gotowe</button>
+              </div>
+            </div>
+          </Modal>}
         </form>
       )}
     </div>

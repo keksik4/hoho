@@ -1,43 +1,83 @@
-import { useEffect, useRef } from 'react'
-import { Activity, ArrowRight, BadgeCheck, CircleDashed, Database, Gift, Radio, ReceiptText, ShieldCheck, Store } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Activity, ArrowRight, BadgeCheck, Check, CircleDashed, Database, Gift, Minus, Pause, Radio, ReceiptText, RotateCcw, ShieldCheck, Store, X } from 'lucide-react'
 import type { Item, Offer, Product, Snapshot } from '../../shared/shop.ts'
 import type { TraceStep } from '../../shared/trace.ts'
 import type { Mode } from './logic.ts'
 import { names, pln, duration } from './logic.ts'
 import type { Operation } from './useOperation.ts'
 import type { Trace } from './useTrace.ts'
-import { Checks, decisions, MarkedText } from './ui.tsx'
+import { decisions, MarkedText, Proof } from './ui.tsx'
 import { Merchant } from './Consent.tsx'
 import { still } from './glass/controls.tsx'
 import './inspector.css'
 
 const sources = { request: 'Prośba', model: 'Claude', registry: 'Rejestr', store: 'Sklep', policy: 'Reguła', wallet: 'Portfel' }
 
-function Timeline({ items }: { items: TraceStep[] }) {
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const subscribe = (fn: () => void) => {
+  motion.addEventListener('change', fn)
+  return () => motion.removeEventListener('change', fn)
+}
+const icons = { active: Activity, pass: Check, warn: Minus, block: X }
+const statuses = { active: 'Sprawdzam', pass: 'Potwierdzono', warn: 'Uwaga', block: 'Zatrzymano' }
+
+// Playback only reveals steps already delivered by the server, in server order.
+// A faster response never delays the actual result, the wallet or a confirmation.
+function Timeline({ items, paused }: { items: TraceStep[]; paused: boolean }) {
   const box = useRef<HTMLOListElement>(null)
+  const reduced = useSyncExternalStore(subscribe, () => motion.matches)
+  const [limit, setLimit] = useState(1)
+  const [skip, setSkip] = useState(false)
+  const instant = paused || reduced || skip
+  const shown = instant ? items.length : Math.min(items.length, limit)
+  const advancing = shown < items.length
+  const complete = items.at(-1)?.phase === 'finish'
+  useEffect(() => {
+    if (!advancing) return
+    const handle = window.setTimeout(() => setLimit(n => n + 1), items.length > 14 ? 118 : 195)
+    return () => clearTimeout(handle)
+  }, [advancing, items.length, limit])
+  useEffect(() => {
+    if (instant) setLimit(items.length)
+  }, [instant, items.length])
   useEffect(() => {
     const node = box.current
-    if (node) node.scrollTo({ top: node.scrollHeight, behavior: still() ? 'instant' : 'smooth' })
-  }, [items])
+    if (node) node.scrollTo({ top: node.scrollHeight, behavior: instant || still() ? 'instant' : 'smooth' })
+  }, [shown, instant])
   return (
-    <ol className="stream" ref={box} aria-live="polite">
-      {items.map(item => (
-        <li key={item.runId + item.seq} data-status={item.status}>
-          <div className="row">
-            <span>{sources[item.source]}</span>
-            <time>{(item.elapsedMs / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 2 })} s</time>
-          </div>
-          <b>{item.label}</b>
-          <p>{item.value}</p>
-        </li>
-      ))}
-    </ol>
+    <div className="progress-log">
+      <div className="trace-controls row">
+        <span>Etapy · {shown} z {items.length}</span>
+        {!reduced && !paused && (advancing ? (
+          <button onClick={() => setSkip(true)} type="button"><Pause />Pokaż całość</button>
+        ) : complete && (
+          <button onClick={() => { setLimit(1); setSkip(false) }} type="button"><RotateCcw />Odtwórz</button>
+        ))}
+      </div>
+      <ol className="stream" ref={box} aria-live="polite" aria-label="Odebrane zdarzenia">
+        {items.slice(0, shown).map(item => {
+          const Icon = icons[item.status]
+          return (
+            <li key={item.runId + item.seq} data-status={item.status} data-source={item.source}>
+              <span className="step-marker"><Icon aria-hidden /><span className="sr-only">{statuses[item.status]}</span></span>
+              <div className="row">
+                <span>{sources[item.source]}</span>
+                <time>{(item.elapsedMs / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 2 })} s</time>
+              </div>
+              {item.source === 'store' ? <Merchant name={item.label} /> : <b>{item.label}</b>}
+              <p>{item.value}</p>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
   )
 }
 
 type Props = {
   side: 'sources' | 'decision'
   active: boolean
+  paused: boolean
   snapshot: Snapshot
   step: Mode
   operation: Operation
@@ -47,15 +87,15 @@ type Props = {
   gift?: Item
 }
 
-export function Inspector({ side, active, snapshot, step, operation, trace, product, offer, gift }: Props) {
+export function Inspector({ side, active, paused, snapshot, step, operation, trace, product, offer, gift }: Props) {
   const { result, phase, submitted } = operation
   const { wallet } = snapshot
   const state = result?.proposal?.intent.kind ?? (result?.product ? 'buy' : undefined)
   const mode = step === 'assist' ? (state || (result?.offer ? 'verify' : 'assist')) : step
-  const selected = result?.product ? snapshot.products.find(p => p.id === result.product?.id) : product
+  const selected = result?.product ? snapshot.products.find(p => p.id === result.product?.id) ?? result.product : product
   const source = result?.offer ?? offer
   const text = submitted?.intent.kind === 'verify' ? submitted.intent.text : submitted?.message
-  const label = side === 'sources' ? 'Źródła danych' : 'Decyzje i reguły'
+  const label = side === 'sources' ? 'Źródła danych' : 'Przebieg analizy'
   const Icon = side === 'sources' ? Database : Activity
   const { entries, connected } = trace
   const last = entries.at(-1)
@@ -67,9 +107,21 @@ export function Inspector({ side, active, snapshot, step, operation, trace, prod
         <h2><Icon />{label}</h2>
         <div className="cable" data-running={!!phase || last?.status === 'active'} aria-hidden="true"><i /></div>
         {side === 'sources' ? <>
-          {mode === 'buy' && selected ? (
+          {result?.catalog ? (
+            <section className="source-list">
+              <h3><Store />Publiczny katalog</h3>
+              <p>Liczba dopasowań · {result.catalog.total}</p>
+              {result.catalog.sources?.map(s => (
+                <div className="supplier" key={s.store}>
+                  <div className="row"><Merchant name={s.store} /><strong>{s.count}</strong></div>
+                </div>
+              ))}
+              <p>Data odczytu i link widnieją przy każdym wyniku.</p>
+            </section>
+          ) : mode === 'buy' && selected ? (
             <section className="source-list">
               <h3><Store />{selected.title}</h3>
+              <p>{selected.referenceId ? 'Cena z katalogu · dostawa demo' : 'Oferty demonstracyjne'}</p>
               {selected.deals.map(d => (
                 <div key={d.dealId} className="supplier" data-selected={d.dealId === result?.proposal?.deal?.dealId}>
                   <div className="row"><Merchant name={d.merchant} /><strong>{pln(d.totalGrosz)}</strong></div>
@@ -82,9 +134,9 @@ export function Inspector({ side, active, snapshot, step, operation, trace, prod
               <h3><ReceiptText />Oferta {source.ticketId}</h3>
               <p>{source.event} · v{source.version}</p>
               <p>{source.venue} · {source.day}</p>
-              <p>Sektor {source.sector} · Wejście {source.gate}</p>
+              <p>{source.sector} · Brama {source.gate}</p>
               <p>{source.channel === 'external' ? 'Wiadomość prywatna' : 'Oficjalna kasa'}</p>
-              {result && text && <MarkedText text={text} result={result} />}
+              {result && text && text.length <= 230 && <MarkedText text={text} result={result} />}
               <p className="fact">{snapshot.approvedOfferIds?.includes(source.id) ? 'W zweryfikowanych' : 'Poza zweryfikowanymi'}</p>
             </section>
           ) : mode === 'transfer' ? (
@@ -95,7 +147,7 @@ export function Inspector({ side, active, snapshot, step, operation, trace, prod
               {confirmed && <p>{result?.explanation}</p>}
             </section>
           ) : <section className="source-list">
-            <h3><Store />Katalog</h3>
+            <h3><Store />Katalog demo</h3>
             {snapshot.products.map(p => <div className="mini-product row" key={p.id}><span>{p.title}</span><b>od {pln(p.totalGrosz)}</b></div>)}
           </section>}
           <section className="source-list">
@@ -110,15 +162,16 @@ export function Inspector({ side, active, snapshot, step, operation, trace, prod
           <div className="connection" data-ready={connected}>
             <Radio size={16} />{connected ? 'Połączono z serwerem' : 'Brak strumienia zdarzeń'}
           </div>
-          {entries.length > 0 ? <Timeline items={entries} /> :
-            <p className="trace-wait"><CircleDashed />{phase ? 'Czekam na dane z serwera.' : 'Wyślij prośbę, żeby zobaczyć przebieg operacji.'}</p>}
+          {last ? <Timeline key={last.runId} items={entries} paused={paused} /> :
+            <p className="trace-wait"><CircleDashed />{phase ? 'Czekam na dane z serwera.' : result || operation.error
+              ? 'Brak zapisanych zdarzeń dla tej operacji.' : 'Wyślij prośbę, żeby zobaczyć kolejne etapy.'}</p>}
           {result && <div className={'monitor-result ' + (result.evidence.reason === 'CANCELLED' ? 'neutral' : result.decision)}>
             <h3>{confirmed ? <BadgeCheck /> : <ShieldCheck />}{result.proposal ? 'Wymagana zgoda' :
               result.evidence.reason === 'CANCELLED' ? 'Anulowano' : decisions[result.decision].label}</h3>
             <p>{result.explanation}</p>
             <b>Zmienione wpisy · {result.evidence.writes}</b>
           </div>}
-          <Checks items={checks} />
+          {!entries.length && <Proof items={checks} />}
         </>}
       </div>}
     </aside>

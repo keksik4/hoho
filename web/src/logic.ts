@@ -1,4 +1,4 @@
-import type { Intent, Proposal, Snapshot } from '../../shared/shop.ts'
+import type { Intent, Product, Proposal, Snapshot } from '../../shared/shop.ts'
 
 export type Mode = Intent['kind']
 export type Stop = Exclude<Mode, 'assist'>
@@ -19,13 +19,16 @@ export function budget(value: string) {
 
 // A changed offer is never silently swapped under the confirmation button.
 // The server repeats all checks inside its transaction.
-export function matches(proposal: Proposal, request: Intent, now: Snapshot) {
+export function matches(proposal: Proposal, request: Intent, now: Snapshot, reference?: Product) {
   const intent = proposal.intent
   if (intent.kind === 'buy') {
     if (request.kind !== 'assist' && (request.kind !== 'buy' || intent.productId !== request.productId
       || intent.limitGrosz !== request.limitGrosz || intent.maxDeliveryDays !== request.maxDeliveryDays)) return false
     const deal = proposal.deal
+    // Public catalog purchases use the selected item's own terms. A reference can
+    // never override one of the ordinary products already present in the wallet.
     const product = now.products.find(p => p.id === intent.productId)
+      ?? (reference?.referenceId === intent.productId && reference.id === intent.productId ? reference : undefined)
     const current = product?.deals.find(d => d.dealId === deal?.dealId)
     return !!current && !!deal && current.version === proposal.version && current.version === deal.version
       && proposal.priceGrosz === current.totalGrosz && current.totalGrosz === deal.totalGrosz
@@ -46,6 +49,8 @@ export const activity: Record<string, string> = {
 
 export const reasons: Record<string, string> = {
   CONSENT_REQUIRED: 'Przygotowano propozycję do potwierdzenia.',
+  CATALOG_MATCH: 'Znaleziono produkty w publicznym katalogu.',
+  NO_MATCH: 'Brak pozycji spełniających wszystkie warunki.',
   PURCHASED: 'Zamówienie trafiło do portfela. Pobrano uzgodnioną kwotę.',
   TRANSFERRED: 'Karta zmieniła właściciela. Poprzednia wersja jest nieważna.',
   CANCELLED: 'Anulowano bez zmian w portfelu.',

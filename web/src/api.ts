@@ -1,4 +1,4 @@
-import type { Check, Deal, Evidence, Item, Offer, Product, Proposal, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
+import type { CatalogItem, CatalogOffer, CatalogSearch, Check, Deal, Evidence, Item, Offer, Product, Proposal, Receipt, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
 
 type Session = 'max' | 'ola'
 type Validator<T> = (value: unknown) => value is T
@@ -34,7 +34,40 @@ function isDeal(v: unknown): v is Deal {
 }
 
 function isProduct(v: unknown): v is Product {
-  return record(v) && string(v.id) && string(v.title) && list(v.deals, isDeal) && isDeal(v)
+  return record(v) && string(v.id) && string(v.title) && list(v.deals, isDeal)
+    && (v.referenceId === undefined || v.referenceId === v.id) && isDeal(v)
+}
+
+function validUrl(value: unknown) {
+  if (!string(value) || !URL.canParse(value)) return false
+  const url = new URL(value)
+  return url.protocol === 'https:' && !url.username && !url.password
+}
+
+function isListing(v: unknown): v is CatalogOffer {
+  return record(v) && string(v.store) && validUrl(v.url) && amount(v.priceGrosz) && v.priceGrosz > 0
+    && (v.shippingGrosz === undefined || amount(v.shippingGrosz))
+    && (v.imageUrl === undefined || validUrl(v.imageUrl))
+    && (v.condition === undefined || v.condition === 'new' || v.condition === 'used' || v.condition === 'refurbished')
+    && string(v.checkedAt) && Number.isFinite(Date.parse(v.checkedAt))
+}
+
+function isCatalogItem(v: unknown): v is CatalogItem {
+  return record(v) && string(v.id) && string(v.title) && string(v.brand) && string(v.category)
+    && list(v.features, string) && list(v.offers, isListing) && v.offers.length > 0
+}
+
+function isCatalog(v: unknown): v is CatalogSearch {
+  return record(v) && amount(v.total) && list(v.items, isCatalogItem) && v.total >= v.items.length
+    && (v.limitGrosz === undefined || amount(v.limitGrosz))
+    && (v.sources === undefined || (Array.isArray(v.sources)
+      && v.sources.every(source => record(source) && string(source.store) && amount(source.count))))
+}
+
+function isReceipt(v: unknown): v is Receipt {
+  return record(v) && v.simulated === true && string(v.orderId) && string(v.merchant) && string(v.title)
+    && amount(v.totalGrosz) && amount(v.balanceGrosz) && string(v.paidAt) && Number.isFinite(Date.parse(v.paidAt))
+    && (v.method === 'wallet' || v.method === 'blik' || v.method === 'card')
 }
 
 function isOffer(v: unknown): v is Offer {
@@ -48,6 +81,9 @@ export function isSnapshot(v: unknown): v is Snapshot {
   return record(v) && record(v.wallet) && (v.wallet.user === 'max' || v.wallet.user === 'ola')
     && amount(v.wallet.balanceGrosz) && list(v.wallet.items, isItem) && list(v.products, isProduct)
     && (v.approvedOfferIds === undefined || list(v.approvedOfferIds, string))
+    && (v.receipts === undefined || list(v.receipts, isReceipt))
+    && (v.catalogStats === undefined || (record(v.catalogStats) && amount(v.catalogStats.products)
+      && amount(v.catalogStats.offers) && amount(v.catalogStats.stores)))
     && list(v.offers, isOffer) && list(v.events, isEvidence)
 }
 
@@ -67,6 +103,8 @@ export function isResult(v: unknown): v is Result {
     && isEvidence(v.evidence) && v.decision === v.evidence.decision
     && (v.checks === undefined || list(v.checks, isCheck))
     && (v.product === undefined || isProduct(v.product))
+    && (v.catalog === undefined || isCatalog(v.catalog))
+    && (v.receipt === undefined || (v.decision === 'allow' && v.evidence.reason === 'PURCHASED' && isReceipt(v.receipt)))
     && (v.offer === undefined || isOffer(v.offer))
     && (v.highlights === undefined || list(v.highlights, isHighlight))
     && (v.proposal === undefined || (v.decision === 'review' && isProposal(v.proposal)))
@@ -108,7 +146,8 @@ export const api = {
   reset: () => request('reset', forAccount('max'), {}),
   session: (user: Session) => request('session', forAccount(user), { user }),
   agent: (body: RequestBody, signal?: AbortSignal) => request('agent', isResult, body, signal),
-  confirm: (proposalId: string) => request('confirm', isResult, { proposalId }),
+  confirm: (proposalId: string, method?: Receipt['method']) => request('confirm', isResult,
+    method && method !== 'wallet' ? { proposalId, method } : { proposalId }),
   cancel: (proposalId: string) => request('cancel', isResult, { proposalId }),
   market: (proposalId: string) => request('market', isSnapshot, { proposalId }),
 }

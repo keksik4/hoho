@@ -49,6 +49,45 @@ test('a change in product, total, version or budget prevents presenting stale co
   assert(!matches(purchase, buy, { ...snapshot, products: [] }))
 })
 
+test('a dynamic product requires a matching reference when absent from the demo wallet', () => {
+  const intent = { ...buy, productId: 'public-1' }
+  const request = { ...purchase, intent }
+  const reference = { ...product, id: intent.productId, referenceId: intent.productId }
+  assert(matches(request, intent, snapshot, reference))
+  assert(matches(request, assist, snapshot, reference))
+  assert(!matches(request, intent, snapshot))
+  assert(!matches(request, intent, snapshot, { ...product, id: intent.productId }))
+  assert(!matches(request, intent, snapshot, { ...reference, id: 'public-2' }))
+  assert(!matches(request, intent, snapshot, { ...reference, referenceId: 'public-2' }))
+  assert(!matches(request, intent, snapshot, { ...reference, deals: [express] }))
+  assert(!matches(request, buy, snapshot, reference))
+})
+
+test('a reference cannot override changed terms for an item already in the wallet catalog', () => {
+  const previous = { ...product, referenceId: product.id }
+  const updated = { ...standard, baseGrosz: 36_900, totalGrosz: 38_900, version: 2 }
+  const market = { ...snapshot, products: [{ ...product, ...updated, deals: [updated] }] }
+  assert(!matches(purchase, buy, market, previous))
+  assert(!matches(purchase, assist, market, previous))
+  assert(matches({ ...purchase, deal: updated, version: updated.version, priceGrosz: updated.totalGrosz },
+    buy, market, previous))
+})
+
+test('public offers remain bound to the named store, delivered price and deadline', () => {
+  const intent = { ...buy, productId: 'public-2', maxDeliveryDays: 2 }
+  const request = { ...purchase, intent }
+  const reference = { ...product, id: intent.productId, referenceId: intent.productId }
+  assert(matches(request, intent, snapshot, reference))
+  for (const change of [{ merchant: 'Metro' }, { shippingGrosz: 0, baseGrosz: 34_900 }, { version: 2 }]) {
+    const deal = { ...standard, ...change }
+    assert(!matches(request, intent, snapshot, { ...reference, ...deal, deals: [deal] }))
+  }
+  for (const change of [{ maxDeliveryDays: 1 }, { limitGrosz: 34_899 }]) {
+    const restricted = { ...intent, ...change }
+    assert(!matches({ ...request, intent: restricted }, restricted, snapshot, reference))
+  }
+})
+
 test('consent binds the exact merchant, shipping terms and deal, even below the limit', () => {
   for (const change of [
     { merchant: 'Piksel' }, { dealId: 'other' }, { deliveryDays: 4 }, { version: 2 },

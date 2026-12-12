@@ -1,93 +1,57 @@
 .glass {
-  position: relative;
-  border: 1.5px solid #fff9;
-  background: linear-gradient(150deg,#ffffffda,#ffffff7d);
-  box-shadow: inset 0 1px 3px #fff, inset 0 -3px 4px #fff5, 0 4px 10px #19345216, 0 1px 2px #22395722;
-  backdrop-filter: blur(18px) saturate(130%);
+  position: relative; border: 1px solid #e8ebf3; background: #f2f4f8e6;
+  box-shadow: inset 0 1px 3px #1a2e5110; backdrop-filter: blur(18px) saturate(130%);
 }
-
 .journey {
-  display: grid;
-  grid-template-columns: repeat(var(--count),minmax(0,1fr));
-  border-radius: 100px;
-  padding: 5px;
-  isolation: isolate;
+  display: grid; grid-template-columns: repeat(var(--count),minmax(0,1fr));
+  border-radius: 15px; padding: 5px; isolation: isolate;
 }
 .journey button {
-  position: relative;
-  font-size: 15px;
-  font-weight: 720;
-  line-height: 1.08;
-  white-space: nowrap;
-  min-height: 43px;
-  gap: 7px;
-  border-radius: inherit;
-  color: #233858;
-  transition: color .23s;
+  position: relative; font-size: 15px; font-weight: 570; line-height: 1.08; white-space: nowrap;
+  min-height: 39px; gap: 7px; border-radius: 11px; color: var(--body); transition: color .23s;
 }
-.journey button[aria-current] { color: white }
+.journey button[aria-current] { color: #233fb9; font-weight: 650 }
+.journey button:hover { color: #1d39b3 }
 .stop { display: grid; place-items: center }
 .stop svg { width: 18px; height: 18px; transition: transform .42s var(--spring) }
 .journey button:hover svg { transform: translateY(-2px) rotate(-13deg) scale(1.13) }
 .lens {
-  position: absolute;
-  top: 5px;
-  left: 5px;
-  width: calc((100% - 10px) / var(--count));
-  height: calc(100% - 10px);
-  border-radius: inherit;
-  background: linear-gradient(155deg,#345ffc,#173cc6 90%);
-  box-shadow: inset 0 2px 3px #fff5, inset 0 -3px 3px #19298899, 0 3px 6px #183da835;
-  z-index: -1;
+  position: absolute; top: 5px; left: 5px; width: calc((100% - 10px) / var(--count)); height: calc(100% - 10px);
+  border-radius: 11px; background: white; border: 1px solid #223d7812;
+  box-shadow: 0 1px 4px #1834701e, 0 2px 9px #18347009; z-index: -1;
 }
-
 .action {
-  --primary: #1e47de;
-  --diam: 57px;
-  width: 100%;
-  position: relative;
-  isolation: isolate;
-  align-items: stretch;
-  min-height: var(--diam);
-  border-radius: 100px;
-  color: white;
-  font-size: 18px;
-  gap: 7px;
-  background: none;
-  transition: filter .2s, gap .34s var(--ease);
+  --primary: #2a4ad7; --diam: 50px;
+  width: 100%; position: relative; isolation: isolate; align-items: stretch;
+  min-height: var(--diam); border-radius: 13px; color: white; font-size: 17px;
+  padding: 0 16px; gap: 10px;
+  background: linear-gradient(172deg, #ffffff15, transparent 70%), var(--primary);
+  border: 1px solid #2841be;
+  box-shadow: inset 0 1px 0 #ffffff35, 0 3px 8px #2c4cd924;
+  transition: filter .2s, gap .34s var(--ease), transform .35s var(--spring), box-shadow .22s;
 }
-.drop-body, .drop {
-  display: grid;
-  place-items: center;
-  background: linear-gradient(174deg,#ffffff1c,transparent 58%), var(--primary);
-  border: 1.5px solid #182a74;
-  border-radius: inherit;
-  box-shadow: inset 0 2px 2px #fff5, inset 0 -3px 5px #0f2c9529, 0 3px #142963, 0 6px 12px #164ad025;
-  transition: transform .42s var(--spring), border-color .3s;
-}
-.drop-body { flex: 1; min-width: 0; padding: 8px; overflow: hidden }
-.drop { flex: 0 0 var(--diam); align-self: center; aspect-ratio: 1; background-color: var(--primary) }
+.drop-body, .drop { display: grid; place-items: center; transition: transform .42s var(--spring) }
+.drop-body { min-width: 0; padding-block: 8px }
+.drop { flex: 0 0 21px; align-self: center; aspect-ratio: 1 }
 .drop > span { display: flex; animation: appear .38s var(--spring) }
-.drop svg { width: 25px; height: 25px; stroke-width: 2.4 }
-.action-label { line-height: 1.1; font-weight: 780; letter-spacing: -.025em }
-.action:enabled:hover { filter: brightness(1.08); gap: 2px }
-.action:enabled:hover .drop { transform: translateX(3px) rotate(-18deg) }
-.action:not([data-state="idle"]) { gap: 0; opacity: 1 }
-.action:not([data-state="idle"]) .drop-body { margin-right: calc(-1 * var(--diam)); padding-right: var(--diam) }
-.action:not([data-state="idle"]) .drop { background: none; box-shadow: none; border-color: transparent; transform: translateX(-6px) }
+.drop svg { width: 20px; height: 20px; stroke-width: 2.1 }
+.action-label { line-height: 1.12; font-weight: 630; letter-spacing: -.012em }
+.action:enabled:hover { filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 4px 13px #344fda3a }
+.action:enabled:hover .drop { transform: translateX(4px) }
+.action:not([data-state="idle"]) { opacity: 1 }
 .action[data-state="success"] { --primary: #08714c }
-.action[data-state="pending"] .drop-body { background: linear-gradient(100deg,#12399a 20%, #4469f8 50%, #12399a 75%); background-size: 240% 100%; animation: stripe 1.8s linear infinite }
+.action[data-state="pending"] { background: linear-gradient(100deg,#12399a 20%, #4469f8 50%, #12399a 75%); background-size: 240% 100%; animation: stripe 1.8s linear infinite }
 @keyframes glass-letter { from { opacity: 0; filter: blur(5px) brightness(.6) } }
 [data-glass-letter] { animation: glass-letter .24s var(--ease) both; animation-delay: calc(var(--glass-c,0) * .009s) }
 @keyframes stripe { to { background-position: -240% 0 } }
 
 .slide {
-  --d: 50px;
+  --d: 42px;
   position: relative;
   height: calc(var(--d) + 10px);
-  background: linear-gradient(180deg,#c1d9ff,#e2f1ff);
-  border: 1px solid #91afdb;
-  box-shadow: inset 0 2px 6px #0d306526;
+  background: linear-gradient(180deg,#e1e9fa,#f3f6fc);
+  border: 1px solid #ced9ec;
+  box-shadow: inset 0 2px 6px #0d306515;
   border-radius: 90px;
   display: grid;
   place-items: center;
@@ -95,7 +59,7 @@
 }
 .slide-label {
   position: relative;
-  font-weight: 760;
+  font-weight: 620;
   font-size: 16px;
   padding: 0 56px;
   line-height: 1.16;
@@ -107,7 +71,7 @@
   top: 4px;
   bottom: 4px;
   width: calc(var(--d) + (100% - var(--d) - 8px) * var(--travel));
-  background: var(--gold);
+  background: #9ee1c1;
   border-radius: inherit;
   transition: width .52s var(--spring);
 }
@@ -119,7 +83,7 @@
   place-items: center;
   width: var(--d);
   height: var(--d);
-  background: linear-gradient(160deg, #fff, #ffffffa1);
+  color: var(--blue); background: linear-gradient(160deg, #fff, #f8fbff);
   border: 1px solid #fff;
   box-shadow: inset 0 2px 3px white, inset 0 -2px 3px #7992d566, 0 2px 6px #1f317950;
   touch-action: none;
