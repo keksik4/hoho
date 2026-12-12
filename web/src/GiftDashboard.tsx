@@ -44,10 +44,11 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
     {slots.map(({ request, result, error, status }, index) => {
       const current = index === person
       const guest = people[index]
-      const limit = request.intent.kind === 'assist' ? request.intent.inspiration?.limitGrosz : undefined
+      const budget = request.intent.kind === 'assist' ? request.intent.inspiration?.limitGrosz : undefined
       // An earlier suggestion can outlive a purchase. Never show credit from
       // a card that was transferred or spent since the search returned.
       const catalog = result?.catalog
+      const limit = catalog?.limitGrosz && budget ? Math.min(catalog.limitGrosz, budget) : catalog?.limitGrosz ?? budget
       const items = catalog?.items.map(item => {
         const gift = item.suggestion?.gift
         if (!gift || cards.some(card => card.id === gift.itemId && card.kind === 'gift' && card.version === gift.version &&

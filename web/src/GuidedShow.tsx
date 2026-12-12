@@ -1,0 +1,240 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { SyntheticEvent } from 'react'
+import type { Negotiation as Thread } from '../../shared/negotiation.ts'
+import type { ShowAction, ShowResult } from '../../shared/show.ts'
+import type { CatalogItem, Offer, Proposal, Snapshot } from '../../shared/shop.ts'
+import { describeError, showApi } from './api.ts'
+import { Consent } from './Consent.tsx'
+import { Inspector } from './Inspector.tsx'
+import type { Stop } from './logic.ts'
+import { press } from './motion.ts'
+import { Negotiation } from './Negotiation.tsx'
+import type { NegotiationProgress } from './negotiationState.ts'
+import { guidedHeadphoneQuote } from './presentation.ts'
+import { Snow } from './Season.tsx'
+import { ShowHeader } from './ShowHeader.tsx'
+import { agreedPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, ticketDecision, ticketRequest } from './showPlan.ts'
+import { playShow } from './showScript.ts'
+import { ShowCheckout, ShowComplete, ShowListing, ShowPhoto, ShowSearch, ShowTickets } from './ShowViews.tsx'
+import { Busy, Issue } from './ui.tsx'
+import { useOperation } from './useOperation.ts'
+import { useTrace } from './useTrace.ts'
+import './guided-show.css'
+
+type Props = { story: Stop; winter: boolean; onExit: () => void; onSeason: () => void }
+
+function useIsolatedSession() {
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [error, fail] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    // Keep an active presentation in another tab intact. Only the show cookie is reset.
+    async function open() {
+      signal.throwIfAborted()
+      await showApi.state(signal)
+      signal.throwIfAborted()
+      const state = await showApi.reset(signal)
+      signal.throwIfAborted()
+      if (state.wallet.user !== 'max' || state.events.length || state.receipts?.length) {
+        throw new Error('Nie udało się potwierdzić nowej sesji pokazowej.')
+      }
+      setSnapshot(state)
+      await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        if (navigator.locks) await navigator.locks.request('shohop:show', { ifAvailable: true }, lock => {
+          if (!lock) throw new Error('Pokaz trwa już w innej karcie. Zakończ go, zanim rozpoczniesz następny.')
+          return open()
+        })
+        else await open()
+      } catch (reason) { if (!signal.aborted) fail(describeError(reason)) }
+    }, 0)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [])
+  return { snapshot, setSnapshot, error, fail }
+}
+
+// Cursor events are scoped to this view. The presenter can always use the toolbar,
+// the inspector and Escape, but cannot accidentally edit or submit a running example.
+function scripted(event: SyntheticEvent) {
+  if (!event.isTrusted || (event.target instanceof Element && event.target.closest('.show-exit'))) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
+  const { snapshot, setSnapshot, error, fail } = useIsolatedSession()
+  const [inside, setInside] = useState(story !== 'buy')
+  const [paused, setPaused] = useState(false)
+  const [hidden, setHidden] = useState(document.hidden)
+  const [caption, setCaption] = useState('Przygotowuję sesję testową')
+  const [draft, setDraft] = useState('')
+  const [item, select] = useState<CatalogItem>()
+  const [offer, selectOffer] = useState<Offer>()
+  const [negotiating, negotiate] = useState(false)
+  const [progress, setProgress] = useState<NegotiationProgress>()
+  const [agreement, agree] = useState<Thread>()
+  const [finish, setFinish] = useState<ShowResult>()
+  const [pending, setPending] = useState(false)
+  const [quote, holdQuote] = useState<Proposal>()
+  const stage = useRef<HTMLDivElement>(null)
+  const isPaused = useRef(false)
+  const request = useRef<AbortController | null>(null)
+  const trace = useTrace(snapshot?.wallet.user, true)
+  const operation = useOperation(snapshot, setSnapshot, trace, () => {}, showApi)
+  const { phase, result } = operation
+  const listing = showItem(story, result)
+  const intent = snapshot && searchRequest(story, snapshot)
+  const message = story === 'verify' ? snapshot?.offers.find(o => o.id === 'suspect')?.event : intent?.message
+  const proposal = result?.proposal
+  const allowed = !!(result && proposal && item && snapshot && headphoneConsent(result, item, snapshot))
+  const ticketReady = !!(result && offer && ticketDecision(result, offer))
+  const receipt = result?.receipt
+  const purchased = !!(result && quote && item && snapshot && headphoneReceipt(result, quote, item, snapshot))
+  const done = !!purchased || finish?.stage === 'completed'
+  const mismatch = !!result && (story === 'verify' ? !ticketReady
+    : result.proposal ? !allowed : result.receipt ? !purchased : !listing)
+  const failure = error || operation.error || (snapshot && !message ? 'Brakuje danych do tego pokazu.' :
+    mismatch ? (result?.decision === 'deny' ? result.explanation : 'Odpowiedź nie spełnia warunków pokazu. Przerywam bez ponawiania.') : '')
+  const frozen = paused || hidden || !!failure
+  useLayoutEffect(() => { isPaused.current = frozen }, [frozen])
+  useEffect(() => {
+    const visibility = () => setHidden(document.hidden)
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); onExit() }
+    }
+    document.addEventListener('visibilitychange', visibility)
+    window.addEventListener('keydown', keyboard)
+    return () => {
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('keydown', keyboard)
+    }
+  }, [onExit])
+  useEffect(() => {
+    const root = stage.current
+    if (!root || !message || failure) return
+    const controller = new AbortController()
+    request.current = controller
+    const timer = window.setTimeout(() => {
+      void playShow({ story, root, message, signal: controller.signal, paused: () => isPaused.current,
+        caption: setCaption, type: setDraft }).catch(reason => {
+        if (!controller.signal.aborted) fail(reason instanceof DOMException
+          ? 'Widok się zmienił. Zatrzymuję pokaz bez kolejnego kliknięcia.' : describeError(reason))
+      })
+    }, 0)
+    return () => { clearTimeout(timer); controller.abort(); request.current = null }
+  }, [story, message, failure, fail])
+
+  function search() {
+    if (!snapshot || !intent || !message || draft !== message || phase || frozen) return
+    if (story === 'verify') {
+      const match = findTicket(snapshot, draft, false)
+      if (!match) return fail('Brak pasującej oferty w rejestrze.')
+      selectOffer(match)
+      setCaption('Odczytuję wiadomość od sprzedawcy')
+    } else operation.ask(intent)
+  }
+  function choose() {
+    if (phase || frozen || !listing) return
+    select(listing)
+    if (story === 'transfer') {
+      negotiate(true)
+      setCaption('Przygotowuję propozycję')
+    } else {
+      const buy = result?.catalog && guidedHeadphoneQuote(result.catalog)
+      if (buy) operation.ask(buy)
+      else fail('Cena z dostawą nie mieści się w limicie.')
+    }
+  }
+  function checkOfficial() {
+    if (!offer || offer.id !== 'suspect' || !snapshot || !ticketReady || frozen || phase) return
+    const next = findTicket(snapshot, draft, true)
+    if (!next) return fail('Brak oficjalnej oferty w rejestrze.')
+    selectOffer(next)
+    operation.ask(ticketRequest(next))
+  }
+  async function submit(action?: ShowAction) {
+    const signal = request.current?.signal
+    if (!signal || signal.aborted || pending || phase || frozen) return
+    if (!action) return fail('Nie udało się potwierdzić warunków.')
+    const prior = finish?.stage === 'consent' ? finish : undefined
+    if (action.kind === 'confirm' && (!prior || prior.proposalId !== action.proposalId)) return
+    if (action.kind === 'reserve' && (!ticketReady || offer?.id !== 'verified')) return
+    setPending(true)
+    try {
+      const next = await finishShow(action, signal, prior)
+      if (signal.aborted) return
+      const title = agreement?.title ?? (offer && offer.event + ' · ' + offer.sector)
+      if (next.title !== title) return fail('Tytuł propozycji jest inny niż w ofercie.')
+      setFinish(next)
+    } catch (reason) {
+      if (!signal.aborted) fail(describeError(reason))
+    } finally { if (!signal.aborted) setPending(false) }
+  }
+  function acceptAgreement(thread: Thread) {
+    if (story !== 'transfer' || !negotiating || frozen || !agreedPurchase(thread)) return fail('Brakuje uzgodnionej ceny.')
+    negotiate(false)
+    agree(thread)
+  }
+  const last = trace.entries.at(-1)
+  const task = operation.syncing ? 'Odczytuję zapis z rejestru'
+    : phase === 'confirm' ? 'Zapisuję zamówienie testowe'
+    : last?.source === 'model' && last.status === 'active' ? 'Claude analizuje prośbę'
+    : last?.source === 'store' ? 'Porównuję publiczne oferty'
+    : story === 'verify' ? 'Sprawdzam ofertę w rejestrze' : 'Szukam ofert'
+  const status = failure ? 'Pokaz zatrzymany' : phase ? task : negotiating && progress?.busy
+    ? 'Czekam na odpowiedź sprzedawcy' : caption
+  const step = story === 'verify' ? 'verify' : proposal || receipt ? 'buy' : 'assist'
+  const monitor = { active: inside, paused: frozen, step, operation, trace, offer,
+    product: result?.product, negotiating: negotiating || !!agreement, negotiation: progress }
+
+  function content(state: Snapshot) {
+    if (failure) return <div className="show-failure"><Issue message={failure} />
+      <button type="button" className="small show-exit" onClick={onExit}>Zakończ pokaz</button></div>
+    if (receipt && purchased) return <ShowComplete proof={{ receipt }} item={item} exit={onExit} />
+    if (finish?.stage === 'completed') return <ShowComplete proof={{ order: finish }} item={item} ticket={offer} exit={onExit} />
+    if (agreement || finish) return <section className={'show-product' + (offer ? ' show-reserve' : '')}>
+      {item && <ShowPhoto item={item} />}
+      <ShowCheckout ticket={offer} title={finish?.title ?? agreement!.title} amount={finish?.totalGrosz ?? agreement!.agreedGrosz!}
+        pending={pending} summary={finish?.stage === 'consent'} selectVisa={() => { if (agreement) void submit(agreedPurchase(agreement)) }}
+        authorize={() => { if (finish?.stage === 'consent') void submit({ kind: 'confirm', proposalId: finish.proposalId, confirmed: true }) }} />
+    </section>
+    if (negotiating) return <Negotiation product={state.products.find(p => p.id === 'speaker')} paused={frozen}
+      onProgress={setProgress} onClose={onExit} guided={{ send: showApi.negotiate, onError: fail, onAgreement: acceptAgreement }} />
+    if (offer) return <ShowTickets offer={offer} result={result} ready={ticketReady} frozen={frozen} winter={winter}
+      pending={pending || !!phase} checkSeller={() => { if (!phase && !frozen && offer.id === 'suspect') operation.ask(ticketRequest(offer)) }}
+      official={checkOfficial} reserve={() => void submit({ kind: 'reserve', ticketId: 'SF-205', version: 1, priceGrosz: 0 })} />
+    if (proposal && allowed && item) return <section className="show-product show-review">
+      <ShowPhoto item={item} />
+      <Consent snapshot={state} proposal={proposal} operation={{ ...operation, resolve: (decision, method, id) => {
+        if (decision !== 'confirm' || frozen || method !== 'gift' || id !== 'G200' ||
+          !headphoneConsent(result!, item, state)) return fail('Warunki płatności uległy zmianie.')
+        holdQuote(proposal)
+        operation.resolve(decision, method, id)
+      } }} guided={false} />
+    </section>
+    const visible = listing ?? item
+    if (visible) return <ShowListing item={visible} choose={choose} pending={!!phase} forNegotiation={story === 'transfer'} />
+    return <ShowSearch story={story} draft={draft} pending={!!phase} feedback={task} search={search} winter={winter} frozen={frozen} />
+  }
+
+  return <div className={'app guided-show' + (frozen ? ' paused' : '')} data-season={winter ? 'winter' : 'classic'}
+    data-step={step} data-example={story} data-view="show" data-finished={done} data-inside={inside} data-phase={phase}
+    onClickCapture={press}>
+    {winter && <Snow paused={frozen} />}
+    <ShowHeader story={story} status={status} paused={paused} winter={winter} inside={inside} onSeason={onSeason}
+      onPause={() => setPaused(v => !v)} onExit={onExit} onInspect={() => setInside(v => !v)} />
+    <main>
+      <div className="bench">
+        {snapshot && <Inspector {...monitor} snapshot={snapshot} step={step} side="sources" />}
+        <div ref={stage} className="user-view" onClickCapture={scripted} onBeforeInputCapture={scripted}
+          onPointerDownCapture={scripted} onSubmitCapture={scripted}>
+          {snapshot ? content(snapshot) : failure ? <Issue message={failure} /> : <Busy>Otwieram sesję testową…</Busy>}
+        </div>
+        {snapshot && <Inspector {...monitor} snapshot={snapshot} step={step} side="decision" />}
+      </div>
+    </main>
+  </div>
+}

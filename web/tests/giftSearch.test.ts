@@ -41,6 +41,30 @@ test('one anonymous payload per person, including repeated interests and an exac
   assert.equal(giftRequests(people, 0), undefined)
 })
 
+test('a typed product stays separate from the profile and uses the same anonymous, read-only fan-out', () => {
+  const withNotes = people.map(person => ({ ...person, description: 'Prywatna notatka z profilu' }))
+  const product = 'Słuchawki JBL Tune 730BT'
+  const typed = giftRequests(withNotes, 19_999, '  ' + product + ' ')!
+  assert.equal(typed.length, people.length)
+  assert.deepEqual(typed, requests.map(r => ({ ...r, message: product })))
+  assert.doesNotMatch(JSON.stringify(typed), /notatka|others|local-id|Moja babcia|grandma|Tata|Kuzyn/)
+  assert.deepEqual(giftRequests([withNotes[0]!], 19_999, product), typed.slice(0, 1))
+  assert.equal(giftRequests(Array(8).fill(people[0]), 100, product)?.length, 8)
+  assert.equal(giftRequests(Array(9).fill(people[0]), 100, product), undefined)
+  assert.equal(giftRequests(people, 0, product), undefined)
+  assert.notEqual(requests[0]!.message, product)
+})
+
+test('a blank product cannot trigger paid suggestions and selected profile names stay local', () => {
+  for (const product of ['', ' \t ', 'x'.repeat(2001), 'kuzyn – plecak', 'MOJA   BABCIA, książka', 'Słuchawki (Tata)']) {
+    assert.equal(giftRequests(people, 20000, product), undefined)
+  }
+  const chosen = [{ name: 'Łucja', interests: ['home' as const] }]
+  assert.equal(giftRequests(chosen, 20000, 'Lucja, kubek'), undefined)
+  assert.ok(giftRequests(chosen, 20000, 'Książka „Ewolucja”'))
+  assert.ok(giftRequests(chosen, 20000))
+})
+
 test('starts every request immediately and assigns replies to the right tab regardless of order', async () => {
   const { controller, calls, slots, done, settle } = setup()
   assert.equal(controller.start(requests, settle), true)

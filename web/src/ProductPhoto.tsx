@@ -4,7 +4,7 @@ import type { CatalogItem, CatalogOffer, Deal, Product } from '../../shared/shop
 import { catalogPhoto } from './productImages.ts'
 import { Modal } from './ui.tsx'
 
-type Props = { product: Product; item?: CatalogItem; deal?: Deal }
+type Props = { product: Pick<Product, 'id' | 'title' | 'deals'>; item?: CatalogItem; deal?: Deal }
 type Source = Deal | Pick<CatalogOffer, 'store' | 'url' | 'imageUrl'>
 
 // A failed source or an open lightbox must never carry over to another product.

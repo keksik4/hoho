@@ -262,17 +262,24 @@ function forCancellation(value: unknown): value is Result {
   return isResult(value) && !value.receipt
 }
 
-export const api = {
-  negotiate: (input: NegotiationAction, signal?: AbortSignal) => request('negotiation', isNegotiation, input, signal),
-  state: (signal?: AbortSignal) => request('state', isSnapshot, undefined, signal),
-  reset: () => request('reset', forAccount('max'), {}),
-  session: (user: Session) => request('session', forAccount(user), { user }),
-  agent: (body: RequestBody, signal?: AbortSignal) => request('agent', forRequest(body), body, signal),
-  confirm: (proposalId: string, method?: CheckoutMethod, giftItemId?: string) => request('confirm', forConfirmation(method, giftItemId),
-    { proposalId, ...(method ? { method } : {}), ...(giftItemId ? { giftItemId } : {}) }),
-  cancel: (proposalId: string) => request('cancel', forCancellation, { proposalId }),
-  market: (proposalId: string) => request('market', isSnapshot, { proposalId }),
+// Each client closes over one fixed API namespace. A presentation cannot redirect
+// ordinary requests, including those already in progress in another tab.
+function createClient(prefix: '' | 'show/') {
+  return {
+    negotiate: (input: NegotiationAction, signal?: AbortSignal) => request(prefix + 'negotiation', isNegotiation, input, signal),
+    state: (signal?: AbortSignal) => request(prefix + 'state', isSnapshot, undefined, signal),
+    reset: (signal?: AbortSignal) => request(prefix + 'reset', forAccount('max'), {}, signal),
+    session: (user: Session) => request(prefix + 'session', forAccount(user), { user }),
+    agent: (body: RequestBody, signal?: AbortSignal) => request(prefix + 'agent', forRequest(body), body, signal),
+    confirm: (proposalId: string, method?: CheckoutMethod, giftItemId?: string) => request(prefix + 'confirm', forConfirmation(method, giftItemId),
+      { proposalId, ...(method ? { method } : {}), ...(giftItemId ? { giftItemId } : {}) }),
+    cancel: (proposalId: string) => request(prefix + 'cancel', forCancellation, { proposalId }),
+    market: (proposalId: string) => request(prefix + 'market', isSnapshot, { proposalId }),
+  }
 }
+
+export const api = createClient('')
+export const showApi = createClient('show/')
 
 export function describeError(error: unknown) {
   return error instanceof Error ? error.message : 'Nie udało się wykonać operacji.'

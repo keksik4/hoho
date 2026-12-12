@@ -55,7 +55,7 @@ export function createTraceCapture(publish: (steps: TraceStep[]) => void) {
   return { begin, receive, end, reset, conflict, disconnect }
 }
 
-export function useTrace(user?: Account) {
+export function useTrace(user?: Account, show = false) {
   const [entries, setEntries] = useState<TraceStep[]>([])
   const [connected, setConnected] = useState(false)
   const [capture] = useState(() => createTraceCapture(setEntries))
@@ -65,7 +65,8 @@ export function useTrace(user?: Account) {
     setConnected(false)
     if (!user) return
     let disposed = false
-    const unsub = watchTrace(entry => {
+    const stream = show ? watchShowTrace : watchTrace
+    const unsub = stream(entry => {
       if (!disposed) capture.receive(entry)
     }, ready => {
       if (disposed) return
@@ -73,9 +74,22 @@ export function useTrace(user?: Account) {
       setConnected(ready)
     })
     return () => { disposed = true; unsub() }
-  }, [user, capture])
+  }, [user, capture, show])
   const { begin, reset, end, conflict } = capture
   return { entries, connected, begin, reset, end, conflict }
 }
 
 export type Trace = ReturnType<typeof useTrace>
+
+const watchShowTrace: typeof watchTrace = (step, ready) => {
+  const source = new EventSource('/api/show/trace')
+  source.onopen = () => ready?.(true)
+  source.onerror = () => ready?.(false)
+  source.onmessage = event => {
+    let value: TraceStep
+    try { value = JSON.parse(event.data) } catch { return }
+    if (value && typeof value.label === 'string' && typeof value.value === 'string' &&
+      typeof value.runId === 'string' && Number.isInteger(value.seq) && value.seq > 0) step(value)
+  }
+  return () => source.close()
+}

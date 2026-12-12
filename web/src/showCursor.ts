@@ -151,10 +151,17 @@ export function createShowCursor(root: HTMLElement, signal: AbortSignal, paused:
   }
 
   function checkHit(target: HTMLElement) {
-    const { point, box } = measure(target, true)
-    if (!target.contains(doc.elementFromPoint(point.x, point.y)) ||
-        !target.checkVisibility({ opacityProperty: true })) throw stopped()
-    return { point, box }
+    let dest = measure(target, true)
+    const hit = () => doc.elementFromPoint(dest.point.x, dest.point.y)
+    // Opening a panel or rotating the phone can move the target after flight.
+    // Never dismiss an unrelated overlay or activate an obscured control.
+    const top = hit()
+    if (!top || (!target.contains(top) && top.closest('.show-header'))) {
+      target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+      dest = measure(target, true)
+    }
+    if (!target.contains(hit()) || target.checkVisibility?.({ opacityProperty: true }) === false) throw stopped()
+    return dest
   }
 
   async function tap(target: HTMLElement) {
@@ -187,17 +194,25 @@ export function createShowCursor(root: HTMLElement, signal: AbortSignal, paused:
     let count = -1, restore = false
     // Let keyboard users tab between the controls. Return to the field only
     // after they activate one and the presentation is running again.
+    const controls = '.show-header, .mobile-inspector, .monitor, .user-view'
     const control = (event: Event) => {
-      restore = event.target instanceof Element && !!event.target.closest('.show-header button')
+      restore = event.target instanceof Element && !!event.target.closest(controls)
     }
     doc.addEventListener('click', control, true)
     try {
       await animate(reduced.matches ? 1350 : clamp(ends.length * 38, 2800, 4000), t => {
         const { point } = measure(target, true)
         if (!editable()) throw stopped()
-        if (doc.activeElement !== target) {
-          if (!doc.activeElement?.closest('.show-header')) throw stopped()
-          if (restore) target.focus({ preventScroll: true })
+        const active = doc.activeElement
+        if (active !== target) {
+          // A dismissed control hands focus to the body. A new editor is
+          // different: never move focus away from a field the user selected.
+          const lost = !active || active === doc.body || active === doc.documentElement
+          if (!lost && (!active.closest(controls) || active.matches('input, textarea, select, [contenteditable=true]'))) throw stopped()
+          if (lost || restore) {
+            target.focus({ preventScroll: true })
+            if (life.signal.aborted || doc.activeElement !== target) throw stopped()
+          }
         }
         restore = false
         paint(point)

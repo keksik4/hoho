@@ -107,7 +107,7 @@ function Timeline({ items, paused, complete, live, failed }: {
         <button onClick={() => { setLimit(1); setSkip(false) }} type="button"><RotateCcw />Odtwórz</button>
       ))}
     </div>
-    <ol className="stream" ref={box} aria-live="polite" aria-label="Przebieg zadania"
+    <ol className="stream" ref={box} tabIndex={0} aria-live="polite" aria-label="Przebieg zadania"
       onScroll={event => { event.currentTarget.dataset.scrolled = String(event.currentTarget.scrollTop > 5) }}>
       {settleSteps(items, complete, failed).slice(0, shown).map(({ label, status, value, source }, i) =>
         <li key={label + i} data-status={status} data-source={source} aria-current={i === shown - 1 ? 'step' : undefined}>

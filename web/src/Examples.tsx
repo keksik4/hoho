@@ -33,7 +33,7 @@ export function Examples({ go, start, gift, disabled, canStart }: Props) {
       <button className="plain example-gift" type="button" disabled={!canStart} onClick={gift}>
         <Gift aria-hidden />Prezent dla Oli <Play aria-hidden />
       </button>
-      <p className="show-info">Zakup i przekazanie wymagają Twojej zgody.</p>
+      <p className="show-info">Pokaz prowadzi kursor aż do testowego zamówienia. Możesz go w każdej chwili zatrzymać.</p>
     </section>
   )
 }

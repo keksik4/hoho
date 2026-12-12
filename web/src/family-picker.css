@@ -10,6 +10,24 @@
 .family-count { display:grid;place-items:center; font-size:12px }
 .family-plus .family-mini+svg,.family-plus .family-count+svg { width:17px; margin:0 2px 0 6px }
 
+.who-line .gift-mode { min-height:40px; font-size:14px; gap:7px; padding:6px 9px; white-space:nowrap; color:var(--blue) }
+.who-line .gift-mode svg { width:17px; height:17px }
+.gift-product-field { display:grid; min-width:0; gap:5px; text-align:left }
+.gift-product-field label { font-size:14px; font-weight:650; color:var(--body) }
+.gift-product-field input {
+  width:100%; min-width:0; min-height:43px; padding:8px 11px; border:1px solid var(--line); border-radius:12px;
+  font:inherit; font-size:16px; background:var(--paper); color:var(--ink);
+}
+.gift-product-field input:focus { outline:2px solid var(--blue); outline-offset:1px }
+@media (prefers-reduced-motion:no-preference) {
+  .app:not(.paused) .gift-product-field { animation:gift-product-entry .32s var(--spring) backwards }
+  @keyframes gift-product-entry { from { opacity:0; transform:translateY(-6px) } }
+}
+@container view (max-width:380px) {
+  .who-line .gift-mode { padding-inline:4px; font-size:13px }
+  .who-line .gift-mode svg { display:none }
+}
+
 /* A full-screen step in the search flow. The native top layer keeps the app behind it inert. */
 dialog.family-dialog {
   --ink:#fafafa; --body:#c6c9c8; --soft:#ffffff0b; --stroke:#ffffff35; --glow:#fff;
