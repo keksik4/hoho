@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { CatalogItem, CatalogOffer, Product } from '../shared/shop.ts';
-import { productTitles } from './catalog.ts';
 
 export const categories = {
-  ...productTitles, headphones: 'Słuchawki', speaker: 'Głośnik', backpack: 'Plecak', lamp: 'Lampka',
+  reader: 'Czytnik e-booków', headphones: 'Słuchawki', speaker: 'Głośnik', backpack: 'Plecak', lamp: 'Lampka',
   powerbank: 'Powerbank', mouse: 'Mysz komputerowa', keyboard: 'Klawiatura', phone: 'Smartfon',
   smartwatch: 'Smartwatch', tablet: 'Tablet', monitor: 'Monitor', laptop: 'Laptop',
 } as const;
@@ -17,6 +16,9 @@ const shops: Record<string, string> = {
   'Thule': 'www.thule.com', 'IKEA': 'www.ikea.com', 'Czytio.pl': 'czytio.pl',
   'x-kom': 'www.x-kom.pl', 'RTV EURO AGD': 'www.euro.com.pl',
   'Allegro': 'allegro.pl', 'refurbed': 'www.refurbed.pl', 'Loombard': 'www.loombard.pl',
+  'Empik': 'www.empik.com', 'Kaufland / SuperTechPL': 'www.kaufland.pl',
+  'ERLI / Smartovo': 'erli.pl', 'Alsen': 'www.alsen.pl',
+  'MediaMarkt / Morele': 'mediamarkt.pl', 'Komputronik': 'www.komputronik.pl',
 };
 export const imageOrigins: readonly string[] = [
   'https://assets.mmsrg.com', 'https://pl.jbl.com', 'https://images.scentre.pl',
@@ -72,14 +74,39 @@ export function reference(id: string): CatalogItem | undefined {
   return { ...item, id, offers: item.offers.filter((_, n) => mask & (1 << n)) };
 }
 
-export function publicProduct(id: string): Product | undefined {
+export type Observation = { checkedAt: string; priceGrosz: number };
+
+// Scope live prices to the current server. Customer data never enters the public feed.
+export class PriceBook {
+  readonly #seen = new Map<string, Observation>();
+
+  observe(offers: CatalogOffer[], readings: Map<string, Observation>) {
+    for (const { url } of offers) {
+      const sample = readings.get(url);
+      if (!sample || !Number.isSafeInteger(sample.priceGrosz) || sample.priceGrosz < 1 ||
+          sample.priceGrosz > 10_000_000 || !Number.isFinite(Date.parse(sample.checkedAt))) continue;
+      const previous = this.#seen.get(url);
+      if (!previous || Date.parse(sample.checkedAt) > Date.parse(previous.checkedAt)) {
+        this.#seen.set(url, { priceGrosz: sample.priceGrosz, checkedAt: sample.checkedAt });
+      }
+    }
+  }
+
+  offers(item: CatalogItem): CatalogOffer[] {
+    return item.offers.map(o => ({ ...o, ...this.#seen.get(o.url) }))
+      .sort((a, b) => a.priceGrosz - b.priceGrosz || a.store.localeCompare(b.store, 'pl'));
+  }
+}
+
+export function publicProduct(id: string, prices: PriceBook): Product | undefined {
   const item = reference(id);
   if (!item) return;
-  // A pickup in the demo has no postage. We never infer fulfilment or availability at the seller.
-  const deals = item.offers.map(o => ({
+  const deals = prices.offers(item).map(o => ({
     dealId: id + ':' + o.store, merchant: o.store, baseGrosz: o.priceGrosz,
-    shippingGrosz: 0, totalGrosz: o.priceGrosz, deliveryDays: 1, version: o.priceGrosz,
-  })).sort((a, b) => a.totalGrosz - b.totalGrosz || a.merchant.localeCompare(b.merchant, 'pl'));
+    shippingGrosz: o.shippingGrosz ?? 0, totalGrosz: o.priceGrosz + (o.shippingGrosz ?? 0),
+    deliveryDays: o.shippingGrosz === undefined ? 1 : 2, version: o.priceGrosz,
+    url: o.url, checkedAt: o.checkedAt, fulfilment: o.shippingGrosz === undefined ? 'pickup' as const : 'shipping' as const,
+  })).sort((a, b) => a.totalGrosz - b.totalGrosz || a.deliveryDays - b.deliveryDays);
   const state = item.offers[0]?.condition;
   const suffix = state === 'used' ? ' · używane' : state === 'refurbished' ? ' · odnowione' : '';
   return { id, referenceId: id, title: item.title + suffix, deals, ...deals[0]! };

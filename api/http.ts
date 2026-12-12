@@ -4,6 +4,7 @@ import { ClientError, asInput, request, switchUser, confirmation, proposalRef } 
 import { Registry } from './repository.ts';
 import type { Shop } from './service.ts';
 import type { Site } from './site.ts';
+import { updateWallet } from './wallet.ts';
 
 const local = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
 const cookieName = 'encore_session';
@@ -93,6 +94,8 @@ export function api(registry: Registry, service: Shop, site?: Site) {
           setCookie(res, next.token);
           return send(res, 200, service.snapshot(next.session));
         }
+        case '/api/wallet':
+          return send(res, 200, updateWallet(registry, actor, body, service.snapshot));
         case '/api/market':
           return send(res, 200, service.reprice(actor, asInput(proposalRef, body).proposalId));
         case '/api/cancel':

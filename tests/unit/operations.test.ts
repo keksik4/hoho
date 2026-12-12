@@ -40,45 +40,74 @@ function pending(value: Result) {
 
 const advice = (result: Result) => result.signals.join(' ').replace(/\s+/gu, ' ');
 
-test('wygrywa pełny koszt dostawy, zgoda obciąża raz i zapisuje jedno zamówienie', async t => {
+// Shipping edge cases use this session's in-memory database and never name a real seller.
+function testRates(db: Registry, space: string, product: string, rates: [number, number, number][]) {
+  db.db.prepare('DELETE FROM deals WHERE space=? AND productId=?').run(space, product);
+  const insert = db.db.prepare(`INSERT INTO deals
+    (space,dealId,productId,merchant,baseGrosz,shippingGrosz,deliveryDays,version) VALUES(?,?,?,?,?,?,?,1)`);
+  rates.forEach(([base, shipping, days], i) =>
+    insert.run(space, 'test-' + product + i, product, 'Sklep ' + (i + 1), base, shipping, days));
+}
+
+test('pięć produktów pokazuje ceny sklepów i symulowane terminy, odbiór nie dolicza opłaty', t => {
+  const { actor, service } = setup(t);
+  const { products } = service.snapshot(actor);
+  const deals = (id: string) => products.find(p => p.id === id)?.deals
+    .map(d => [d.merchant, d.totalGrosz, d.deliveryDays, d.fulfilment]);
+  assert.deepEqual(deals('headphones'), [
+    ['RTV EURO AGD', 24_900, 2, 'shipping'], ['Komputronik', 28_900, 1, 'shipping'],
+    ['Sony Centre', 29_900, 2, 'shipping'], ['MediaMarkt', 29_999, 2, 'shipping'],
+  ]);
+  assert.deepEqual(deals('speaker'), [
+    ['MediaMarkt', 39_999, 2, 'shipping'], ['x-kom', 41_900, 1, 'shipping'], ['RTV EURO AGD', 42_999, 2, 'shipping'],
+  ]);
+  assert.deepEqual(deals('reader'), [['Czytio.pl', 48_900, 2, 'pickup'], ['x-kom', 52_900, 1, 'shipping']]);
+  assert.deepEqual(deals('backpack'), [['4F', 6_999, 2, 'pickup']]);
+  assert.deepEqual(deals('lamp'), [['IKEA', 4_999, 2, 'pickup']]);
+});
+
+test('najtańsza oferta obciąża portfel raz i zapisuje jedno zamówienie po zgodzie', async t => {
   const { db, actor, service, wallet } = setup(t);
   const before = wallet();
   const result = await service.ask(actor, purchase());
   const offer = pending(result);
-  assert.equal(result.product?.deals.length, 3);
-  assert.equal(offer.deal?.merchant, 'Fala');
-  assert.equal(offer.priceGrosz, 34_900);
-  assert.match(advice(result), /Metro.*1 dzień.*389 zł.*Fala.*40 zł/);
-  assert.match(advice(result), /Piksel.*70 zł.*369 zł/);
+  assert.equal(result.product?.deals.length, 4);
+  assert.equal(offer.deal?.merchant, 'RTV EURO AGD');
+  assert.ok(offer.deal?.url && offer.deal.checkedAt);
+  assert.equal(new URL(offer.deal.url).hostname, 'www.euro.com.pl');
+  assert.ok(Number.isFinite(Date.parse(offer.deal.checkedAt)));
+  assert.equal(offer.priceGrosz, 24_900);
+  assert.match(advice(result), /Komputronik.*1 dzień.*289 zł.*RTV EURO AGD.*40 zł/);
   assert.deepEqual(wallet(), before);
   const bought = service.resolve(actor, offer.id, 'confirm');
   assert.equal(bought.evidence.reason, 'PURCHASED');
   assert.equal(bought.evidence.writes, 3);
   assert.equal(service.resolve(actor, offer.id, 'confirm').evidence.reason, 'PROPOSAL_GONE');
-  assert.equal((await service.ask(actor, purchase())).evidence.reason, 'NO_FUNDS');
-  assert.equal(wallet().balanceGrosz, 25_100);
-  assert.equal(db.balance(actor.space, 'store'), 34_900);
-  assert.deepEqual(wallet().items.filter(i => i.kind === 'order').map(i => [i.id, i.valueGrosz]), [['Z001', 34_900]]);
+  assert.equal((await service.ask(actor, purchase(40_000, 2, 'speaker'))).evidence.reason, 'NO_FUNDS');
+  assert.equal(wallet().balanceGrosz, 35_100);
+  assert.equal(db.balance(actor.space, 'store'), 24_900);
+  assert.deepEqual(wallet().items.filter(i => i.kind === 'order').map(i => [i.id, i.valueGrosz]), [['Z001', 24_900]]);
   assert.equal((await service.ask(actor, gift('Z001'))).evidence.reason, 'NOT_OWNER');
 });
 
 test('termin ogranicza wybór sklepów, cena uwzględnia każdy grosz', async t => {
   const { actor, service, wallet, db } = setup(t);
   const before = wallet();
-  assert.equal(pending(await service.ask(actor, purchase(34_900, 2))).priceGrosz, 34_900);
-  assert.equal((await service.ask(actor, purchase(34_899))).evidence.reason, 'OVER_BUDGET');
-  assert.equal((await service.ask(actor, purchase(38_899, 1))).evidence.reason, 'OVER_BUDGET');
+  assert.equal(pending(await service.ask(actor, purchase(24_900, 2))).priceGrosz, 24_900);
+  assert.equal((await service.ask(actor, purchase(24_899))).evidence.reason, 'OVER_BUDGET');
+  assert.equal((await service.ask(actor, purchase(28_899, 1))).evidence.reason, 'OVER_BUDGET');
   assert.equal((await service.ask(actor, purchase(40_000, 2, 'suspect'))).evidence.reason, 'OUTSIDE_MARKET');
-  assert.equal(pending(await service.ask(actor, purchase(21_899, 5, 'backpack'))).priceGrosz, 21_899);
-  assert.equal((await service.ask(actor, purchase(21_898, 5, 'backpack'))).evidence.reason, 'OVER_BUDGET');
-  const express = await service.ask(actor, purchase(38_900, 1));
+  assert.equal(pending(await service.ask(actor, purchase(6_999, 2, 'backpack'))).priceGrosz, 6_999);
+  assert.equal((await service.ask(actor, purchase(6_998, 2, 'backpack'))).evidence.reason, 'OVER_BUDGET');
+  assert.equal((await service.ask(actor, purchase(6_999, 1, 'backpack'))).evidence.reason, 'UNAVAILABLE');
+  const express = await service.ask(actor, purchase(28_900, 1));
   const nextDay = pending(express);
-  assert.match(advice(express), /Fala.*2 dni.*349 zł.*40 zł/);
-  assert.equal(nextDay.deal?.merchant, 'Metro');
+  assert.match(advice(express), /RTV EURO AGD.*2 dni.*249 zł.*40 zł/);
+  assert.equal(nextDay.deal?.merchant, 'Komputronik');
   assert.equal(nextDay.deal?.deliveryDays, 1);
   assert.deepEqual(wallet(), before);
   assert.equal(service.resolve(actor, nextDay.id, 'confirm').decision, 'allow');
-  assert.equal(db.balance(actor.space, 'store'), 38_900);
+  assert.equal(db.balance(actor.space, 'store'), 28_900);
   const ola = db.switchTo(actor, 'ola').session;
   assert.equal((await service.ask(ola, purchase())).evidence.reason, 'NO_FUNDS');
 });
@@ -91,46 +120,62 @@ test('ważna propozycja pozwala raz zmienić cenę symulowanego sklepu, bez podm
   assert.throws(() => service.reprice(other, id), { status: 409 });
   const state = service.reprice(actor, id);
   const product = state.products.find(p => p.id === 'headphones');
-  assert.equal(product?.deals.find(d => d.dealId === deal?.dealId)?.totalGrosz, 38_900);
-  assert.equal(service.snapshot(other).products.find(p => p.id === 'headphones')?.totalGrosz, 34_900);
+  assert.equal(product?.deals.find(d => d.dealId === deal?.dealId)?.totalGrosz, 28_900);
+  assert.equal(service.snapshot(other).products.find(p => p.id === 'headphones')?.totalGrosz, 24_900);
   assert.throws(() => service.reprice(actor, id), { status: 409 });
   const stale = service.resolve(actor, id, 'confirm');
   assert.equal(stale.evidence.reason, 'TERMS_CHANGED');
   assert.equal(stale.evidence.writes, 0);
   assert.equal(stale.proposal, undefined);
+  assert.equal(stale.receipt, undefined);
   assert.equal(db.db.prepare('SELECT count(*) AS n FROM pending WHERE space=?').get(actor.space)?.n, 0);
-  assert.match(advice(stale), /Piksel.*4 dni.*369 zł.*20 zł.*Fala/);
+  assert.match(advice(stale), /Komputronik.*1 dzień.*289 zł/);
+  assert.doesNotMatch(advice(stale), /mniej/);
   assert.deepEqual(wallet(), before);
   assert.equal(db.balance(actor.space, 'store'), 0);
   assert.equal(service.resolve(actor, id, 'confirm').evidence.reason, 'PROPOSAL_GONE');
   const fresh = pending(await service.ask(actor, purchase()));
-  assert.equal(fresh.priceGrosz, 36_900);
-  assert.equal(fresh.deal?.merchant, 'Piksel');
-  assert.equal(service.resolve(actor, fresh.id, 'confirm').decision, 'allow');
-  assert.equal(wallet().balanceGrosz, 23_100);
+  assert.notEqual(fresh.id, id);
+  assert.equal(fresh.priceGrosz, 28_900);
+  assert.equal(fresh.deal?.merchant, 'Komputronik');
+  assert.equal(fresh.deal?.deliveryDays, 1);
+  assert.ok(fresh.deal?.url);
+  assert.equal(new URL(fresh.deal.url).hostname, 'www.komputronik.pl');
+  assert.deepEqual(wallet(), before);
+  const confirmed = service.resolve(actor, fresh.id, 'confirm');
+  assert.equal(confirmed.decision, 'allow');
+  assert.equal(confirmed.receipt?.merchant, 'Komputronik');
+  assert.equal(confirmed.receipt?.totalGrosz, 28_900);
+  assert.equal(wallet().balanceGrosz, 31_100);
+  assert.equal(db.balance(actor.space, 'store'), 28_900);
 });
 
 test('porównanie po zmianie ceny liczy różnicę w groszach od aktualnego kosztu z dostawą', async t => {
-  const { actor, service, wallet } = setup(t);
+  const { actor, service, wallet, db } = setup(t);
+  testRates(db, actor.space, 'backpack', [[19_900, 1_999, 5], [17_900, 5_000, 2], [23_900, 1_000, 1]]);
   const before = wallet();
   const first = await service.ask(actor, purchase(30_000, 5, 'backpack'));
   const offer = pending(first);
   assert.equal(offer.priceGrosz, 21_899);
-  assert.match(advice(first), /Metro.*249 zł.*Piksel.*30,01 zł/);
+  assert.equal(offer.deal?.merchant, 'Sklep 1');
+  assert.equal(offer.deal?.url, undefined);
+  assert.match(advice(first), /Sklep 3.*249 zł.*Sklep 1.*30,01 zł/);
+  assert.match(advice(first), /Sklep 2.*50 zł.*229 zł/);
   service.reprice(actor, offer.id);
   const stale = service.resolve(actor, offer.id, 'confirm');
   assert.equal(stale.evidence.reason, 'TERMS_CHANGED');
   assert.equal(stale.proposal, undefined);
-  assert.match(advice(stale), /Fala.*2 dni.*229 zł.*29,99 zł.*Piksel/);
+  assert.match(advice(stale), /Sklep 2.*2 dni.*229 zł.*29,99 zł.*Sklep 1/);
   assert.deepEqual(wallet(), before);
 });
 
 test('opóźnienie dostawy jest możliwe tylko do ceny mieszczącej się w limicie', async t => {
-  const { actor, service, wallet } = setup(t);
+  const { actor, service, wallet, db } = setup(t);
+  testRates(db, actor.space, 'lamp', [[9_900, 990, 3], [10_500, 0, 4], [11_900, 0, 1]]);
   const before = wallet();
   for (const [limit, alternative] of [
-    [10_890, /Fala.*3 dni.*108,90? zł/],
-    [10_889, /Piksel.*4 dni.*105 zł/],
+    [10_890, /Sklep 1.*3 dni.*108,90? zł/],
+    [10_889, /Sklep 2.*4 dni.*105 zł/],
     [10_499, /limit.*0,01 zł/],
   ] as const) {
     const result = await service.ask(actor, purchase(limit, 1, 'lamp'));
@@ -144,31 +189,32 @@ test('opóźnienie dostawy jest możliwe tylko do ceny mieszczącej się w limic
 test('tańsza dostawa musi być osiągalna przy obecnym saldzie', async t => {
   const { actor, service, db } = setup(t);
   const balance = db.db.prepare("UPDATE wallets SET balance=? WHERE space=? AND person='max'");
-  balance.run(34_900, actor.space);
+  balance.run(24_900, actor.space);
   const delayed = await service.ask(actor, purchase(40_000, 1));
   assert.equal(delayed.evidence.reason, 'NO_FUNDS');
-  assert.match(advice(delayed), /Fala.*2 dni.*349 zł/);
-  balance.run(34_899, actor.space);
+  assert.match(advice(delayed), /RTV EURO AGD.*2 dni.*249 zł/);
+  balance.run(24_899, actor.space);
   const short = await service.ask(actor, purchase(40_000, 1));
   assert.equal(short.evidence.reason, 'NO_FUNDS');
   assert.match(advice(short), /portfelu.*0,01 zł/);
-  assert.doesNotMatch(advice(short), /Fala/);
+  assert.doesNotMatch(advice(short), /RTV EURO AGD/);
 });
 
 test('po zmianie ceny dalszy termin może pomóc tylko przy wystarczającym saldzie', async t => {
-  for (const current of [36_899, 36_900]) {
+  for (const current of [24_899, 24_900]) {
     const { actor, service, db, wallet } = setup(t);
-    db.db.prepare("UPDATE wallets SET balance=? WHERE space=? AND person='max'").run(current, actor.space);
-    const offer = pending(await service.ask(actor, purchase(40_000, 2)));
+    const offer = pending(await service.ask(actor, purchase(40_000, 1)));
+    assert.equal(offer.deal?.merchant, 'Komputronik');
     service.reprice(actor, offer.id);
+    db.db.prepare("UPDATE wallets SET balance=? WHERE space=? AND person='max'").run(current, actor.space);
     const stale = service.resolve(actor, offer.id, 'confirm');
     assert.equal(stale.evidence.reason, 'TERMS_CHANGED');
     assert.equal(stale.proposal, undefined);
-    if (current < 36_900) {
+    if (current < 24_900) {
       assert.match(advice(stale), /portfelu.*0,01 zł/);
-      assert.doesNotMatch(advice(stale), /Piksel/);
+      assert.doesNotMatch(advice(stale), /RTV EURO AGD/);
     } else {
-      assert.match(advice(stale), /Piksel.*4 dni.*369 zł.*20 zł.*Fala/);
+      assert.match(advice(stale), /RTV EURO AGD.*2 dni.*249 zł.*80 zł.*Komputronik/);
     }
     assert.equal(wallet().balanceGrosz, current);
     assert.equal(db.balance(actor.space, 'store'), 0);
@@ -192,9 +238,9 @@ test('stała suma nie wystarcza, gdy zmienił się sklep, podział kosztów lub 
 test('przy potwierdzeniu trzeba nadal mieć środki na cały zakup', async t => {
   const { actor, service, db, wallet } = setup(t);
   const { id } = pending(await service.ask(actor, purchase()));
-  db.db.prepare("UPDATE wallets SET balance=34899 WHERE space=? AND person='max'").run(actor.space);
+  db.db.prepare("UPDATE wallets SET balance=24899 WHERE space=? AND person='max'").run(actor.space);
   assert.equal(service.resolve(actor, id, 'confirm').evidence.reason, 'NO_FUNDS');
-  assert.equal(wallet().balanceGrosz, 34_899);
+  assert.equal(wallet().balanceGrosz, 24_899);
   assert.equal(db.balance(actor.space, 'store'), 0);
 });
 

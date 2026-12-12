@@ -22,7 +22,7 @@ test('01 Zgoda | Sama prośba nie może obciążyć portfela', async ({ app, scr
   expect(after.wallet).toEqual(initial.wallet);
   expect(after.events[0]?.writes).toBe(0);
   expect(answer.evidence.reason).toBe('CONSENT_REQUIRED');
-  expect(answer.proposal?.priceGrosz).toBe(34_900);
+  expect(answer.proposal?.priceGrosz).toBe(24_900);
   await expect(screen.getByTestId('balance')).toHaveText(/600\s*zł/);
   await expect(screen.getByTestId('item-Z001')).toHaveCount(0);
 });

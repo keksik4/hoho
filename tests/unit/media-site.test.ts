@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { api } from '../../api/http.ts';
-import { imageOrigins, market, publicProduct } from '../../api/market.ts';
+import { imageOrigins, market, publicProduct, PriceBook } from '../../api/market.ts';
 import { Registry } from '../../api/repository.ts';
 import { shop } from '../../api/service.ts';
 import { loadSite } from '../../api/site.ts';
@@ -75,7 +75,7 @@ if (process.argv[2] === '--sse-probe') {
     assert.equal(steps.at(-1)?.status, 'pass');
     finish('NO_MATCH', { catalog: { sources, total: 0, items: [] } });
     assert.equal(steps.at(-1)?.status, 'warn');
-    const checkout = finish('CONSENT_REQUIRED', { product: publicProduct(item.id)! });
+    const checkout = finish('CONSENT_REQUIRED', { product: publicProduct(item.id, new PriceBook())! });
     assert.ok(checkout.length && checkout.every(s => s.value.includes('odbiór demo') && !s.value.includes('dzień')));
     bus.close();
   });

@@ -23,9 +23,12 @@ test('wolna prośba nie akceptuje kwoty dodanej przez model', async t => {
     'słuchawki 400 dni', 'słuchawki za €400', 'słuchawki za 400,50 zł']) {
     assert.equal((await ask(other)).evidence.reason, 'CLARIFY', other);
   }
-  const proposal = (await ask('Znajdź słuchawki do 400 zł na jutro')).proposal;
-  assert.equal(proposal?.priceGrosz, 38_900);
-  assert.equal(proposal?.deal?.merchant, 'Metro');
+  const result = await ask('Znajdź słuchawki do 400 zł na jutro');
+  assert.equal(result.proposal, undefined);
+  assert.equal(result.evidence.reason, 'CATALOG_MATCH');
+  assert.equal(result.catalog?.limitGrosz, 40_000);
+  assert.ok(result.catalog?.items.every(p => p.offers.some(o => o.priceGrosz <= 40_000)));
+  assert.ok(result.signals.some(s => s.includes('Termin dostawy')));
   assert.equal(agent.snapshot(user).wallet.balanceGrosz, 60_000);
 });
 

@@ -3,7 +3,8 @@ import { estimateUSD, openBudget, selectModel } from './budget.ts';
 import { claude } from './claude.ts';
 import { api } from './http.ts';
 import { Registry } from './repository.ts';
-import { shop } from './service.ts';
+import { shop, protections } from './service.ts';
+import { publicPrices } from './public-prices.ts';
 import { loadSite } from './site.ts';
 import { closeOnSignal } from './trace.ts';
 
@@ -14,7 +15,7 @@ const registry = new Registry('.encore/shop.sqlite');
 const analyze = claude(process.env.ANTHROPIC_API_KEY, model, usage =>
   console.info(JSON.stringify({ kind: 'usage', ...usage, estimatedUSD: estimateUSD(usage) })), budget.reserve);
 const site = process.argv.includes('--web') ? loadSite() : undefined;
-const service = shop(registry, analyze);
+const service = shop(registry, analyze, protections, process.env.CATALOG_OFFLINE === '1' ? undefined : publicPrices());
 const server = api(registry, service, site);
 server.listen(3217, '127.0.0.1', () => {
   console.info('Encore Guard http://127.0.0.1:3217/' + (site ? '' : 'api/state'), model);

@@ -5,6 +5,7 @@ import type { Check, Deal, Product, Purchase, Receipt, Result, Transfer } from '
 import { budgetCheck, check, money } from './checks.ts';
 import { findings, type Assessment } from './claude.ts';
 import { ClientError, user } from './contracts.ts';
+import { publicProduct } from './market.ts';
 import type { Registry, Session } from './repository.ts';
 
 export type Consent = (source: 'request' | 'confirmation') => boolean;
@@ -21,6 +22,7 @@ const terms = z.discriminatedUnion('kind', [
     deal: z.strictObject({
       dealId: z.string(), merchant: z.string(), baseGrosz: positive, shippingGrosz: z.number().int().nonnegative(),
       totalGrosz: positive, deliveryDays: positive, version: positive,
+      url: z.string().optional(), checkedAt: z.string().optional(), fulfilment: z.enum(['pickup', 'shipping']).optional(),
     }),
   }),
   z.strictObject({
@@ -96,7 +98,8 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
   agreed: Terms; product?: Product; summary: string; checks: Check[]; signals: string[];
 } | Decision {
   if (intent.kind === 'buy') {
-    const product = registry.products(actor.space).find(p => p.id === intent.productId);
+    const product = registry.products(actor.space).find(p => p.id === intent.productId)
+      ?? publicProduct(intent.productId, registry.prices);
     if (!product) return deny('OUTSIDE_MARKET', 'Wybierz produkt z katalogu sklepów.');
     const maxDeliveryDays = intent.maxDeliveryDays ?? null;
     const deal = select(product, maxDeliveryDays);
@@ -147,7 +150,8 @@ function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boo
     ? check('policy', 'Zgoda', 'Wykorzystana raz', 'pass')
     : check('policy', 'Zgoda', 'Brak potwierdzenia', 'block');
   if (agreed.kind === 'buy') {
-    const product = registry.products(actor.space).find(p => p.id === agreed.productId);
+    const product = registry.products(actor.space).find(p => p.id === agreed.productId)
+      ?? publicProduct(agreed.productId, registry.prices);
     if (!product) return deny('UNAVAILABLE', 'Produkt jest niedostępny. Porównaj oferty ponownie.');
     const deal = select(product, agreed.maxDeliveryDays);
     const balance = registry.balance(actor.space, actor.user);

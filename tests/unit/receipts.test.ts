@@ -72,8 +72,8 @@ if (!isMainThread) {
       assert.ok(paid.receipt);
       assert.equal(new Date(paid.receipt.paidAt).toISOString(), paid.receipt.paidAt);
       assert.deepEqual(paid.receipt, {
-        orderId: 'Z00' + (receipts.length + 1), merchant: 'Piksel', title: 'Lampka biurkowa',
-        totalGrosz: 10_500, balanceGrosz: before - 10_500, method: method ?? 'wallet',
+        orderId: 'Z00' + (receipts.length + 1), merchant: 'IKEA', title: 'IKEA TERTIAL',
+        totalGrosz: 4_999, balanceGrosz: before - 4_999, method: method ?? 'wallet',
         paidAt: paid.receipt.paidAt, simulated: true,
       });
       receipts.unshift(paid.receipt);
@@ -143,8 +143,8 @@ if (!isMainThread) {
       const { receipts, wallet } = service.snapshot(actor);
       assert.equal(receipts?.length, 1);
       assert.equal(receipts[0]?.method, remote === 'PURCHASED' ? 'card' : 'blik');
-      assert.equal(wallet.balanceGrosz, 49_500);
-      assert.equal(db.balance(actor.space, 'store'), 10_500);
+      assert.equal(wallet.balanceGrosz, 55_001);
+      assert.equal(db.balance(actor.space, 'store'), 4_999);
     } finally { await peer.terminate(); }
   });
 

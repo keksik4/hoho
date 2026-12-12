@@ -49,7 +49,13 @@ test('SSE pokazuje kolejność i skutek, nie przekazuje sekretów ani działań 
   assert.equal(runs.size, 3);
   assert.deepEqual(steps.filter(s => s.phase === 'start').map(s => s.action), ['buy', 'market', 'confirm']);
   assert.deepEqual(steps.filter(s => s.phase === 'finish').map(s => s.status), ['warn', 'warn', 'block']);
-  assert.deepEqual(steps.filter(s => s.source === 'store' && s.action === 'buy').map(s => s.label), ['Fala', 'Piksel', 'Metro']);
+  const prices = steps.filter(s => s.source === 'store' && s.action === 'buy');
+  assert.deepEqual(prices.map(s => [s.label, s.value.replace(/\s+/gu, ' '), s.status]), [
+    ['RTV EURO AGD', '249 zł · 2 dni', 'pass'],
+    ['Komputronik', '289 zł · 1 dzień', 'warn'],
+    ['Sony Centre', '299 zł · 2 dni', 'warn'],
+    ['MediaMarkt', '299,99 zł · 2 dni', 'warn'],
+  ]);
   for (const events of runs.values()) assert.deepEqual(events.map(s => s.seq), events.map((_, i) => i + 1));
   assert.equal((await fetch(base + '/api/trace', { headers: { cookie } })).status, 204);
 });

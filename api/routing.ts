@@ -1,11 +1,14 @@
-import type { Intent, Purchase, Transfer } from '../shared/shop.ts';
-import { productIds } from './catalog.ts';
+import type { Intent, Transfer } from '../shared/shop.ts';
+import { categoryIds, type Category } from './market.ts';
 import type { Assessment } from './claude.ts';
 import type { Registry, Session } from './repository.ts';
 import { listings } from './tickets.ts';
 
 type Explicit = Exclude<Intent, { kind: 'assist' }>;
-type Route = Explicit | { kind: 'question'; message: string };
+export type SearchIntent = {
+  kind: 'search'; category: Category; terms: string[]; limitGrosz?: number; maxDeliveryDays?: number;
+};
+type Route = Explicit | { kind: 'question'; message: string } | SearchIntent;
 
 export function grosz(text: string): number | undefined {
   const match = /^(\d{1,6})(?:[.,](\d{1,2}))?$/.exec(text.trim());
@@ -50,12 +53,17 @@ export function routeFreeText(registry: Registry, actor: Session, input: string,
   // The parsed ceiling must be visible in the user's own request.
   const explicitAmount = mentionsAmount(input, amount);
   if (model.action === 'buy') {
-    const id = productIds.find(id => id === model.productId);
-    if (!id) return question('Wybierz słuchawki, głośnik, czytnik, plecak albo lampkę i podaj limit w zł.');
-    if (!amount || !explicitAmount) return question('Dodaj maksymalną kwotę z dostawą, np. „Słuchawki do 400 zł”.');
+    const category = categoryIds.find(id => id === model.productId);
+    if (!category) return question('Podaj jeden rodzaj produktu, np. słuchawki, plecak lub smartfon.');
+    if ((model.amountPLN && !explicitAmount) || /(?:\d\s*(?:eur(?:o)?|usd|gbp|[€$£])|[€$£]\s*\d)/iu.test(input)) {
+      return question('Podaj limit w złotych, np. „Słuchawki do 400 zł”.');
+    }
     const days = model.deliveryDays ?? 0;
     if (!Number.isInteger(days) || days < 0 || days > 30) return question('Podaj termin dostawy od 1 do 30 dni.');
-    return { kind: 'buy', productId: id, limitGrosz: amount, ...(days ? { maxDeliveryDays: days } : {}) } satisfies Purchase;
+    return {
+      kind: 'search', category, terms: model.terms ?? [],
+      ...(amount && explicitAmount ? { limitGrosz: amount } : {}), ...(days ? { maxDeliveryDays: days } : {}),
+    };
   }
   if (model.action === 'transfer') {
     const who = model.recipient;
