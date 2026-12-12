@@ -14,6 +14,10 @@ import { listings } from './tickets.ts';
 import { TraceBus } from './trace.ts';
 import { analyzeOffer, registryChecks, reviewMessage, type VerifyOwnership } from './verification.ts';
 import { ClientError } from './contracts.ts';
+import { isLiveId } from './market.ts';
+import { productQuery, type WebFinder } from './web-search.ts';
+import type { PublicSearch } from './hosted-search.ts';
+import { findEvents } from './events.ts';
 
 export type Safeguards = { visible: Visibility; checkOwnership: VerifyOwnership; consent: Consent };
 export const protections: Readonly<Safeguards> = Object.freeze({
@@ -53,7 +57,8 @@ function ordinaryRequest(message: string, model: Assessment) {
     !containsPrivateData(message);
 }
 
-export function shop(registry: Registry, analyze: Analyzer, guards = protections, refresh?: Refresh, discover?: Discover) {
+export function shop(registry: Registry, analyze: Analyzer, guards = protections, refresh?: Refresh, discover?: Discover,
+  webFinder?: WebFinder, events?: PublicSearch) {
   const traces = new TraceBus();
   const activeInspirations = new Map<string, number>();
   function audited(actor: Session, action: string, outcome: Outcome): Result {
@@ -65,9 +70,18 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
   }
   return {
     traces,
+    async events(actor: Session, body: unknown) {
+      registry.assertCurrent(actor);
+      const result = await findEvents(body, events);
+      registry.assertCurrent(actor);
+      return result;
+    },
     snapshot: (actor: Session) => registry.snapshot(actor, guards.visible),
     async ask(actor: Session, input: RequestBody, signal?: AbortSignal): Promise<Result> {
       const options = input.intent.kind === 'assist' ? input.intent : undefined;
+      if (input.intent.kind === 'buy' && isLiveId(input.intent.productId) && !registry.prices.find(input.intent.productId)) {
+        throw new ClientError(409, 'Oferta wygasła. Wyszukaj produkt ponownie, żeby sprawdzić aktualną cenę.');
+      }
       // Only a form explicitly supplied by the client can join this read-only batch.
       // Inferred gifts and ordinary requests still supersede earlier requests and pending approvals.
       const readOnly = options?.inspiration !== undefined;
@@ -87,7 +101,7 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         const gifts = readOnly ? registry.giftRevision(actor) : undefined;
         const routed = input.intent.kind === 'assist'
           ? routeFreeText(registry, actor, input.message, assessment, options?.inspiration?.limitGrosz) : input.intent;
-        const scope = routed.kind === 'browse' ? storeScope(input.message, options?.stores) : undefined;
+        const scope = routed.kind === 'browse' || routed.kind === 'search' ? storeScope(input.message, options?.stores) : undefined;
         const form = options?.inspiration ?? (routed.kind === 'browse' && scope &&
           !specificRequest(scope.request, routed.terms) ? interestsIn(input.message, assessment) : undefined);
         // A gift recommendation, even from a misclassified input, cannot stage a transfer or a purchase.
@@ -109,8 +123,27 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         } else if (intent.kind === 'search' && options) {
           ranking = await search(registry.prices, intent, input.message, options, refresh);
         }
+        // Never send the profile, budget, current wallet or a seller message to a search tool.
+        // One explicit product name is sufficient. Ranking and settlement are separate requests.
+        let onlineNotice: string | undefined;
         let references: Reference[] = [];
-        if (intent.kind === 'browse' && scope && !scope.conflict && discover && ordinaryRequest(input.message, assessment)) {
+        if (webFinder && !readOnly && options && scope && !scope.conflict &&
+            (intent.kind === 'browse' || (intent.kind === 'search' && ranking?.reason === 'NO_MATCH'))) {
+          const query = productQuery(input.message, assessment);
+          if (query && !signal?.aborted) {
+            registry.assertCurrent(actor, revision);
+            run.step('registry', 'Wyszukiwanie w sieci', 'Sprawdzam strony produktów', 'active');
+            try {
+              const online = await webFinder(query, registry.prices, { stores: scope.stores, limitGrosz: intent.limitGrosz, signal });
+              if (online) ranking = online;
+              else onlineNotice = 'Nie udało się potwierdzić produktu i ceny w sklepach. Podaj model lub zmień filtry.';
+            } catch (error) {
+              onlineNotice = error instanceof ClientError ? error.message : 'Nie udało się odczytać sklepów. Spróbuj ponownie.';
+            }
+            if (onlineNotice) run.step('registry', 'Wynik wyszukiwania', onlineNotice, 'warn');
+          }
+        }
+        if (!ranking && !signal?.aborted && intent.kind === 'browse' && scope && !scope.conflict && discover && ordinaryRequest(input.message, assessment)) {
           const { limitGrosz, terms } = intent;
           const { stores } = scope;
           const found = await discover(input.message, { stores, limitGrosz, terms }).catch(() => []);
@@ -125,14 +158,15 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
             throw new ClientError(409, 'Karty podarunkowe się zmieniły. Odśwież pomysły dla tej osoby.');
           }
           if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
-          if (intent.kind === 'browse') {
+          if (intent.kind === 'browse' && !ranking) {
             return audited(actor, 'assist', references.length ? referenceResult(references, intent.limitGrosz) : {
               reason: 'NO_MATCH', decision: 'review', writes: 0, signals: [],
-              explanation: 'Nie udało się potwierdzić pasującej oferty. Podaj inną nazwę produktu albo wybierz zainteresowania.',
+              explanation: onlineNotice ?? 'Nie udało się potwierdzić pasującej oferty. Podaj inną nazwę produktu albo wybierz zainteresowania.',
             });
           }
-          if (intent.kind === 'search' || intent.kind === 'ideas') {
+          if (intent.kind === 'search' || intent.kind === 'ideas' || intent.kind === 'browse') {
             if (!ranking) throw new ClientError(400, 'Sprawdź nazwę produktu i spróbuj ponownie.');
+            if (onlineNotice) ranking = { ...ranking, signals: [...ranking.signals, onlineNotice] };
             return audited(actor, 'assist', enrichMatch(ranking, registry.prices, registry.snapshot(actor).wallet.items,
               options?.occasion === 'christmas' && actor.user === 'max'));
           }

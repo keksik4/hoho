@@ -289,15 +289,24 @@ async function download(url: URL, store: string, signal: AbortSignal) {
   }
 }
 
-// Only validated public product paths are read. No user text, model output beyond
-// the candidate URL, cookies, credentials, query strings or redirects are forwarded.
-export async function webOffer(raw: string, storeForHost: StoreForHost, signal?: AbortSignal): Promise<WebOffer | undefined> {
-  if (signal?.aborted || typeof raw !== 'string' || raw.length > 450 || !URL.canParse(raw)) return;
+// Search results must pass the same checks before taking a per-store slot
+// and immediately before the request. A category page is never a candidate.
+export function productUrl(raw: string): URL | undefined {
+  if (typeof raw !== 'string' || raw.length > 450 || !URL.canParse(raw)) return;
   const url = new URL(raw);
   if (url.protocol !== 'https:' || url.href !== raw || url.username || url.password || url.port ||
       /[?#%\\]/.test(raw) || /\/(?:api|account|login|konto|koszyk|order|checkout|session|profile|auth)(?:\/|$)/i.test(url.pathname) ||
       !Object.hasOwn(productPaths, url.hostname) ||
       !productPaths[url.hostname]!.test(url.pathname) || (blocked.get(url.host) ?? 0) > Date.now()) return;
+  return url;
+}
+
+// Only validated public product paths are read. No user text, model output beyond
+// the candidate URL, cookies, credentials, query strings or redirects are forwarded.
+export async function webOffer(raw: string, storeForHost: StoreForHost, signal?: AbortSignal): Promise<WebOffer | undefined> {
+  if (signal?.aborted) return;
+  const url = productUrl(raw);
+  if (!url) return;
   const store = storeForHost(url.hostname);
   if (!store || store.includes(' / ')) return;
   const timer = AbortSignal.timeout(3500);

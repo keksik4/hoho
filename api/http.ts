@@ -102,6 +102,8 @@ export function api(registry: Registry, service: Shop, site?: Site) {
           return send(res, 200, negotiate(actor, body));
         case '/api/resale':
           return send(res, 200, resell(actor, body));
+        case '/api/events':
+          return send(res, 200, await service.events(actor, body));
         case '/api/wallet':
           return send(res, 200, updateWallet(registry, actor, body, service.snapshot));
         case '/api/market':
