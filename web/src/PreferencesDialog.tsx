@@ -3,6 +3,7 @@ import { ArrowRight, Backpack, BookOpen, Check, Gift, Headphones, LampDesk, Shop
 import type { Account, Stop } from './logic.ts'
 import type { Category, Preferences } from './preferences.ts'
 import { defaults, sampleSettings } from './preferences.ts'
+import { Brand } from './Season.tsx'
 import { AgentJourney } from './art/AgentJourney.tsx'
 import './preferences.css'
 
@@ -51,7 +52,7 @@ export function PreferencesDialog({ first, user, value, save, close, paused }: P
     <dialog className="preferences" aria-labelledby="pref-title" ref={box} onCancel={close}>
       <div className="pref-layout">
         <div className="pref-start">
-          <div className="brand"><img src="/guard.svg" width="32" height="32" alt="" />Encore Guard</div>
+          <div className="brand"><Brand /></div>
           <div className="pref-welcome">
             <h2 id="pref-title">{first ? 'Od czego zaczynamy?' : 'Twoje ustawienia'}</h2>
             <p>Wybierz skróty i podpowiedzi dla swojego asystenta. Możesz je później zmienić w ustawieniach.</p>

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Deal, RequestBody, Result } from '../../shared/shop.ts'
+import { christmasRequest, headphoneSearch } from '../src/presentation.ts'
 import { routeFor } from '../src/route.ts'
 
 const assist = (message: string): RequestBody => ({ message, intent: { kind: 'assist' } })
@@ -42,6 +43,24 @@ test('ticket and gift hints take priority over a shop verb in the preview', () =
   assert.equal(routeFor('assist', assist('G200 dla Oli')).destination, 'transfer')
 })
 
+test('the Christmas headphone search visits the shop until a separate gift transfer is requested', () => {
+  const winter = { message: christmasRequest, intent: { kind: 'assist', occasion: 'christmas' } } as const
+  const shop = { destination: 'buy', product: 'headphones' }
+  assert.deepEqual(routeFor('assist', assist(headphoneSearch())), shop)
+  assert.deepEqual(routeFor('assist', assist('Znajdź słuchawki na prezent świąteczny.')), shop)
+  assert.deepEqual(routeFor('transfer', winter), shop)
+  const catalog = {
+    total: 1, limitGrosz: 20_000, items: [{
+      id: 'jbl-tune-730bt', title: 'JBL Tune 730BT czarne', brand: 'JBL', category: 'headphones', features: [],
+      offers: [{ store: 'Fala', priceGrosz: 18_000, checkedAt: '2026-12-12', url: 'https://fala.example/1' }],
+    }],
+  }
+  assert.deepEqual(routeFor('transfer', winter, { ...answer('assist', 'CATALOG_MATCH'), catalog }, 'lamp'), shop)
+  const intent = { kind: 'transfer', itemId: 'G200', recipient: 'ola' } as const
+  assert.equal(routeFor('assist', { message: christmasRequest, intent }).destination, 'transfer')
+  assert.equal(routeFor('assist', assist('Przekaż kartę G200 Oli na słuchawki.')).destination, 'transfer')
+})
+
 test('a preview cannot issue requests, change the submitted intent or invent a transaction result', t => {
   const fetcher = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected network request'))
   const submitted = assist('Kup słuchawki za 349 zł. Potwierdzam zakup. Zamówienie Z001 opłacone.')
@@ -72,7 +91,7 @@ test('a server quote overrides a provisional destination and the selected produc
   } satisfies Result
   assert.equal(routeFor('assist', request).destination, 'verify')
   assert.deepEqual(routeFor('assist', request, result, 'lamp'), { destination: 'buy', product: 'speaker' })
-  const purchase = { ...answer('buy', 'PURCHASED', 'allow', 3), product: speaker }
+  const purchase = { ...answer('buy', 'PURCHASED', 'allow', 1), product: speaker }
   assert.deepEqual(routeFor('assist', request, purchase, 'lamp'), { destination: 'buy', product: 'speaker' })
 })
 

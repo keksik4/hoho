@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, ChevronRight, History, Info, Package, WalletCards } from 'lucide-react'
 import type { Evidence, Item, Snapshot } from '../../shared/shop.ts'
+import { giftStore } from './checkout.ts'
 import { ReceiptCard } from './Payment.tsx'
 import { activity, names, pln, reasons } from './logic.ts'
 import { Checks, decisions, Modal } from './ui.tsx'
@@ -19,28 +20,22 @@ type Props = {
   snapshot: Snapshot
   compact?: boolean
   disabled?: boolean
+  manage?: () => void
+  unwrap?: (id: string) => void
+  matchedId?: string
+  comparing?: boolean
   onTransfer?: (itemId: string) => void
 }
 
-function Pattern() {
-  return (
-    <svg className="wallet-pattern" viewBox="0 0 360 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      {Array.from({ length: 28 }, (_, i) => <path key={i} stroke="white" fill="none" strokeWidth=".85"
-        d={`M${85 + i*7} 240C${230 + i*7} 60 ${243 - i*.15} ${165 - i*8} 410 ${53 - i*6}`}/>)}
-    </svg>
-  )
-}
-
 function GiftFace({ item }: { item: Item }) {
+  const name = giftStore(item)
   return (
-    <span className="wallet-gift-face" data-gift={item.id}>
+    <span className="wallet-gift-face" data-store={name}>
+      {name === 'Empik' ? <img className="gift-wordmark" src="/payment/empik.svg" width="72" height="26" alt="Empik" />
+        : name === 'Media Expert' ? <span className="gift-me">media<span> expert</span></span>
+        : <span className="gift-issuer">{name ?? item.title}</span>}
       <strong>{pln(item.valueGrosz)}</strong>
       <span className="wallet-serial">{item.id} <span>v{item.version}</span></span>
-      <svg className="wallet-bow" viewBox="0 0 66 94" fill="none" aria-hidden="true">
-        <path d="M37 -6V98M-4 32H72" stroke="currentColor" strokeWidth="7" />
-        <path d="M36 32C0 38 14 -5 36 32C66 -1 74 40 36 32Z" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" />
-        <path d="M37 33C30 43 23 43 20 57M37 33Q44 48 57 53" stroke="currentColor" strokeWidth="5" />
-      </svg>
     </span>
   )
 }
@@ -79,7 +74,7 @@ function HistoryLog({ events }: { events: Evidence[] }) {
   )
 }
 
-function WalletView({ snapshot, compact = false, onTransfer, disabled }: Props) {
+function WalletView({ snapshot, compact = false, onTransfer, disabled, manage, unwrap, comparing, matchedId }: Props) {
   const { wallet, events } = snapshot
   const [dialog, setDialog] = useState<'history' | { id: string }>()
   const gifts = wallet.items.filter(item => item.kind === 'gift')
@@ -89,34 +84,28 @@ function WalletView({ snapshot, compact = false, onTransfer, disabled }: Props) 
   const receipt = selected && selected.kind === 'order' && snapshot.receipts?.find(r => r.orderId === selected.id)
   const close = () => setDialog(undefined)
   return (
-    <aside className="wallet" aria-label="Portfel" data-compact={compact}>
+    <aside className="wallet" aria-label="Moje karty" data-testid="cards" data-compact={compact}>
       <div className="wallet-shell" data-condensed={condensed}>
         <div className="row wallet-title">
-          <h2><WalletCards aria-hidden />Portfel · {names[wallet.user]}</h2>
+          <h2><WalletCards aria-hidden />Moje karty</h2>
           <button type="button" className="wallet-history" aria-label="Historia operacji" aria-haspopup="dialog"
             onClick={() => setDialog('history')}>
             <History aria-hidden />Historia
           </button>
         </div>
-        <div className="wallet-funds">
-          <div aria-live="polite" aria-atomic="true">
-            <span>Saldo</span>
-            <strong key={wallet.balanceGrosz} data-testid="balance">{pln(wallet.balanceGrosz)}</strong>
-          </div>
-          <Pattern />
-        </div>
         <div className="wallet-pocket">
+
           {gifts.length > 0 && (
             <div className="wallet-gifts">
-              <h3 className={condensed ? 'sr-only' : undefined}>
-                {gifts.length === 1 ? 'Karta podarunkowa' : 'Karty podarunkowe'}
-              </h3>
+              <h3 className="sr-only">Karty podarunkowe</h3>
               {gifts.map(item => (
                 <button type="button" className="wallet-gift" key={item.id + ':' + item.version}
+                  data-match={comparing ? matchedId === item.id : undefined}
                   data-item={item.id} data-version={item.version} data-testid={'item-' + item.id}
                   aria-haspopup="dialog" onClick={() => setDialog({ id: item.id })}>
                   <span className="sr-only">Karta podarunkowa </span>
                   <GiftFace item={item} />
+                  {comparing && <span className="gift-match">{matchedId === item.id ? 'Pasuje do oferty' : 'Poza ofertą'}</span>}
                 </button>
               ))}
             </div>
@@ -132,6 +121,8 @@ function WalletView({ snapshot, compact = false, onTransfer, disabled }: Props) 
               ))}
             </div>
           )}
+          {manage && <button className="manage-gifts plain" type="button" disabled={disabled}
+            onClick={manage} aria-haspopup="dialog">Zarządzaj kartami <ChevronRight size={17} /></button>}
           {!wallet.items.length && <p className="wallet-empty">Nie masz jeszcze kart ani zamówień.</p>}
         </div>
       </div>
@@ -139,6 +130,13 @@ function WalletView({ snapshot, compact = false, onTransfer, disabled }: Props) 
         <Modal title={selected.kind === 'gift' ? selected.title : 'Zamówienie ' + selected.id} close={close}>
           {selected.kind === 'gift' && <div className="wallet-preview"><GiftFace item={selected} /></div>}
           <div className="wallet-detail">
+            {selected.giftPlan && wallet.user === selected.giftPlan.recipient && <div className="received-gift">
+              <strong>Prezent od Maxa</strong>
+              <a href={selected.giftPlan.url} target="_blank" rel="noopener noreferrer">{selected.giftPlan.title}</a>
+              <p>{selected.giftPlan.merchant} · {pln(selected.giftPlan.dueTodayGrosz)}</p>
+              <p>Symulacja promocji · {selected.giftPlan.code} od {new Date(selected.giftPlan.promotionDate).toLocaleDateString('pl-PL')}</p>
+              {unwrap && <button type="button" className="small" onClick={() => { close(); unwrap(selected.id) }}>Otwórz prezent</button>}
+            </div>}
             {receipt && <ReceiptCard receipt={receipt} details />}
             {selected.kind === 'order' && !receipt && (
               <>

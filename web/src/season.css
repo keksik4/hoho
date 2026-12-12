@@ -1,0 +1,64 @@
+.brand .season-mark { flex: none; width: 1.65em; height: 1.65em }
+.season-name {
+  display: inline-block;
+  color: var(--ink);
+  font-weight: 760;
+  letter-spacing: -.045em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.season-accent { display: inline-block; position: relative; color: #be2141 }
+.season-cap {
+  position: absolute;
+  width: 1.05em;
+  height: .79em;
+  left: -.17em;
+  top: -.46em;
+  transform: rotate(-12deg);
+  transform-origin: 50% 85%;
+  pointer-events: none;
+}
+.season-snow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: #6d8dbe;
+  mask-image: linear-gradient(90deg, #000, #0008 26%, #0007 70%, #000);
+}
+.season-near { --fall: 410px; --sway: 19px; --period: 21s; opacity: .24 }
+.season-far { --fall: 205px; --sway: -12px; --period: 17s; opacity: .2 }
+.season-snow > rect {
+  x: -24px;
+  y: calc(-1 * var(--fall));
+  width: calc(100% + 48px);
+  height: calc(100% + var(--fall));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .brand .season-cap { transition: transform .38s var(--spring) }
+  .app:not(.paused) .brand:hover .season-cap { transform: translateY(-.1em) rotate(-5deg) }
+  .season-snow[data-paused="false"] > rect { animation: season-fall var(--period) linear infinite }
+}
+@keyframes season-fall {
+  50% { transform: translate(var(--sway), calc(var(--fall) / 2)) }
+  to { transform: translateY(var(--fall)) }
+}
+@media (min-width: 601px) and (max-width: 730px) {
+  .app[data-example=home] .bar:has(.season-mark) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0;
+    padding-block: 7px 0;
+  }
+  .bar:has(.season-mark) .home-tools { grid-area: 2 / 1 / 3 / -1; justify-content: space-between }
+  .bar:has(.season-mark) .settings-link span { display: inline }
+}
+@media (max-width: 380px) {
+  .bar .brand .season-mark { width: 1.45em; height: 1.45em }
+}
+@media (forced-colors: active), print {
+  .season-snow, .season-cap { display: none }
+}

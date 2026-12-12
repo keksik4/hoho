@@ -6,7 +6,7 @@ import type { Mode } from './logic.ts'
 function preview(message: string) {
   const text = message.toLocaleLowerCase('pl')
   if (/bilet|koncert|ticket|festi[wv]al|wejściów|wejsciow|sprzedawc/.test(text)) return { destination: 'verify' as const }
-  if (/przeka[żz]|wyślij|wyslij|kart[ęeaą]|prezent|gift|podarun|\bg\d{3}\b/.test(text)) return { destination: 'transfer' as const }
+  if (/przeka[żz]|wyślij|wyslij|kart[ęeaą]|gift card|karta podarun|\bg\d{3}\b/.test(text)) return { destination: 'transfer' as const }
   const products = [
     ['headphones', /s[łl]uchaw|headphones|kopfhörer|wh-ch720|wh-1000|jbl tune/],
     ['speaker', /g[łl]o[śs]nik|speaker/],
@@ -15,6 +15,7 @@ function preview(message: string) {
     ['lamp', /lamp/],
   ] as const
   const product = products.find(([, words]) => words.test(text))?.[0]
+  if (!product && /prezent|gift|podarun/.test(text)) return { destination: 'transfer' as const }
   return { destination: product || /kup|szuk[aj]|zakup|znajd[źz]/.test(text) ? 'buy' as const : 'assist' as const, product }
 }
 

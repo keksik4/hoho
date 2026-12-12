@@ -11,7 +11,7 @@ import { Merchant, Terms } from './Consent.tsx'
 import { still } from './glass/controls.tsx'
 import './inspector.css'
 
-const sources = { request: 'Prośba', model: 'Claude', registry: 'Rejestr', store: 'Sklep', policy: 'Reguła', wallet: 'Portfel' }
+const sources = { request: 'Prośba', model: 'Claude', registry: 'Rejestr', store: 'Sklep', policy: 'Reguła', wallet: 'Moje karty' }
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const subscribe = (fn: () => void) => {
@@ -154,7 +154,7 @@ export function Inspector({ side, active, paused, snapshot, step, operation, tra
           </section>}
           <section className="source-list">
             <h3><Database />SQLite · stan konta</h3>
-            <div className="row"><span>{names[wallet.user]}</span><strong>{pln(wallet.balanceGrosz)}</strong></div>
+            <div className="row"><span>Konto</span><strong>{names[wallet.user]}</strong></div>
             {wallet.items.map(i => <div className="row" key={i.id}>
               <span>{i.kind === 'gift' ? 'Karta' : 'Zamówienie'} {i.id}</span>
               <span>{pln(i.valueGrosz)} · v{i.version}</span>

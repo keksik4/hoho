@@ -5,7 +5,21 @@ const skin = '#ffbe90'
 const sun = '#ffc53f'
 const cream = '#fffdf5'
 
-function Head({ ola }: { ola: boolean }) {
+type WinterOutfit = boolean | 'festive'
+
+function HolidayCap() {
+  return (
+    <g className="j-cap" fill="#e24f42">
+      <path d="M-69-178Q-63-230-18-226Q23-227 40-184L-45-170Q-46-193-35-203Q-51-198-58-175Z" />
+      <path d="M-27-215Q-10-224 5-212m9 6 6 6" fill="none" stroke="#ff9e7b" strokeWidth="5" />
+      <path d="M-53-179Q-19-199 38-189Q52-186 45-171Q-7-180-45-163Q-59-163-53-179Z" fill="#fffdf3" />
+      <path d="M-45-170Q-6-186 39-177" fill="none" stroke="#d3e2ef" strokeWidth="4" />
+      <circle className="j-pom" cx="-65" cy="-171" r="13" fill="#fffdf4" />
+    </g>
+  )
+}
+
+function Head({ ola, winter }: { ola: boolean; winter: WinterOutfit }) {
   return (
     <g className="j-head">
       <path d="M-39-151Q-35-185 5-184T45-145L46-131Q45-109 13-108Q-20-106-30-121Z" fill={skin} />
@@ -30,6 +44,12 @@ function Head({ ola }: { ola: boolean }) {
           </g>
         </>
       )}
+      {winter === 'festive' ? <HolidayCap /> : winter && <g fill={ola ? '#54baad' : '#dd5149'}>
+        <path d="M-50-177Q-54-213-18-219Q24-227 40-188L37-181Z" />
+        <path d="M-33-194q3-14 17-17M-8-212h2" stroke="#fff9dd" strokeOpacity=".64" fill="none" strokeWidth="4" />
+        <path d="M-53-178Q-20-199 41-187L45-172Q-5-181-51-164Z" fill={ola ? '#87d7bf' : '#f07150'} />
+        <path d="M-43-175Q-14-190 36-180" stroke="#963e3c" strokeOpacity=".64" strokeWidth="7" strokeDasharray="2 7" fill="none" />
+      </g>}
       <path d="M4-151l7-1m20 0 6 1" strokeWidth="2.5" />
       <g className="j-eyes" stroke="none" fill={ink}>
         <ellipse cx="9" cy="-138" rx="4.7" ry="8" />
@@ -42,6 +62,9 @@ function Head({ ola }: { ola: boolean }) {
         <path className="j-frown" d="M17-120q5-6 10-1" />
         <path className="j-grin" d="M4-136q5-9 10 0m16-1q5-9 10 0M15-125h15q-8 14-15 0Z" />
       </g>
+      {winter && <g transform="translate(50 -124)">
+        <path className="wj-breath" d="M0 0Q0-8 7-6Q12-16 20-7Q29-5 22 1Q18 6 11 2Q3 6 0 0Z" fill="#fff" stroke="none" />
+      </g>}
     </g>
   )
 }
@@ -130,10 +153,11 @@ function Arm({ near, shirt }: { near: boolean; shirt: string }) {
   )
 }
 
-export function Walker({ person, partner = false }: { person: Account; partner?: boolean }) {
+export function Walker({ person, partner = false, winter = 'festive' }: { person: Account; partner?: boolean; winter?: WinterOutfit }) {
   const ola = person === 'ola'
   const shirt = ola ? '#f47763' : '#4076f5'
   const accent = ola ? '#60d4b9' : sun
+  const scarf = ola ? '#49b3a4' : '#e35b4c'
   return (
     <g className={partner ? 'j-partner' : 'j-lead'} stroke={ink} strokeWidth="3.5">
       <ellipse rx="59" ry="8" cy="2" fill="#52647f" opacity=".22" stroke="none" />
@@ -148,6 +172,11 @@ export function Walker({ person, partner = false }: { person: Account; partner?:
               <rect x="-49" y="-105" width="33" height="51" rx="14" fill={ola ? '#905694' : '#ee824d'} />
               <rect x="-55" y="-84" width="15" height="24" rx="6" fill={accent} />
             </g>
+            {winter && <g className="wj-scarf" fill={scarf}>
+              <path d="M-21-115C-44-123-56-103-85-117L-89-103Q-64-88-23-104Z" />
+              <path d="M-77-110l-2 9m9-7-1 9" stroke="#ffedc3" strokeWidth="3" />
+              <path d="M-86-115l-5-1m4 7-6-2m4 7-4-1" />
+            </g>}
             <path d="M-23-66h48l4 15Q6-44-25-50Z" fill={ola ? '#7470ad' : '#44577d'} />
             <path d="M-25-112Q-38-101-29-86L-32-58Q-4-52 30-58L27-94Q20-118-6-115Z" fill={shirt} />
             <path d="M-30-65Q-2-58 29-65L30-57Q-3-51-32-57Z" fill={ola ? '#d55952' : '#315bc0'} />
@@ -157,7 +186,13 @@ export function Walker({ person, partner = false }: { person: Account; partner?:
             <rect x="7" y="-86" width="32" height="20" rx="6" transform="rotate(28 19 -76)" fill={accent} strokeWidth="2.8" />
             <path d="M17-81l14 7" strokeWidth="2.2" />
             <Arm near shirt={shirt} />
-            <g data-neck=""><Head ola={ola} /></g>
+            <g data-neck="">
+              <Head ola={ola} winter={winter} />
+              {winter && <g fill={scarf}>
+                <path d="M-26-114Q1-105 27-112Q36-108 28-98Q1-90-28-102Q-33-109-26-114Z" />
+                <path d="M10-104v6m7-7v6" stroke="#ffedc3" strokeWidth="3" />
+              </g>}
+            </g>
           </g>
         </g>
       </g>

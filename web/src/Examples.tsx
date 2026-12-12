@@ -3,7 +3,7 @@ import type { Stop } from './logic.ts'
 
 const cards = [
   { type: 'buy', icon: Headphones, title: 'Kup słuchawki', caption: 'Porównaj oferty Sony WH-CH720N i sprawdź, co się stanie po zmianie ceny.' },
-  { type: 'transfer', icon: Gift, title: 'Przekaż kartę', caption: 'Przekaż kartę podarunkową i porównaj zawartość obu portfeli.' },
+  { type: 'transfer', icon: Gift, title: 'Prezent dla Oli', caption: 'Porównaj cenę dziś i w dniu promocji. Sprawdź, co można wręczyć na czas.' },
   { type: 'verify', icon: Ticket, title: 'Sprawdź bilet', caption: 'Posłuchaj rozmowy i sprawdź wiadomość o Summer Festival.' },
 ] as const
 

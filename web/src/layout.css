@@ -65,11 +65,7 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .app[data-inside=true] .radio { margin-top: 12px }
   .app[data-example=verify] .support { gap: 15px }
   .app[data-example=verify] .scene-box { width: 100%; max-height: 36svh; justify-self: center; aspect-ratio: 1.65 }
-  .app[data-example=verify] .support .wallet-shell { display: grid; grid-template-columns: 1fr auto; align-items: center }
-  .app[data-example=verify] .support .wallet-title { padding: 14px 0 14px 18px }
-  .app[data-example=verify] .support .wallet-funds { padding: 12px 18px 12px 14px }
-  .app[data-example=verify] .support .wallet-funds strong { font-size: 25px }
-  .app[data-example=verify] .support .wallet-funds span,
+  .app[data-example=verify] .support .wallet-title { padding: 9px 16px }
   .app[data-example=verify] .support .wallet-pocket { display: none }
   .app[data-example=verify] .answered .task-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
   .verification.answered .task { grid-template-columns: minmax(0,1fr) minmax(159px,.56fr); align-items: center; gap: 9px 16px }
@@ -350,5 +346,4 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .app:not([data-example=home]) .support { grid-template-rows: auto minmax(min-content, 1fr) }
   .app[data-example=verify] .support { grid-template-rows: auto 1fr auto }
   .app:not([data-example=verify]) .wallet-shell { height: 100%; display: flex; flex-direction: column }
-  .app:not([data-example=verify]) .wallet-funds { flex: 1; display: grid; align-content: center }
 }

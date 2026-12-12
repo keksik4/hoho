@@ -17,6 +17,30 @@
 }
 .agent-journey .object-art { overflow: visible }
 
+/* Snow belongs to the city walk. Restore the warm pavement at the concert. */
+.j-frost { opacity: var(--j-cover, 1); transition: opacity .65s ease }
+.j-bloom { opacity: var(--j-flowers, 0); transition: opacity .65s ease }
+.agent-journey[data-place=verify]:not([data-striding]) {
+  --j-cover: 0;
+  --j-flowers: 1;
+  --j-paving: #ddbe9f;
+}
+.agent-journey[data-striding] .j-pom {
+  transform-origin: -59px -188px;
+  animation: journey-pom .29s ease-in-out infinite alternate;
+}
+@keyframes journey-pom { from { transform: rotate(-9deg) } to { transform: rotate(12deg) } }
+.agent-journey.j-ticket-arrival {
+  position: absolute;
+  left: .5%;
+  bottom: max(14%, 35px);
+  width: auto;
+  height: 48%;
+  aspect-ratio: 278 / 282;
+  background: none;
+}
+.j-ticket-arrival[data-striding] .j-ticket-thought { display: none }
+
 /* Ambient movement on the promenade. */
 .agent-journey .j-clouds { animation: journey-drift 29s ease-in-out infinite alternate }
 .agent-journey .j-flock { animation: journey-birds 31s -13s linear infinite; transform: translate(95px, 43px) }

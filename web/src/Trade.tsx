@@ -12,6 +12,8 @@ import { shortcuts, suggestion as placeholder } from './preferences.ts'
 import { giftPrompt, headphoneQuote, purchasePrompt } from './presentation.ts'
 import { Consent } from './Consent.tsx'
 import { CatalogResults } from './CatalogResults.tsx'
+import { giftStore } from './checkout.ts'
+import { GiftPlan } from './GiftPlan.tsx'
 import { ReceiptCard } from './Payment.tsx'
 import { Verify } from './Verify.tsx'
 
@@ -79,7 +81,7 @@ function Catalog({ products, pick }: { products: Product[]; pick: (product: Prod
         const Device = devices[p.id] ?? Package
         return (
         <button type="button" className="catalog-item" key={p.id} onClick={() => pick(p)}
-          aria-label={'Wstaw do prośby · ' + p.title}>
+          aria-label={(shortNames[p.id] ?? p.title) + ' · Wstaw do prośby · ' + p.title}>
           <Device aria-hidden />
           <span>{shortNames[p.id] ?? p.title}</span>
         </button>
@@ -101,14 +103,17 @@ export function Trade(props: Props) {
   const [amount, setAmount] = useState('400')
   const [days, setDays] = useState('')
   const [edited, setEdited] = useState<string>()
+  const [editingGift, setEditingGift] = useState(false)
   const [autoQuote, setAutoQuote] = useState(props.presenting && step === 'buy')
   const origin = useRef<HTMLDivElement>(null)
   const from = useRef<DOMRect | null>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const recipient = wallet.user === 'max' ? 'ola' : 'max'
   const limit = budget(amount)
+  const holidayShow = props.presenting && step === 'transfer' && wallet.user === 'max'
   const suggestion = step === 'buy' ? purchasePrompt(product?.title ?? 'produkt', amount, days)
     : step === 'transfer' && gift ? giftPrompt(gift.id, gift.valueGrosz, recipient) : ''
+  const plan = result?.giftPlan
   const message = step === 'assist' ? props.draft : edited ?? suggestion
   const verified = step === 'verify'
   const done = result?.decision === 'allow' && ['PURCHASED', 'TRANSFERRED'].includes(result.evidence.reason)
@@ -117,7 +122,7 @@ export function Trade(props: Props) {
   const buy = step === 'buy'
   const invalid = !message.trim() || refresh || (buy && (!product || !limit)) || (step === 'transfer' && !gift)
   const stats = snapshot.catalogStats
-  const listing = (own || (guided && buy)) ? result?.catalog : undefined
+  const listing = (own || (guided && buy) || (holidayShow && operation.submitted?.intent.kind === 'assist')) ? result?.catalog : undefined
   const nextQuote = autoQuote && props.continueShow && listing && result?.decision !== 'deny' ? headphoneQuote(listing) : undefined
   const quoting = !!nextQuote
   const risky = result?.decision === 'deny' && result.evidence.reason !== 'CANCELLED'
@@ -161,6 +166,10 @@ export function Trade(props: Props) {
   }
 
   function editRequest() {
+    if (holidayShow && (plan || operation.submitted?.intent.kind === 'assist')) {
+      setEditingGift(true)
+      setEdited(operation.submitted?.message ?? '')
+    }
     setAutoQuote(false)
     clear()
     requestAnimationFrame(() => composer.current?.focus())
@@ -169,7 +178,9 @@ export function Trade(props: Props) {
   function submit() {
     if (invalid || phase) return
     let body: RequestBody
-    if (buy && product && limit) {
+    if (holidayShow && editingGift) {
+      body = { message, intent: { kind: 'assist', occasion: 'christmas' } }
+    } else if (buy && product && limit) {
       body = { message, intent: { kind: 'buy', productId: product.id, limitGrosz: limit,
         ...(days ? { maxDeliveryDays: Number(days) } : {}) } }
     } else if (step === 'transfer' && gift) {
@@ -181,8 +192,8 @@ export function Trade(props: Props) {
     ask(body)
   }
 
-  const fieldLabel = own ? 'Własna prośba' : buy ? 'Prośba o zakup' : 'Prośba o przekazanie'
-  const action = own ? 'Wyślij prośbę' : buy ? 'Sprawdź cenę' : 'Przygotuj przekazanie'
+  const fieldLabel = own ? 'Czego szukasz?' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Czego szukać dla Oli?' : buy ? 'Prośba o zakup' : 'Prośba o przekazanie'
+  const action = own || editingGift ? 'Szukaj' : buy ? 'Sprawdź cenę' : 'Przygotuj przekazanie'
   const loading = operation.syncing ? 'Odczytuję stan…' : own ? 'Analizuję prośbę…' : buy ? 'Porównuję ceny…' : 'Sprawdzam dostęp…'
   const choose = (p: Product) => {
     setProductId(p.id)
@@ -198,7 +209,7 @@ export function Trade(props: Props) {
   return (
     <div className="trade" ref={origin}>
       {result?.proposal ? (
-        <Consent snapshot={snapshot} operation={operation} proposal={result.proposal} guided={guided} />
+        <Consent key={result.proposal.id} snapshot={snapshot} operation={operation} proposal={result.proposal} guided={guided} />
       ) : done ? (
         <div className="task success" aria-live="polite">
           <Outcome result={result} />
@@ -212,12 +223,24 @@ export function Trade(props: Props) {
             </button>}
           </div>
         </div>
+      ) : plan && result && !verified && result.decision === 'review' && operation.submitted?.intent.kind === 'assist' ? (
+        <section className="task gift-results" data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
+          <GiftPlan plan={plan} disabled={!!phase || refresh || wallet.user !== 'max'
+            || !wallet.items.some(item => item.id === plan.itemId && item.kind === 'gift' && item.merchant === plan.merchant && item.valueGrosz === plan.valueGrosz)}
+            edit={editRequest} onGive={() => {
+              setItemId(plan.itemId)
+              setEditingGift(false)
+              ask({ message: 'Podaruj Oli kartę ' + plan.merchant + ' z propozycją ' + plan.title + '.',
+                intent: { kind: 'transfer', itemId: plan.itemId, recipient: plan.recipient, giftProductId: plan.productId } })
+            }} />
+        </section>
       ) : listing && result ? (
         <section className="task results" data-testid="decision" data-decision={result.decision} data-reason={result.evidence.reason}>
           <div className="row results-heading">
             <h2>{listing.total ? 'Wyniki wyszukiwania' : 'Brak pasujących ofert'}</h2>
             <button type="button" className="plain" onClick={editRequest}><CornerDownLeft /> Zmień prośbę</button>
           </div>
+          {holidayShow && !plan && <p className="signal">Nie udało się potwierdzić karty i terminu promocji dla tego prezentu. Możesz zmienić prośbę.</p>}
           {nextQuote && <div className="quote-next" role="status">
             <span>Za chwilę przygotuję ofertę Sony WH-CH720N.</span>
             <button type="button" className="plain" onClick={() => setAutoQuote(false)}>Zatrzymaj</button>
@@ -228,14 +251,14 @@ export function Trade(props: Props) {
               intent: { kind: 'buy', productId: id, limitGrosz } })
           }} />
         </section>
-      ) : !verified && result && (risky || !own) ? (
+      ) : !verified && result ? (
         <div className="task resolution" aria-live="polite">
           <Outcome result={result} text={operation.submitted?.message} />
           <div className="actions">
             <button className="plain" type="button" onClick={editRequest}>
               <CornerDownLeft /> Zmień prośbę
             </button>
-            {risky && <button className="small" type="button" disabled={!!phase || refresh} onClick={() => {
+            {!own && risky && <button className="small" type="button" disabled={!!phase || refresh} onClick={() => {
               if (operation.submitted) ask(operation.submitted)
             }}>{action}</button>}
           </div>
@@ -246,14 +269,14 @@ export function Trade(props: Props) {
         <form className={'task entry' + (own ? ' prompt' : '')} onSubmit={event => { event.preventDefault(); submit() }}>
           {!own && (
             <div className="task-title">
-              <h2>{buy ? 'Wybierz produkt' : 'Wskaż odbiorcę karty'}</h2>
-              <p>{buy ? 'Ustaw maksymalną kwotę z dostawą.' : 'Po przekazaniu Twoja wersja karty straci ważność.'}</p>
+              <h2>{buy ? 'Wybierz produkt' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Prezent dla Oli' : 'Wskaż odbiorcę karty'}</h2>
+              <p>{buy ? 'Ustaw maksymalną kwotę z dostawą.' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Porównam ceny i sprawdzę, czy prezent zdąży na spotkanie.' : 'Po przekazaniu Twoja wersja karty straci ważność.'}</p>
             </div>
           )}
           {step === 'transfer' && wallet.user === 'ola' && (
             <button className="small back-max" type="button" onClick={() => switchTo('max')}>Wróć do Maxa <ArrowRight /></button>
           )}
-          {step === 'transfer' && !gift ? (
+          {step === 'transfer' && !wallet.items.some(item => item.kind === 'gift') ? (
             <p className="empty" role="status">Nie masz kart do przekazania. Możesz zmienić konto.</p>
           ) : (
             <>
@@ -279,13 +302,15 @@ export function Trade(props: Props) {
                 </div>
                 <Budget value={amount} change={value => { change(); setAmount(value) }} />
               </>}
-              {step === 'transfer' && gift && (
+              {step === 'transfer' && !gift && <p className="hint" role="status">Wybrana karta jest niedostępna. Wskaż kartę ponownie.</p>}
+              {step === 'transfer' && !editingGift && operation.submitted?.intent.kind !== 'assist' && (
                 <div className="pair">
                   <label>Karta
                     <span className="select">
-                      <select aria-label="Karta" value={gift.id} onChange={e => { change(); setItemId(e.target.value) }}>
+                      <select aria-label="Karta" value={gift?.id ?? ''} onChange={e => { change(); setItemId(e.target.value) }}>
+                        {!gift && <option value="" disabled>Wybierz kartę</option>}
                         {wallet.items.filter(t => t.kind === 'gift').map(t => (
-                          <option value={t.id} key={t.id}>{t.id} · {pln(t.valueGrosz)} · v{t.version}</option>
+                          <option value={t.id} key={t.id}>{giftStore(t) ? giftStore(t) + ' · ' : ''}{t.id} · {pln(t.valueGrosz)} · v{t.version}</option>
                         ))}
                       </select>
                       <ChevronDown />
@@ -305,9 +330,9 @@ export function Trade(props: Props) {
                 {!own && <span>{fieldLabel}</span>}
                 <textarea ref={composer} rows={2} maxLength={2000} aria-label={fieldLabel}
                   placeholder={own ? placeholder(props.preferences, wallet.user) : 'Napisz własną prośbę'}
-                  value={phase && buy && props.presenting ? operation.submitted?.message ?? message : message} onChange={event => change(event.target.value)}
+                  value={phase && props.presenting ? operation.submitted?.message ?? message : message} onChange={event => change(event.target.value)}
                   onKeyDown={event => {
-                    if ((event.ctrlKey || event.metaKey || (own && !event.shiftKey && matchMedia('(pointer: fine)').matches))
+                    if ((event.ctrlKey || event.metaKey || (own && !event.shiftKey))
                       && event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) {
                       event.preventDefault()
                       submit()
@@ -323,7 +348,7 @@ export function Trade(props: Props) {
                   {!stats && <span className="private"><LockKeyhole />Zakup wymaga zgody</span>}
                 </div>}
                 <GlassActionButton pending={!!phase} pendingLabel={loading} disabled={invalid}
-                  icon={buy ? <Search /> : <ArrowRight />}>{action}</GlassActionButton>
+                  icon={buy || own ? <Search /> : <ArrowRight />}>{action}</GlassActionButton>
               </div>
               {own && !result && !phase && <Catalog products={shortcuts(snapshot.products, props.preferences.interests)} pick={choose} />}
               {own && stats && !phase && !result && <p className="indexed">
@@ -332,7 +357,7 @@ export function Trade(props: Props) {
             </>
           )}
           {error && <Issue message={error} retry={() => operation.submitted ? ask(operation.submitted) : submit()} refresh={refresh} />}
-          {result && <div aria-live="polite"><Outcome result={result} text={message} /></div>}
+
           {filters && <Modal title="Filtry ofert" close={() => setFilters(false)}>
             <div className="filters">
               <label><input type="checkbox" checked={used} onChange={event => {

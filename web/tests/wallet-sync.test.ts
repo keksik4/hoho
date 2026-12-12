@@ -22,7 +22,7 @@ const proposal: Result = {
 
 function state(...events: Evidence[]): Snapshot {
   return {
-    wallet: { user: 'max', balanceGrosz: 60_000, items: [] }, events, offers: [],
+    wallet: { user: 'max', items: [] }, events, offers: [],
     products: [{ ...deal, id: 'headphones', title: 'Słuchawki', deals: [deal] }],
   }
 }
@@ -58,7 +58,7 @@ test('ordinary renders, form edits and unrelated channel data cause no state req
   await sync.settle()
   view.operation.phase = undefined
   await sync.settle()
-  await sync.receive({ user: 'ola', wallet: { balanceGrosz: 0 } })
+  await sync.receive({ wallet: { user: 'ola', items: [] } })
   await sync.receive('request')
   assert.deepEqual(calls, [])
 })
@@ -92,11 +92,27 @@ test('a remote request stops automatic follow-up immediately without waiting for
   assert.deepEqual(calls, [])
 })
 
-test('a wallet update or price change alone does not interrupt an unrelated draft', async () => {
+test('an account update or price change alone does not interrupt an unrelated draft', async () => {
   const { sync, calls } = tab(async () => state(), undefined, () => assert.fail('Unexpected remote request'))
   await sync.receive('result')
   await sync.receive('market')
   assert.deepEqual(calls, ['update', 'update'])
+})
+
+test('an order confirmed elsewhere replaces consent with the refreshed order and receipt', async () => {
+  const paid: Evidence = { ...opened, id: 'paid', decision: 'allow', reason: 'PURCHASED', writes: 1 }
+  const next = state(paid, opened)
+  next.wallet.items = [{ id: 'Z001', kind: 'order', title: 'Słuchawki', valueGrosz: deal.totalGrosz, version: 1 }]
+  next.receipts = [{
+    orderId: 'Z001', title: 'Słuchawki', merchant: deal.merchant, paidAt: paid.time,
+    totalGrosz: deal.totalGrosz, simulated: true, method: 'blik',
+  }]
+  const { sync, calls, view } = tab(async () => next, proposal)
+  await sync.receive('result')
+  assert.deepEqual(calls, ['clear', 'update'])
+  assert.equal(view.operation.result, undefined)
+  assert.equal(view.snapshot?.wallet.items[0]?.id, 'Z001')
+  assert.equal(view.snapshot?.receipts?.[0]?.orderId, 'Z001')
 })
 
 test('a cancellation or replacement recorded in another tab removes stale consent', async () => {
@@ -152,7 +168,7 @@ test('a session switch or reset takes priority over an in-flight read even for t
 
 test('a change of account detected by the background read never populates the old view', async () => {
   const other = state()
-  other.wallet = { user: 'ola', balanceGrosz: 0, items: [] }
+  other.wallet = { user: 'ola', items: [] }
   const { sync, calls } = tab(async () => other)
   await sync.receive('result')
   assert.deepEqual(calls, ['reload'])

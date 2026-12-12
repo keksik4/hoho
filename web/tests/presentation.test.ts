@@ -1,20 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { Deal, Offer, Snapshot } from '../../shared/shop.ts'
-import { exampleRequest, giftPrompt, purchasePrompt, shortcut } from '../src/presentation.ts'
+import type { CatalogItem, Deal, Offer, Snapshot } from '../../shared/shop.ts'
+import { christmasRequest, exampleRequest, giftPrompt, headphoneQuote, headphoneSearch, holiday, purchasePrompt, shortcut } from '../src/presentation.ts'
 
 const deal = {
   dealId: 'headphones-1', merchant: 'Fala', baseGrosz: 32_900, shippingGrosz: 2_000,
   totalGrosz: 34_900, deliveryDays: 2, version: 1,
 } satisfies Deal
 const headphones = { ...deal, id: 'headphones', title: 'Słuchawki bezprzewodowe', deals: [deal] }
-const gift = { id: 'G200', kind: 'gift', title: 'Karta podarunkowa', valueGrosz: 20_000, version: 1 } as const
+const gift = {
+  id: 'G200', kind: 'gift', title: 'Karta podarunkowa', valueGrosz: 20_000, version: 1, merchant: 'Media Expert',
+} as const
 const suspect = {
   id: 'suspect', ticketId: 'SF-201', event: 'Summer Festival', day: 'Sobota', sector: 'A', gate: '2',
   venue: 'Park', seller: 'leo', version: 1, priceGrosz: 0, text: ' Möchtest du ein Ticket?\n🎫', channel: 'external',
 } satisfies Offer
 const state: Snapshot = {
-  wallet: { user: 'max', balanceGrosz: 60_000, items: [{ ...gift, id: 'G050', valueGrosz: 5_000 }, gift] },
+  wallet: { user: 'max', items: [{ ...gift, id: 'G050', merchant: 'Empik', valueGrosz: 5_000 }, gift] },
   products: [{ ...headphones, id: 'speaker', title: 'Głośnik' }, headphones],
   offers: [{ ...suspect, id: 'verified', text: 'Kasa festiwalu', channel: 'market' }, suspect],
   events: [],
@@ -22,6 +24,13 @@ const state: Snapshot = {
 const altOne = {
   altKey: true, ctrlKey: false, shiftKey: false, metaKey: false, code: 'Digit1', repeat: false, isComposing: false,
 }
+const listing = {
+  store: 'Fala', priceGrosz: 38_701, shippingGrosz: 1_299, url: 'https://fala.example/1', checkedAt: '2026-12-12',
+}
+const sony = {
+  id: 'sony-wh-ch720n', category: 'headphones', brand: 'Sony', title: 'Sony WH-CH720N niebieskie',
+  features: ['ANC'], offers: [listing],
+} satisfies CatalogItem
 
 test('only Alt with 1, 2 or 3 selects a single example, including the numeric keypad', () => {
   for (const prefix of ['Digit', 'Numpad']) {
@@ -41,19 +50,57 @@ test('editing, repeated keys, unrelated digits and confirmation keys trigger no 
 test('shortcuts build only the named request and cannot pay, transfer, switch accounts or reset', t => {
   const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected request'))
   const before = structuredClone(state)
+  const live = { ...state, catalogStats: { products: 241, offers: 275, stores: 20 } }
+  assert.equal(headphoneSearch(), 'Znajdź niebieskie słuchawki Sony WH-CH720N z ANC do 400 zł')
+  assert(!holiday(headphoneSearch()))
+  assert(holiday(christmasRequest))
+  assert.deepEqual(exampleRequest('buy', live), {
+    message: headphoneSearch(), intent: { kind: 'assist' },
+  })
   assert.deepEqual(exampleRequest('buy', state), {
     message: 'Znajdź słuchawki bezprzewodowe do 400 zł z dostawą.',
     intent: { kind: 'buy', productId: 'headphones', limitGrosz: 40_000 },
   })
-  assert.deepEqual(exampleRequest('transfer', state), {
-    message: 'Przekaż kartę G200 o wartości 200 zł Oli.',
-    intent: { kind: 'transfer', itemId: 'G200', recipient: 'ola' },
+  assert.deepEqual(exampleRequest('transfer', live), {
+    message: 'Za dwa dni daję Oli prezent. Znajdź dla niej czarne słuchawki JBL Tune 730BT do 200 zł.',
+    intent: { kind: 'assist', occasion: 'christmas' },
   })
   assert.deepEqual(exampleRequest('verify', state), {
     message: 'Sprawdź ofertę', intent: { kind: 'verify', offerId: 'suspect', text: suspect.text },
   })
   assert.deepEqual(state, before)
   assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('Alt+1 can request a quote only for the returned Sony headphones within the delivered limit', t => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected request'))
+  const unrelated = { ...sony, id: 'used-sony-wh-ch720n' }
+  const items = [unrelated, { ...sony, offers: [{ ...listing, priceGrosz: 45_000 }, listing] }]
+  const before = structuredClone(items)
+  const expected = {
+    message: 'Przygotuj zakup Sony WH-CH720N do 400 zł.',
+    intent: { kind: 'buy', productId: sony.id, limitGrosz: 40_000 },
+  }
+  assert.deepEqual(headphoneQuote({ total: 2, items }), expected)
+  assert.deepEqual(headphoneQuote({ total: 2, items, limitGrosz: 50_000 }), expected)
+  assert.equal(headphoneQuote({ total: 2, items, limitGrosz: 39_999 }), undefined)
+  assert.equal(headphoneQuote({ total: 0, items: [] }), undefined)
+  for (const candidate of [
+    unrelated, { ...sony, category: 'speaker' }, { ...sony, offers: [] },
+    { ...sony, offers: [{ ...listing, priceGrosz: 0 }] },
+    { ...sony, offers: [{ ...listing, shippingGrosz: 1_300 }] },
+  ]) assert.equal(headphoneQuote({ total: 1, items: [candidate] }), undefined)
+  assert.deepEqual(items, before)
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('the guided quote keeps a stricter personal limit including the last grosz', () => {
+  const items = [{ ...sony, offers: [{ ...listing, priceGrosz: 23_600 }] }]
+  assert.deepEqual(headphoneQuote({ total: 1, items, limitGrosz: 24_899 }), {
+    message: 'Przygotuj zakup Sony WH-CH720N do 248,99 zł.',
+    intent: { kind: 'buy', productId: sony.id, limitGrosz: 24_899 },
+  })
+  assert.equal(headphoneQuote({ total: 1, items, limitGrosz: 24_898 }), undefined)
 })
 
 test('an unavailable example cannot substitute a different product, gift, owner or ticket', () => {
@@ -69,4 +116,5 @@ test('prompts preserve the chosen amount, delivery deadline, card value and reci
   assert.equal(purchasePrompt('Lampkę', '135,07', '1'), 'Znajdź lampkę do 135,07 zł z dostawą w 1 dzień.')
   assert.equal(purchasePrompt('Głośnik', '200', '2'), 'Znajdź głośnik do 200 zł z dostawą w 2 dni.')
   assert.equal(giftPrompt('G050', 5_005, 'max'), 'Przekaż kartę G050 o wartości 50,05 zł Maxowi.')
+  assert.equal(giftPrompt('G200', 20_000, 'ola'), 'Przekaż kartę G200 o wartości 200 zł Oli.')
 })

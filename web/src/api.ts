@@ -1,5 +1,6 @@
 import type { CatalogItem, CatalogOffer, CatalogSearch, Check, Deal, Evidence, Item, Offer, Product, Proposal, Receipt, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
-import type { WalletEntry } from '../../shared/wallet.ts'
+import { externalMethod, giftCredit, validCredit } from './checkout.ts'
+import type { CheckoutMethod, ChristmasPlan } from './checkout.ts'
 
 type Session = 'max' | 'ola'
 type Validator<T> = (value: unknown) => value is T
@@ -26,6 +27,8 @@ function isEvidence(v: unknown): v is Evidence {
 function isItem(v: unknown): v is Item {
   return record(v) && string(v.id) && (v.kind === 'gift' || v.kind === 'order')
     && string(v.title) && amount(v.valueGrosz) && amount(v.version)
+    && (v.merchant === undefined || (string(v.merchant) && !!v.merchant.trim()))
+    && (v.giftPlan === undefined || (v.kind === 'gift' && isChristmasPlan(v.giftPlan) && v.giftPlan.itemId === v.id && v.giftPlan.merchant === v.merchant && v.giftPlan.valueGrosz === v.valueGrosz))
 }
 
 function isDeal(v: unknown): v is Deal {
@@ -33,7 +36,9 @@ function isDeal(v: unknown): v is Deal {
     && amount(v.shippingGrosz) && amount(v.totalGrosz) && v.baseGrosz + v.shippingGrosz === v.totalGrosz
     && amount(v.deliveryDays) && v.deliveryDays > 0 && amount(v.version)
     && (v.url === undefined || validUrl(v.url))
-    && (v.checkedAt === undefined || (string(v.checkedAt) && Number.isFinite(Date.parse(v.checkedAt))))
+    && (v.imageUrl === undefined || validUrl(v.imageUrl))
+    && (v.rating === undefined || validRating(v.rating))
+    && (v.checkedAt === undefined || validDate(v.checkedAt))
     && (v.fulfilment === undefined || v.fulfilment === 'shipping' || (v.fulfilment === 'pickup' && v.shippingGrosz === 0))
 }
 
@@ -48,12 +53,39 @@ function validUrl(value: unknown) {
   return url.protocol === 'https:' && !url.username && !url.password
 }
 
+function validRating(v: unknown) {
+  return record(v) && typeof v.score === 'number' && Number.isFinite(v.score)
+    && v.score >= 0 && v.score <= 5 && amount(v.count) && v.count > 0
+}
+
+const isDay = (v: unknown): v is string => string(v) && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v))
+  && new Date(v).toISOString().slice(0, 10) === v
+
+function validDate(v: unknown) {
+  return string(v) && isDay(v.slice(0, 10)) && Number.isFinite(Date.parse(v))
+}
+
+function isChristmasPlan(v: unknown): v is ChristmasPlan {
+  return record(v) && v.simulated === true && v.recipient === 'ola'
+    && [v.productId, v.title, v.merchant, v.code, v.itemId].every(value => string(value) && !!value.trim())
+    && validUrl(v.url) && (v.imageUrl === undefined || validUrl(v.imageUrl))
+    && isDay(v.giftDate) && isDay(v.promotionDate) && v.giftDate < v.promotionDate
+    && amount(v.priceGrosz) && v.priceGrosz > 0 && amount(v.shippingGrosz)
+    && amount(v.dueTodayGrosz) && v.priceGrosz + v.shippingGrosz === v.dueTodayGrosz
+    && amount(v.discountPercent) && v.discountPercent > 0 && v.discountPercent <= 100
+    && amount(v.savingGrosz) && v.savingGrosz > 0 && v.savingGrosz <= v.priceGrosz
+    && v.savingGrosz === Math.round(v.priceGrosz * v.discountPercent / 100)
+    && amount(v.futureGrosz) && v.dueTodayGrosz - v.savingGrosz === v.futureGrosz
+    && amount(v.valueGrosz) && amount(v.remainingGrosz) && v.valueGrosz - v.futureGrosz === v.remainingGrosz
+}
+
 function isListing(v: unknown): v is CatalogOffer {
   return record(v) && string(v.store) && validUrl(v.url) && amount(v.priceGrosz) && v.priceGrosz > 0
     && (v.shippingGrosz === undefined || amount(v.shippingGrosz))
     && (v.imageUrl === undefined || validUrl(v.imageUrl))
+    && (v.rating === undefined || validRating(v.rating))
     && (v.condition === undefined || v.condition === 'new' || v.condition === 'used' || v.condition === 'refurbished')
-    && string(v.checkedAt) && Number.isFinite(Date.parse(v.checkedAt))
+    && validDate(v.checkedAt)
 }
 
 function isCatalogItem(v: unknown): v is CatalogItem {
@@ -68,19 +100,12 @@ function isCatalog(v: unknown): v is CatalogSearch {
       && v.sources.every(source => record(source) && string(source.store) && amount(source.count))))
 }
 
-const isFundingMethod = (value: unknown) => value === 'blik' || value === 'visa' || value === 'mastercard'
-
-function isWalletEntry(v: unknown): v is WalletEntry {
-  return record(v) && v.simulated === true && string(v.id) && !!v.id.trim() && string(v.title)
-    && string(v.time) && Number.isFinite(Date.parse(v.time)) && amount(v.amountGrosz) && v.amountGrosz > 0
-    && amount(v.balanceGrosz) && ((v.kind === 'topup' && isFundingMethod(v.method))
-      || (v.kind === 'redeem' && v.method === 'gift' && string(v.itemId) && !!v.itemId.trim()))
-}
-
 function isReceipt(v: unknown): v is Receipt {
   return record(v) && v.simulated === true && string(v.orderId) && !!v.orderId.trim() && string(v.merchant) && string(v.title)
-    && amount(v.totalGrosz) && v.totalGrosz > 0 && amount(v.balanceGrosz) && string(v.paidAt) && Number.isFinite(Date.parse(v.paidAt))
-    && (v.method === 'wallet' || v.method === 'card' || isFundingMethod(v.method))
+    && amount(v.totalGrosz) && v.totalGrosz > 0 && validDate(v.paidAt)
+    && (v.url === undefined || validUrl(v.url))
+    && (v.gift === undefined ? externalMethod(v.method) : validCredit(v.gift, v.totalGrosz, v.merchant)
+      && (v.gift.dueGrosz === 0 ? v.method === 'gift' : externalMethod(v.method)))
 }
 
 function isOffer(v: unknown): v is Offer {
@@ -92,10 +117,10 @@ function isOffer(v: unknown): v is Offer {
 
 export function isSnapshot(v: unknown): v is Snapshot {
   return record(v) && record(v.wallet) && (v.wallet.user === 'max' || v.wallet.user === 'ola')
-    && amount(v.wallet.balanceGrosz) && list(v.wallet.items, isItem) && list(v.products, isProduct)
+    && list(v.wallet.items, isItem) && v.wallet.items.every(item => !item.giftPlan || item.giftPlan.recipient === (v.wallet as Snapshot['wallet']).user)
+    && list(v.products, isProduct)
     && (v.approvedOfferIds === undefined || list(v.approvedOfferIds, string))
     && (v.receipts === undefined || list(v.receipts, isReceipt))
-    && (v.walletHistory === undefined || list(v.walletHistory, isWalletEntry))
     && (v.catalogStores === undefined || list(v.catalogStores, string))
     && (v.catalogStats === undefined || (record(v.catalogStats) && amount(v.catalogStats.products)
       && amount(v.catalogStats.offers) && amount(v.catalogStats.stores)))
@@ -104,13 +129,22 @@ export function isSnapshot(v: unknown): v is Snapshot {
 
 function isProposal(v: unknown): v is Proposal {
   if (!record(v) || !string(v.id) || !v.id || !string(v.summary) || !string(v.expiresAt)
-    || !Number.isFinite(Date.parse(v.expiresAt)) || !record(v.intent)) return false
+    || !validDate(v.expiresAt) || !record(v.intent)) return false
   const i = v.intent
   if (!amount(v.version)) return false
   return (i.kind === 'buy' && string(i.productId) && amount(i.limitGrosz) && amount(v.priceGrosz)
       && (i.maxDeliveryDays === undefined || (amount(i.maxDeliveryDays) && i.maxDeliveryDays > 0 && i.maxDeliveryDays <= 30))
-      && isDeal(v.deal))
-    || (i.kind === 'transfer' && string(i.itemId) && (i.recipient === 'max' || i.recipient === 'ola'))
+      && isDeal(v.deal) && (v.gift === undefined || validCredit(v.gift, v.deal.totalGrosz, v.deal.merchant)))
+    || (i.kind === 'transfer' && v.gift === undefined && string(i.itemId) && (i.recipient === 'max' || i.recipient === 'ola'))
+}
+
+function validPlanContext(plan: unknown, proposal: unknown, evidence: Evidence) {
+  if (plan === undefined) return !isProposal(proposal) || proposal.intent.kind !== 'transfer' || !proposal.intent.giftProductId
+  if (!isChristmasPlan(plan) || evidence.decision === 'deny') return false
+  if (proposal === undefined) return evidence.action === 'assist' || evidence.reason === 'TRANSFERRED'
+  if (!isProposal(proposal) || proposal.intent.kind !== 'transfer') return false
+  const { itemId, recipient, giftProductId } = proposal.intent
+  return itemId === plan.itemId && recipient === plan.recipient && giftProductId === plan.productId
 }
 
 export function isResult(v: unknown): v is Result {
@@ -119,6 +153,7 @@ export function isResult(v: unknown): v is Result {
     && (v.checks === undefined || list(v.checks, isCheck))
     && (v.product === undefined || isProduct(v.product))
     && (v.catalog === undefined || isCatalog(v.catalog))
+    && validPlanContext(v.giftPlan, v.proposal, v.evidence)
     && (v.receipt === undefined || (v.decision === 'allow' && v.evidence.reason === 'PURCHASED' && isReceipt(v.receipt)))
     && (v.offer === undefined || isOffer(v.offer))
     && (v.highlights === undefined || list(v.highlights, isHighlight))
@@ -156,8 +191,12 @@ function forAccount(user: Session) {
   return (value: unknown): value is Snapshot => isSnapshot(value) && value.wallet.user === user
 }
 
-function forConfirmation(method: Receipt['method'] = 'wallet') {
-  return (value: unknown): value is Result => isResult(value) && (!value.receipt || value.receipt.method === method)
+function forConfirmation(method?: CheckoutMethod, giftItemId?: string) {
+  return (value: unknown): value is Result => {
+    if (!isResult(value) || value.proposal) return false
+    if (!value.receipt) return value.evidence.reason !== 'PURCHASED' && (!method || value.evidence.reason !== 'TRANSFERRED')
+    return value.receipt.method === method && giftCredit(value.receipt)?.itemId === giftItemId
+  }
 }
 
 function forCancellation(value: unknown): value is Result {
@@ -169,8 +208,8 @@ export const api = {
   reset: () => request('reset', forAccount('max'), {}),
   session: (user: Session) => request('session', forAccount(user), { user }),
   agent: (body: RequestBody, signal?: AbortSignal) => request('agent', isResult, body, signal),
-  confirm: (proposalId: string, method?: Receipt['method']) => request('confirm', forConfirmation(method),
-    method && method !== 'wallet' ? { proposalId, method } : { proposalId }),
+  confirm: (proposalId: string, method?: CheckoutMethod, giftItemId?: string) => request('confirm', forConfirmation(method, giftItemId),
+    { proposalId, ...(method ? { method } : {}), ...(giftItemId ? { giftItemId } : {}) }),
   cancel: (proposalId: string) => request('cancel', forCancellation, { proposalId }),
   market: (proposalId: string) => request('market', isSnapshot, { proposalId }),
 }

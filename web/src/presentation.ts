@@ -11,6 +11,8 @@ export function giftPrompt(itemId: string, value: number, recipient: 'ola' | 'ma
   return 'Przekaż kartę ' + itemId + ' o wartości ' + pln(value) + (recipient === 'ola' ? ' Oli.' : ' Maxowi.')
 }
 
+export const christmasRequest = 'Za dwa dni daję Oli prezent. Znajdź dla niej czarne słuchawki JBL Tune 730BT do 200 zł.'
+export const holiday = (text: string) => text === christmasRequest || /świątecz|swiatecz|gwiazdk|pod choink|na święta|na swieta|christmas/i.test(text)
 export const headphoneSearch = (name = 'Sony WH-CH720N') => name === 'Sony WH-CH720N'
   ? 'Znajdź niebieskie słuchawki Sony WH-CH720N z ANC do 400 zł'
   : 'Znajdź słuchawki ' + name + ' i porównaj ceny.'
@@ -39,10 +41,7 @@ export function exampleRequest(step: Stop, state: Snapshot): RequestBody | undef
   if (step === 'transfer') {
     const item = state.wallet.items.find(i => i.id === 'G200' && i.kind === 'gift')
     if (!item || state.wallet.user !== 'max') return
-    return {
-      message: giftPrompt(item.id, item.valueGrosz, 'ola'),
-      intent: { kind: 'transfer', itemId: item.id, recipient: 'ola' },
-    }
+    return { message: christmasRequest, intent: { kind: 'assist', occasion: 'christmas' } }
   }
   const offer = state.offers.find(o => o.id === 'suspect')
   if (!offer) return

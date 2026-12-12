@@ -1,0 +1,49 @@
+.agent-journey[data-winter] {
+  background: linear-gradient(178deg, #8099ca 0%, #bed2ee 24%, #ffdbcb 48%, #f5e1dc 68%);
+}
+.wj-snow { animation: wj-fall 10s linear infinite }
+.wj-near { animation-duration: 6s; animation-delay: -1.7s }
+.wj-light { animation: wj-glow 3.8s ease-in-out infinite }
+.wj-scarf { transform-origin: -24px -110px; animation: wj-breeze 2.4s ease-in-out infinite alternate }
+[data-striding] .wj-scarf { animation-duration: .53s }
+.wj-breath { opacity: 0; animation: wj-breath 4.7s ease-out infinite }
+.wj-glass { animation: wj-shine 4.3s ease-in-out infinite }
+.wj-lens { transform: translate(14px, 11px) scale(.74) }
+[data-striding] .wj-coupon { display: none }
+[data-striding] .wj-lens { animation: journey-inspect 1.6s ease-in-out infinite }
+.agent-journey[data-looking]:not([data-striding]) .wj-headphones {
+  transform-origin: 0 42px;
+  animation: wj-study 4.3s ease-in-out infinite;
+}
+.agent-journey[data-looking]:not([data-striding]) .wj-coupon { animation: wj-offer 4.3s ease-in-out infinite }
+.agent-journey[data-looking]:not([data-striding]) .wj-lens { animation: wj-search 4.3s ease-in-out infinite }
+
+@keyframes wj-fall {
+  0% { transform: translate(0, 0) }
+  30% { transform: translate(-15px, 48px) }
+  63% { transform: translate(5px, 101px) }
+  100% { transform: translate(0, 160px) }
+}
+@keyframes wj-breeze { from { transform: rotate(-6deg) } to { transform: rotate(4deg) } }
+@keyframes wj-breath {
+  0%, 63% { opacity: 0; transform: scale(.2) }
+  73% { opacity: .63; transform: translate(4px, -2px) scale(.78) }
+  95%, 100% { opacity: 0; transform: translate(18px, -12px) scale(1.2) }
+}
+@keyframes wj-glow { 32%, 76% { fill: #ffba52 } 52% { fill: #fffcd7 } }
+@keyframes wj-shine { 38%, 81% { opacity: .46 } 58% { opacity: 1 } }
+@keyframes wj-study {
+  0%, 42%, 100% { transform: none }
+  18%, 29% { transform: translateY(-2px) scale(1.055) rotate(5deg) }
+}
+@keyframes wj-offer {
+  0%, 22%, 100% { opacity: 0; transform: translateY(8px) scale(.5) }
+  30%, 89% { opacity: 1; transform: none }
+}
+@keyframes wj-search {
+  0%, 100% { transform: none }
+  17% { transform: translate(3px,-3px) rotate(8deg) }
+  30%, 84% { transform: translate(14px, 11px) scale(.74) }
+  48% { transform: translate(-5px, 17px) scale(.77) }
+  65% { transform: translate(14px, -4px) scale(.75) }
+}

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Receipt, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
+import type { CheckoutMethod } from './checkout.ts'
+import type { RequestBody, Result, Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { matches } from './logic.ts'
 import type { WalletChange } from './useWalletSync.ts'
 import type { Trace } from './useTrace.ts'
 
-type Command = { kind: 'agent'; body: RequestBody } | { kind: 'cancel' | 'confirm' | 'market'; id: string; method?: Receipt['method'] }
+type Command = { kind: 'agent'; body: RequestBody } | { kind: 'cancel' | 'confirm' | 'market'; id: string; method?: CheckoutMethod; giftItemId?: string }
 export type Phase = Command['kind']
 
 export function useOperation(
@@ -57,7 +58,7 @@ export function useOperation(
       }
       const answer = command.kind === 'agent'
         ? await api.agent(command.body, task.signal) : command.kind === 'confirm'
-          ? await api.confirm(command.id, command.method)
+          ? await api.confirm(command.id, command.method, command.giftItemId)
           : await api.cancel(command.id)
       answered = true
       if (!task.current()) return
@@ -92,8 +93,10 @@ export function useOperation(
     }
   }
 
-  function resolve(choice: 'confirm' | 'cancel' | 'market', method?: Receipt['method']) {
-    if (result?.proposal) void run({ kind: choice, id: result.proposal.id, ...(method ? { method } : {}) })
+  function resolve(choice: 'confirm' | 'cancel' | 'market', method?: CheckoutMethod, giftItemId?: string) {
+    const offer = result?.proposal
+    if (!offer || (choice === 'confirm' && offer.intent.kind === 'buy' && !method)) return
+    void run({ kind: choice, id: offer.id, ...(method ? { method } : {}), ...(giftItemId ? { giftItemId } : {}) })
   }
 
   return {

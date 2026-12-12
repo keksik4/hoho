@@ -1,15 +1,19 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, ShoppingBag, Ticket, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, ShoppingBag, Ticket, UserRound, WalletCards } from 'lucide-react'
 import type { Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { GlassTabs, still } from './glass/controls.tsx'
-import { steps, names } from './logic.ts'
+import { steps, names, pln } from './logic.ts'
 import type { Account, Mode, Stop } from './logic.ts'
 import { press } from './motion.ts'
 import { useOperation } from './useOperation.ts'
+import { WalletPanel } from './WalletPanel.tsx'
+import { Unwrap } from './art/Unwrap.tsx'
 import { Busy, Issue, Modal } from './ui.tsx'
 import { Wallet } from './Wallet.tsx'
 import { Trade } from './Trade.tsx'
+import { AgentJourney } from './art/AgentJourney.tsx'
+import { TicketArrival } from './art/WinterTicket.tsx'
 import { Panorama } from './Panorama.tsx'
 import { Player } from './Player.tsx'
 import { Examples } from './Examples.tsx'
@@ -19,6 +23,7 @@ import type { Preferences } from './preferences.ts'
 import { ProductStage } from './ProductStage.tsx'
 import { PreviewStage } from './PreviewStage.tsx'
 import { exampleRequest, headphoneSearch, shortcut } from './presentation.ts'
+import { Brand, Snow } from './Season.tsx'
 import { Fullscreen } from './Fullscreen.tsx'
 import { Welcome } from './Welcome.tsx'
 import { Inspector } from './Inspector.tsx'
@@ -50,6 +55,8 @@ export function App() {
   const [inside, setInside] = useState(false)
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failure, setFailure] = useState('')
+  const [walletOpen, setWalletOpen] = useState(false)
+  const [unwrap, setUnwrap] = useState<string>()
   const [reset, setReset] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const [prefs, setPrefs] = useState<Preferences>(defaults)
@@ -107,6 +114,8 @@ export function App() {
     const task = requests.begin()
     operation.clear()
     setSnapshot(undefined)
+    setWalletOpen(false)
+    setUnwrap(undefined)
     setReset(false)
     setChoosing(false)
     setSetup(value => value === 'editing' ? undefined : value)
@@ -118,7 +127,9 @@ export function App() {
       if (!task.current()) return
       if (action !== 'state') sync('session')
       setSnapshot(next)
+      setItemId(next.wallet.items.find(item => item.kind === 'gift' && item.id === 'G200')?.id ?? next.wallet.items.find(item => item.kind === 'gift')?.id ?? '')
       setPrefs(readPreferences(next.wallet.user))
+      if (action === 'ola') setUnwrap(next.wallet.items.find(t => t.kind === 'gift' && t.giftPlan?.recipient === 'ola')?.id)
       if (action === 'reset') {
         setInside(false)
         navigate(undefined)
@@ -138,6 +149,7 @@ export function App() {
     operation.clear()
     clearSelection()
     if (!next && nextMode === 'buy' && prefs.interests[0]) setProductId(prefs.interests[0])
+    if ((next ?? nextMode) === 'transfer') setItemId(gifts?.find(t => t.id === 'G200')?.id ?? gifts?.[0]?.id ?? '')
     setExample(next)
     setChoosing(false)
     setMode(nextMode)
@@ -151,8 +163,8 @@ export function App() {
     const request = exampleRequest(target, snapshot)
     if (!request) {
       setChoosing(false)
-      setShowNotice(target === 'transfer' ? 'Ten pokaz wymaga karty G200 w portfelu Maxa. Wróć do tego konta lub zresetuj demo.'
-        : 'Brakuje danych tego przykładu. Możesz zresetować demo.')
+      setShowNotice(target === 'transfer' ? 'Ten prezent wymaga karty G200 na koncie Maxa. Przełącz konto lub przywróć stan początkowy.'
+        : 'Brakuje danych tego przykładu. Możesz przywrócić stan początkowy.')
       return
     }
     navigate(target)
@@ -194,7 +206,10 @@ export function App() {
   const lensLabel = inside ? 'Wróć do widoku użytkownika' : 'Zobacz, co dzieje się w środku'
   const product = snapshot?.products.find(p => p.id === productId) ?? snapshot?.products[0]
   const gifts = snapshot?.wallet.items.filter(item => item.kind === 'gift')
-  const gift = gifts?.find(item => item.id === itemId) ?? gifts?.[0]
+  const gift = gifts?.find(item => item.id === itemId)
+  const plan = operation.result?.giftPlan
+  const credit = operation.result?.proposal?.gift
+  const present = user === 'ola' && unwrap ? gifts?.find(t => t.id === unwrap && t.giftPlan?.recipient === 'ola') : undefined
   const offer = snapshot?.offers.find(item => item.id === offerId) ?? snapshot?.offers[0]
   const scene = operation.result?.evidence.reason === 'CANCELLED' ? undefined : operation.result?.decision
   const canStart = !!snapshot && !operation.phase && !operation.result?.proposal && !operation.refresh
@@ -211,6 +226,7 @@ export function App() {
   return (
     <div className={'app' + (paused ? ' paused' : '')} data-step={step} data-example={example ?? 'home'}
       data-inside={inside} data-status={scene} data-phase={operation.phase} data-result={operation.result?.evidence.reason ?? (operation.error ? 'error' : undefined)} onClickCapture={press}>
+      <Snow paused={paused} />
       <a className="skip" href="#content">Przejdź do treści</a>
       <header className="bar">
         {example ? <div className="back-tools">
@@ -222,7 +238,7 @@ export function App() {
             <Play /><span>Pokaz</span>
           </button>
         </div> : <div className="brand">
-          <img width="36" height="36" src="/guard.svg" alt="" /><span>Encore Guard</span>
+          <Brand />
         </div>}
         {example ? <GlassTabs options={examples} value={example} disabled={writing}
           onValueChange={next => { if (next !== example) navigate(next) }} />
@@ -243,6 +259,9 @@ export function App() {
             data-tip={pauseLabel} onClick={() => setPaused(!paused)}>{paused ? <Play /> : <Pause />}</button>
           <button type="button" className="icon glass" aria-label="Zresetuj demo" data-tip="Przywróć stan początkowy"
             disabled={!snapshot || writing} onClick={() => setReset(true)}><RotateCcw /></button>
+          {user && <button className="icon glass manage-profile" type="button" aria-label="Karty i zamówienia"
+            data-tip="Karty i zamówienia" aria-haspopup="dialog" disabled={!!operation.phase || !!operation.result?.proposal}
+            onClick={() => setWalletOpen(true)}><WalletCards /></button>}
           {user && (
             <div className="account glass select">
               <UserRound />
@@ -259,7 +278,7 @@ export function App() {
       </header>
       <main id="content">
         {failure ? <Issue message={failure} retry={() => void load()} /> : !snapshot
-          ? <Busy>Otwieram portfel…</Busy> : (
+          ? <Busy>Odczytuję karty i zamówienia…</Busy> : (
             <>
               <div className="bench">
                 <Inspector side="sources" active={inside} paused={paused} snapshot={snapshot} step={step} operation={operation} trace={trace} {...fields} />
@@ -279,12 +298,18 @@ export function App() {
                     </div>
                     <div className="support">
                       {showModels ? <ProductStage paused={paused} inside={inside} /> : example && <div className="scene-box">
-                        <Panorama step={example} phase={operation.phase} decision={scene} product={product?.id}
-                          sender={user} reason={operation.result?.evidence.reason} />
+                        {showId > 0 && (example === 'buy' || (example === 'transfer' && operation.submitted?.intent.kind === 'assist'))
+                          ? <AgentJourney destination="buy" winter={example === 'transfer' ? 'black' : false} product={example === 'transfer' ? 'jbl-tune-730bt' : 'headphones'} phase={operation.phase}
+                            reason={operation.result?.evidence.reason} decision={scene} paused={paused} interrupted={!!operation.error} sender={user} />
+                          : <Panorama step={example} phase={operation.phase} decision={scene} product={product?.id}
+                            sender={user} reason={operation.result?.evidence.reason} />}
+                        {example === 'verify' && !!showId && <TicketArrival key={showId} sender={user} paused={paused} />}
                         {example === 'verify' && <span className="scale-tag">Scenariusz · 3 dni / 500 tys. odwiedzin</span>}
                       </div>}
                       {example === 'verify' && <Player key={'audio-' + user + showId} autoplay={!!showId} />}
                       <Wallet key={user} snapshot={snapshot} compact={!!example || inside}
+                        comparing={!!plan || operation.result?.proposal?.intent.kind === 'buy'} matchedId={credit?.itemId ?? plan?.itemId}
+                        manage={() => setWalletOpen(true)} unwrap={setUnwrap}
                         disabled={writing || !!operation.result?.proposal} onTransfer={id => {
                           navigate(example ? 'transfer' : undefined, 'transfer')
                           setItemId(id)
@@ -297,6 +322,17 @@ export function App() {
             </>
           )}
       </main>
+      {snapshot && walletOpen && <WalletPanel snapshot={snapshot} close={() => setWalletOpen(false)} update={next => {
+        if (next.wallet.user !== snapshot.wallet.user) return
+        operation.clear()
+        setSnapshot(next)
+        sync('result')
+      }} />}
+      {present?.giftPlan && <Modal title="Prezent od Maxa" close={() => setUnwrap(undefined)}>
+        <Unwrap valueLabel={pln(present.valueGrosz)} merchant={present.giftPlan.merchant}
+          message={'Dla Ciebie, Olu! Zobacz ' + present.giftPlan.title + '.'}
+          onDone={() => { setUnwrap(undefined); setWalletOpen(true) }} paused={paused} />
+      </Modal>}
       {setup && user && <PreferencesDialog first={setup === 'first'} user={user} value={prefs}
         close={closeSettings} save={saveSettings} paused={paused} />}
       {choosing && (
@@ -313,7 +349,7 @@ export function App() {
       </Modal>}
       {reset && (
         <Modal title="Przywrócić stan początkowy?" close={() => setReset(false)}>
-          <p>Wrócisz do konta Maxa z początkowym saldem i kartami. Historia operacji i zmiany w obu portfelach znikną.</p>
+          <p>Wrócisz do konta Maxa z początkowymi kartami. Zmiany kart, historia i zamówienia obu osób znikną.</p>
           <div className="actions">
             <button type="button" className="plain" onClick={() => setReset(false)}>Anuluj</button>
             <button type="button" className="small" onClick={() => void load('reset')}>Przywróć stan początkowy</button>

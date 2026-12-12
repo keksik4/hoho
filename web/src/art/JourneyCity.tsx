@@ -9,7 +9,7 @@ const tiles = (n: number) => Array.from({ length: n }, (_, i) => i)
 export const districtWidth = 1280
 export const tileWidth = 132
 
-function Repeat({ id, children }: { id: string; children: ReactNode }) {
+export function Repeat({ id, children }: { id: string; children: ReactNode }) {
   return (
     <>
       <defs><g id={id}>{children}</g></defs>
@@ -62,6 +62,8 @@ function House({ x, y, design }: { x: number; y: number; design: number }) {
           <path d="M-4-5H104L124 5V11L103 2H-4Z" />
         </>
       )}
+      <path className="j-frost" d={design === 1 ? 'M15-24H88' : 'M-2-6H104'}
+        fill="none" stroke="#fff" strokeWidth="7" />
       <path d="M0 4H102" stroke={tint} strokeWidth="5" />
       <g fill={glass}>
         {tiles(rows).map(row => (
@@ -146,6 +148,8 @@ export function Linden({ x, y = 225, scale = 1, warm = false }: { x: number; y?:
         <path d="M0-36Q-59-32-53-78Q-67-104-42-126Q-38-166-4-165Q28-170 37-139Q62-125 53-96Q73-59 35-43Q22-32 0-36Z" fill={shade}/>
         <path d="M-49-79Q-62-104-39-125Q-33-170 6-163Q43-155 27-118Q45-92 20-68Q16-57-4-54Q-34-47-49-79Z" stroke="none" />
         <path d="M-31-132q6-17 20-19M-43-103l4-7M17-96l7-9" fill="none" stroke={ivory} strokeOpacity=".73" strokeWidth="5" />
+        <path className="j-frost" d="M-44-127Q-38-167-5-168Q31-172 40-138Q48-125 24-131Q15-141 4-135Q-6-127-18-135Q-34-119-44-127Z"
+          fill="#f8fcff" stroke="#769db2" strokeWidth="2.6" />
       </g>
       <path d="M1-2V-114M0-77l-26-26M1-58l33-35M0-32l-31-32" fill="none" strokeWidth="6" />
       <path d="M-7 0H8" strokeWidth="6" />
@@ -162,6 +166,7 @@ function Lamp({ x }: { x: number }) {
       <path d="M18-137q12 24 27 0Z" fill="#fff0a5" />
       <path d="M12-138Q29-159 49-138Z" />
       <circle cy="-146" r="5" fill="#7494b1"/>
+      <path className="j-frost" d="M18-145q11-10 23 0" fill="none" stroke="#fff" strokeWidth="6" />
     </g>
   )
 }
@@ -175,6 +180,7 @@ function Bench({ x }: { x: number }) {
       <rect x="-65" y="-34" width="130" height="11" rx="3" />
       <path d="M-64-18H64L71-13V-9H-70V-12Z" />
       <path d="M-58-43h29m34 0h26m8 0h7M-30-29h29" stroke="#ffc18f" />
+      <path className="j-frost" d="M-62-49H56M-62-18h43m9 0H53" stroke="#fff" strokeWidth="6" />
     </g>
   )
 }
@@ -197,6 +203,8 @@ function Shrubs() {
       <path d="M-130 16Q-127-11-97-5Q-78-47-43-32Q-35-65-5-53Q13-65 25-41Q59-49 64-14Q95-29 102-1Q128-6 146 16Z" fill="#7dc7ae" />
       <path d="M-108 18Q-90-12-65-3Q-46-27-23-15Q4-47 20-17Q46-25 55 0Q95-11 110 18Z" fill="#aed99d" />
       <path d="M-76-17l6-3m18-1 7 3M-23-37l7-6M41-25l8 6M-6-13l9-5" stroke="#e2efaf" strokeWidth="5" />
+      <path className="j-frost" d="M-100-4Q-78-47-45-32Q-35-66-5-54Q14-67 26-41Q59-49 64-14Q89-32 104 0Q52-14 40-4Q11-23-26-11Q-68-26-100-4Z"
+        fill="#f7fcff" stroke="#98bdd0" />
     </g>
   )
 }
@@ -227,7 +235,7 @@ function Planters() {
       {[113,399,911,1150].map((x,i) => (
         <g key={x} transform={`translate(${x} 346) scale(${i%2 ? 1 : .77} 1)`}>
           <Shrubs />
-          {[-46,-12,28].map((n,j) => <g key={n} transform={`translate(${n} ${j === 1 ? -48 : -32})`} fill={j%2 ? '#fc8966' : ivory}>
+          {[-46,-12,28].map((n,j) => <g className="j-bloom" key={n} transform={`translate(${n} ${j === 1 ? -48 : -32})`} fill={j%2 ? '#fc8966' : ivory}>
             <path d="M0-4Q-7-11-10-4Q-14 3-5 4Q-4 14 3 10Q9 10 8 4Q18 1 10-6Q5-9 0-4Z"/>
             <circle r="3" fill="#eabd49" />
           </g>)}
@@ -268,10 +276,14 @@ export const JourneyCity = memo(function JourneyCity() {
       </g>
       <path d="M-1800 204H1800V229H-1800Z" fill="#baddab" />
       <path d="M-1800 221H1800V330H-1800Z" fill="#fff1d9" />
+      <g className="j-frost">
+        <path d="M-1800 204H1800V229H-1800Z" fill="#c6dce5" />
+        <path d="M-1800 219H1800V330H-1800Z" fill="#e1eff8" />
+      </g>
       <path d="M-1800 225H1800" stroke="#fffaf0" strokeWidth="8" />
       <defs>
         <pattern id={paving} width={tileWidth} height="110" patternUnits="userSpaceOnUse" y="221">
-          <path d="M0 0H132M0 30H132M0 72H132M51 0l-3 30M112 30l-5 42M44 72l-5 38" stroke="#ddbe9f" opacity=".76" strokeWidth="1.7" fill="none" />
+          <path d="M0 0H132M0 30H132M0 72H132M51 0l-3 30M112 30l-5 42M44 72l-5 38" stroke="var(--j-paving, #b3cde0)" opacity=".76" strokeWidth="1.7" fill="none" />
           <path d="M7 67h38m7 0h5M64 24h21" stroke="#fffdf3" strokeWidth="4" />
         </pattern>
       </defs>
@@ -280,6 +292,7 @@ export const JourneyCity = memo(function JourneyCity() {
       </g>
       <path d="M-1800 303H1800" stroke="#ffdea6" strokeWidth="10" />
       <path d="M-1800 303H1800" stroke="#e3b97f" strokeWidth="4" strokeDasharray="3 7" />
+      <path className="j-frost" d="M-1800 306H1800" stroke="#f8fcff" strokeWidth="18" />
       <g data-layer="park" opacity=".88">
         <Repeat id={uid + 'park'}><Promenade /></Repeat>
       </g>

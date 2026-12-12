@@ -367,3 +367,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+Payment marks (BLIK, Visa, Mastercard) distributed unmodified by Datatrans
+https://github.com/datatrans/payment-logos/tree/b4175c79813792f1e2ab16c10cfd9f15d5af0e77/assets
+Creative Commons Attribution-ShareAlike 4.0 International, see payment/LICENSE
+https://creativecommons.org/licenses/by-sa/4.0/
+Empik wordmark, https://commons.wikimedia.org/wiki/File:Empik.svg
+Trademarks belong to the respective owners. These marks identify choices in a
+local payment simulation and do not indicate affiliation or payment acceptance.

@@ -1,19 +1,31 @@
-.payment { margin: 0; border: 0; padding: 0; min-width: 0 }
-.payment legend, .payment-record small { padding: 0; color: var(--body); font-size: 14px; font-weight: 540 }
-.payment > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; margin-top: 6px }
-.payment label { position: relative; display: block; cursor: pointer }
-.payment input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
-.payment input:disabled { cursor: default }
-.payment span {
-  display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px; min-height: 41px;
-  font-size: 15px; font-weight: 570; border: 1px solid var(--line); border-radius: 11px; color: var(--body);
-  transition: background .28s, border-color .25s, color .25s;
+.payment { border: 0; padding: 0; margin: 0; min-width: 0 }
+.payment legend, .payment-record small { padding: 0; color: var(--body); font-size: 14px; font-weight: 560 }
+.payment legend { width: 100%; color: var(--ink); font-size: 16px; font-weight: 650 }
+.payment legend > span { float: right; font-size: 14px; font-weight: 490; color: var(--body); line-height: 1.65 }
+.payment-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; margin-top: 9px }
+.payment-options button {
+  min-height: 59px; background: #fcfdff; border: 1px solid #c9d2e8; padding: 7px 4px; border-radius: 13px;
+  transition: background .25s, transform .38s var(--spring), border-color .25s, box-shadow .25s;
 }
-.payment svg { width: 18px; height: 18px; stroke-width: 1.8 }
-.payment label:hover span { background: #f7f9ff }
-.payment input:checked + span { background: #eef2ff; border-color: #7091e8; color: #233fb9 }
-.payment input:checked + span svg { animation: flip-in .38s var(--spring) }
-.payment input:focus-visible + span { outline: 3px solid #1446cf; outline-offset: 3px }
+.payment-options button:hover { transform: translateY(-2px); background: #f4f7ff; border-color: #708bec; box-shadow: 0 3px 8px #2c4cd911 }
+.payment-options button:active { transform: scale(.964) }
+.payment-options button:hover img { transform: scale(1.11) }
+.payment .method, .payment-summary .method { display: flex; align-items: center; justify-content: center; gap: 9px; color: var(--ink); font-size: 16px; font-weight: 620 }
+.method img { border-radius: 4px; transition: transform .43s var(--spring) }
+.use-credit { display: flex; align-items: center; gap: 7px; padding: 9px 10px; background: #eef4ff; border-radius: 10px; margin-top: 7px; font-size: 15px; cursor: pointer }
+.use-credit b { margin-left: auto; white-space: nowrap }
+.use-credit input { width: 19px; height: 19px; margin: 0; flex: none; accent-color: var(--blue) }
+.use-credit + .small { width: 100%; margin-top: 8px }
+.payment-summary { animation: confirm-open .42s var(--ease) backwards }
+.payment-summary dl { margin: 0 0 12px; padding: 16px; background: #f3f6fb; border-radius: 15px; display: grid; gap: 12px }
+.payment-summary dl > div { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; justify-content: space-between }
+.payment-summary dt { color: var(--body); font-size: 16px }
+.payment-summary dd { margin: 0; font-weight: 650 }
+.payment-summary img { animation: pay-flip-in .52s .11s var(--spring) backwards }
+.consent .plain.prev-method { margin-left: auto; min-height: 36px; font-size: 15px; gap: 7px }
+.consent h2:focus { outline: none }
+@keyframes confirm-open { from { opacity: 0; transform: translateX(14px) } }
+@keyframes pay-flip-in { from { opacity: 0; transform: perspective(250px) rotateY(-100deg) } }
 .payment-record {
   padding: 15px; margin: 0; background: #f7f9fc; border: 1px solid var(--line);
   display: grid; gap: 8px; min-width: 0; border-radius: 15px; animation: appear .5s .13s var(--ease) backwards;
@@ -28,13 +40,23 @@
 .payment-record dd { margin: 0; font-weight: 620 }
 .payment-record .row { flex-wrap: wrap }
 @media (max-width: 530px) {
-  .payment span { min-height: 44px; padding: 8px 3px; font-size: 14px; gap: 4px }
+  .payment-summary dl { padding: 13px }
   .payment .row { gap: 3px }
   .payment-record h3, .payment-record .row > strong { font-size: 18px }
 }
-@container view (max-width: 980px) {
-  .payment span { font-size: 14px; padding-inline: 5px; gap: 5px }
+@container view (max-width: 1000px) {
+  .payment .method { gap: 4px; font-size: 14px }
+  .payment .method img { width: 41px; height: auto }
 }
-@container view (max-width: 550px) {
-  .payment > div { grid-template-columns: repeat(2, minmax(0,1fr)) }
+@container view (max-width: 535px) {
+  .payment .method { flex-direction: column; font-size: 13px }
+  .payment-options { gap: 5px }
+  .payment legend { font-size: 14px }
+  .payment legend span { font-size: 12px }
+  .use-credit { font-size: 14px; flex-wrap: wrap }
+  .payment-summary dt { font-size: 15px }
+}
+@media (min-width: 961px) and (max-height: 755px) {
+  .payment-options button { min-height: 48px; padding: 5px }
+  .payment-summary dl { gap: 8px; padding-block: 12px }
 }
