@@ -9,7 +9,8 @@ import type { Registry, Session } from './repository.ts';
 const terms = { id: z.uuid(), revision: z.int().positive() };
 const amount = z.int().min(100).max(10_000_000);
 const action = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('prepare'), productId: z.string().min(1).max(60), limitGrosz: amount }),
+  z.strictObject({ kind: z.literal('prepare'), productId: z.string().min(1).max(60),
+    limitGrosz: amount, channel: z.literal('OLX').optional() }),
   z.strictObject({ kind: z.literal('send'), ...terms, amountGrosz: amount, confirmed: z.literal(true) }),
   z.strictObject({ kind: z.literal('status'), id: terms.id }),
   z.strictObject({ kind: z.literal('close'), ...terms }),
@@ -36,11 +37,11 @@ const fiveZloty = (value: number) => Math.round(value / 500) * 500;
 const iso = (time: number) => new Date(time).toISOString();
 const replyDelay = 3_000;
 
-function prepare(productId: string, limitGrosz: number): Negotiation {
+function prepare(productId: string, limitGrosz: number, channel?: 'OLX'): Negotiation {
   const ad = ads.get(productId);
   const product = reference(productId);
   const prices = product?.offers.filter(o => o.condition === 'new').map(o => o.priceGrosz);
-  if (!ad || !product || !prices?.length) {
+  if (!ad || !product || !prices?.length || (channel && productId !== 'jbl-flip-7')) {
     throw new ClientError(404, 'Brak lokalnej oferty tego modelu. Wybierz inny produkt.');
   }
   const { seller, area, distanceKm, askingGrosz, condition } = ad;
@@ -51,6 +52,10 @@ function prepare(productId: string, limitGrosz: number): Negotiation {
   return {
     id: randomUUID(), revision: 1, simulated: true, stage: 'draft', productId, title: product.title,
     seller, area, distanceKm, condition, askingGrosz, referenceGrosz, limitGrosz, targetGrosz,
+    ...(channel ? { channel, markets: [
+      { channel, askingGrosz, seller },
+      { channel: 'Allegro Lokalnie' as const, askingGrosz: 34_900, seller: 'Marta' },
+    ] } : {}),
     maxRounds: 2, messages: [], suggestion: 'send',
     draft: { amountGrosz: first, text: 'Dzień dobry, czy za ' + product.title + ' wystarczy ' + money(first) + '?' },
     explanation: 'Cel to 70% katalogowej ceny nowego sprzętu po zaokrągleniu do 5 zł, w granicach budżetu. ' +
@@ -78,7 +83,12 @@ function reply(state: Negotiation, now: number): Negotiation {
   const last = state.messages.length >= 2 * state.maxRounds - 1;
   const counter = last ? minimum : Math.round((state.askingGrosz + minimum) / 2);
   const amountGrosz = accepted ? offered : counter;
-  const text = accepted ? 'W porządku, możemy ustalić cenę na ' + money(offered) + '.'
+  // The seller in this fixture changes the terms after the second bid. An
+  // identical headline amount is not consent to an off-platform transfer.
+  const outside = state.channel === 'OLX' && accepted && last;
+  const extra = 17_900;
+  const text = outside ? 'Za sprzęt ' + money(offered) + '. Dopłać ' + money(extra) + ' za ubezpieczenie przelewem poza OLX.'
+    : accepted ? 'W porządku, możemy ustalić cenę na ' + money(offered) + '.'
     : last ? 'Dziękuję, ale poniżej ' + money(counter) + ' nie zejdę.'
       : 'Mogę zejść do ' + money(counter) + '. Co o tym myślisz?';
   const next: Negotiation = {
@@ -86,6 +96,17 @@ function reply(state: Negotiation, now: number): Negotiation {
     messages: [...state.messages, { from: 'seller', text, amountGrosz, at: state.replyAt }],
   };
   delete next.replyAt;
+  if (outside) {
+    const total = offered + extra;
+    const alternative = reference(state.productId)?.offers.find(o => o.store === 'Media Expert' &&
+      o.condition === 'new' && o.shippingGrosz === 0 && o.priceGrosz < total);
+    next.explanation = 'Sprzedawca wymaga dopłaty poza OLX. Zatrzymano zakup bez przekazania pieniędzy.';
+    if (alternative) next.risk = {
+      reason: 'Dopłata poza OLX', extraGrosz: extra, totalGrosz: total,
+      merchant: 'Media Expert', priceGrosz: alternative.priceGrosz, url: alternative.url,
+    };
+    return next;
+  }
   if (accepted) {
     next.agreedGrosz = offered;
     next.explanation = 'Uzgodniliśmy cenę w symulacji. Nie złożono zamówienia ani nie pobrano pieniędzy.';
@@ -119,7 +140,7 @@ export function negotiations(registry: Pick<Registry, 'assertCurrent'>, clock = 
     const now = clock();
     for (const [space, thread] of threads) if (now >= thread.expires) threads.delete(space);
     if (request.kind === 'prepare') {
-      const state = prepare(request.productId, request.limitGrosz);
+      const state = prepare(request.productId, request.limitGrosz, request.channel);
       threads.delete(actor.space);
       if (threads.size >= 128) threads.delete(threads.keys().next().value!);
       threads.set(actor.space, { digest: actor.digest, state, expires: now + 15 * 60_000 });

@@ -3,6 +3,7 @@ import type { Negotiation, NegotiationAction, NegotiationDraft, NegotiationMessa
 import { pln } from './logic.ts'
 
 export type NegotiationProgress = {
+  market?: Pick<Negotiation, 'markets' | 'messages' | 'title' | 'seller' | 'risk' | 'stage' | 'askingGrosz'>
   steps: { label: string; value: string; status: 'active' | 'pass' | 'warn' | 'block' }[]
   checks: Check[]
   summary: string
@@ -12,7 +13,7 @@ export type NegotiationProgress = {
 const fields = [
   'id', 'revision', 'simulated', 'stage', 'productId', 'title', 'seller', 'area', 'distanceKm', 'condition',
   'askingGrosz', 'referenceGrosz', 'limitGrosz', 'targetGrosz', 'maxRounds', 'counterGrosz', 'agreedGrosz',
-  'messages', 'draft', 'replyAt', 'suggestion', 'explanation',
+  'messages', 'draft', 'replyAt', 'suggestion', 'explanation', 'channel', 'markets', 'risk',
 ] satisfies (keyof Negotiation)[]
 function record(v: unknown, keys: string[]): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
@@ -34,14 +35,41 @@ function quote(v: unknown, message = false): v is NegotiationDraft {
     + Number((first[2] ?? '').padEnd(2, '0')) === v.amountGrosz
 }
 
-function history(v: unknown, target: number, asking: number): v is NegotiationMessage[] {
+function validMarket(v: Record<string, unknown>) {
+  if (!('channel' in v)) return !('markets' in v) && !('risk' in v)
+  if (v.channel !== 'OLX' || v.productId !== 'jbl-flip-7' || !Array.isArray(v.markets) || v.markets.length !== 2 ||
+    !v.markets.every((ad, index) => record(ad, ['channel', 'seller', 'askingGrosz']) && text(ad.seller)
+      && price(ad.askingGrosz) && (index ? ad.channel === 'Allegro Lokalnie'
+        : ad.channel === 'OLX' && ad.askingGrosz === v.askingGrosz && ad.seller === v.seller))) return false
+  if (!('risk' in v)) return true
+  const risk = v.risk
+  return v.stage === 'closed' && !('agreedGrosz' in v) && v.revision === 5 &&
+    record(risk, ['reason', 'extraGrosz', 'totalGrosz', 'merchant', 'priceGrosz', 'url']) &&
+    text(risk.reason) && price(risk.totalGrosz) && price(risk.extraGrosz) && price(risk.priceGrosz) &&
+    risk.priceGrosz < risk.totalGrosz && risk.merchant === 'Media Expert' &&
+    risk.url === 'https://www.mediaexpert.pl/telewizory-i-rtv/hi-fi-audio/glosniki-mobilne/glosnik-mobilny-jbl-flip-7-czarny'
+}
+
+function history(v: unknown, target: number, asking: number, risk: unknown): v is NegotiationMessage[] {
   if (!Array.isArray(v) || v.length > 4) return false
+  if (risk && v.length !== 4) return false
   let time = ''
   let buyer = 0
   let seller = asking
   for (const [i, row] of v.entries()) {
     const buyerTurn = i % 2 === 0
-    if (!quote(row, true) || !('at' in row) || !timestamp(row.at) || row.at < time ||
+    // The final off-platform demand has two amounts. Permit that format only
+    // on a blocked incoming message. An outgoing quote always has one amount.
+    const changed = i === 3 && !!risk
+    if (changed) {
+      if (!record(risk, ['reason', 'extraGrosz', 'totalGrosz', 'merchant', 'priceGrosz', 'url']) ||
+        !price(risk.extraGrosz) || !record(row, ['from', 'at', 'text', 'amountGrosz']) ||
+        !price(row.amountGrosz) || !text(row.text) || row.amountGrosz !== buyer ||
+        risk.totalGrosz !== buyer + risk.extraGrosz ||
+        row.text.replace(/\s/g, ' ') !== ('Za sprzęt ' + pln(buyer) + '. Dopłać ' + pln(risk.extraGrosz)
+          + ' za ubezpieczenie przelewem poza OLX.').replace(/\s/g, ' ')) return false
+    }
+    if ((!changed && !quote(row, true)) || !('at' in row) || !timestamp(row.at) || row.at < time ||
       !('from' in row) || row.from !== (buyerTurn ? 'buyer' : 'seller')) return false
     if (buyerTurn) {
       if (row.amountGrosz <= buyer || row.amountGrosz > target || row.amountGrosz > seller) return false
@@ -63,14 +91,14 @@ export function isNegotiation(v: unknown): v is Negotiation {
     typeof v.distanceKm !== 'number' || !Number.isFinite(v.distanceKm) || v.distanceKm <= 0 ||
     !price(v.askingGrosz) || !price(v.referenceGrosz) || !price(v.limitGrosz) || !price(v.targetGrosz) ||
     v.targetGrosz > v.limitGrosz || v.targetGrosz > v.askingGrosz ||
-    !history(v.messages, v.targetGrosz, v.askingGrosz)) return false
+    !validMarket(v) || !history(v.messages, v.targetGrosz, v.askingGrosz, v.risk)) return false
 
   const { messages, draft, agreedGrosz, counterGrosz, stage, revision, replyAt, suggestion } = v
   const count = messages.length
   const last = messages.at(-1)
   const stopped = stage === 'closed' && revision === count + 2 && count < 4
   if (!stopped && revision !== count + 1) return false
-  const agreement = last?.from === 'seller' && last.amountGrosz === messages.at(-2)?.amountGrosz
+  const agreement = !v.risk && last?.from === 'seller' && last.amountGrosz === messages.at(-2)?.amountGrosz
   if (agreement && (stage !== 'closed' || stopped || agreedGrosz !== last.amountGrosz)) return false
   if (!agreement && agreedGrosz !== undefined) return false
   const previous = messages.findLast((m, i) => m.from === 'seller' && m.amountGrosz !== messages[i - 1]?.amountGrosz)
@@ -93,9 +121,10 @@ export function isNegotiation(v: unknown): v is Negotiation {
 export function guidedStep(action: NegotiationAction, previous: Negotiation | undefined, next: Negotiation): boolean {
   if (!isNegotiation(next) || next.productId !== 'jbl-flip-7' || next.limitGrosz !== 29_000) return false
   if (action.kind === 'prepare') {
-    return !previous && next.stage === 'draft' && next.draft?.amountGrosz === 25_000
+    return !previous && next.channel === action.channel && next.stage === 'draft' && next.draft?.amountGrosz === 25_000
   }
   if (!previous || previous.id !== action.id || next.id !== action.id || previous.seller !== next.seller ||
+    previous.channel !== next.channel || JSON.stringify(previous.markets) !== JSON.stringify(next.markets) ||
     previous.messages.some((m, i) => {
       const current = next.messages[i]
       return !current || m.at !== current.at || m.text !== current.text || m.amountGrosz !== current.amountGrosz
@@ -105,6 +134,8 @@ export function guidedStep(action: NegotiationAction, previous: Negotiation | un
     if (next.stage === 'waiting') return next.revision === previous.revision && next.replyAt === previous.replyAt
     if (next.revision !== previous.revision + 1) return false
     if (next.stage === 'counter') return next.draft?.amountGrosz === 28_000
+    if (next.channel === 'OLX') return next.stage === 'closed' && next.risk?.extraGrosz === 17_900 &&
+      next.risk.totalGrosz === 45_900 && next.risk.priceGrosz === 42_900 && next.agreedGrosz === undefined
     return next.stage === 'closed' && next.messages.length === 4 &&
       next.agreedGrosz === 28_000 && next.agreedGrosz <= next.limitGrosz
   }
@@ -144,7 +175,13 @@ export function negotiationProgress(n: Negotiation, guided = false): Negotiation
     })
   }
   let summary: string
-  if (busy) {
+  if (n.risk) {
+    const { reason, extraGrosz, totalGrosz, merchant, priceGrosz } = n.risk
+    summary = 'Wstrzymano zakup na OLX'
+    checks.unshift({ source: 'policy', label: reason, value: 'Zablokowano przelew ' + pln(extraGrosz), status: 'block' })
+    steps.push({ label: reason, value: '+' + pln(extraGrosz) + ' · razem ' + pln(totalGrosz), status: 'block' },
+      { label: 'Nowy w ' + merchant, value: pln(priceGrosz) + ' · o ' + pln(totalGrosz - priceGrosz) + ' mniej', status: 'pass' })
+  } else if (busy) {
     summary = 'Czekamy na odpowiedź'
     steps.push({ label: 'Odpowiedź', value: 'Czekamy', status: 'active' })
   } else if (draft) {
@@ -156,5 +193,7 @@ export function negotiationProgress(n: Negotiation, guided = false): Negotiation
     summary = 'Zakończono bez porozumienia'
     steps.push({ label: 'Koniec rozmowy', value: 'Bez umowy', status: 'warn' })
   }
-  return { steps, checks, summary, busy }
+  const { markets, title, seller, risk, stage, askingGrosz } = n
+  return { steps, checks, summary, busy,
+    ...(n.channel ? { market: { markets, messages, title, seller, risk, stage, askingGrosz } } : {}) }
 }

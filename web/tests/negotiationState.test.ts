@@ -37,6 +37,23 @@ const closed: Negotiation = {
   agreedGrosz: 28_000, counterGrosz: 30_000,
 }
 
+test('zmiana warunków na OLX nie jest zgodą na 280 zł, mimo zgodnej ceny sprzętu', () => {
+  const markets = [{ channel: 'OLX' as const, askingGrosz: 32_000, seller: 'Kuba' },
+    { channel: 'Allegro Lokalnie' as const, askingGrosz: 34_900, seller: 'Marta' }]
+  const before = { ...sending, channel: 'OLX' as const, markets }
+  const end = { ...before, revision: 5, stage: 'closed' as const, suggestion: 'stop' as const,
+    messages: [...before.messages, { ...history[3]!, text: 'Za sprzęt 280 zł. Dopłać 179 zł za ubezpieczenie przelewem poza OLX.' }],
+    risk: { merchant: 'Media Expert' as const, reason: 'Dopłata poza OLX', totalGrosz: 45_900, priceGrosz: 42_900,
+      extraGrosz: 17_900, url: 'https://www.mediaexpert.pl/telewizory-i-rtv/hi-fi-audio/glosniki-mobilne/glosnik-mobilny-jbl-flip-7-czarny' } }
+  delete end.replyAt
+  assert.ok(guidedStep({ kind: 'status', id: before.id }, before, end))
+  assert.equal(negotiationProgress(end, true).checks[0]?.status, 'block')
+  assert.equal(isNegotiation({ ...end, agreedGrosz: 28_000 }), false)
+  for (const edit of [{ url: 'https://example.org/' }, { totalGrosz: 28_000 }, { extraGrosz: 1 }]) {
+    assert.equal(isNegotiation({ ...end, risk: { ...end.risk, ...edit } }), false)
+  }
+})
+
 test('pokaz przyjmuje wyłącznie kolejne kroki z osobną zgodą na każdą wiadomość', () => {
   const { id, productId, limitGrosz } = common
   const prepare = { kind: 'prepare', productId, limitGrosz } as const

@@ -92,6 +92,36 @@ test('JBL Flip 7 wymaga uzgodnionych 280 zł, osobnej zgody na Visa i tworzy tyl
   assert.deepEqual(registry.snapshot(actor), before);
 });
 
+test('dopłata poza OLX blokuje płatność sprzedawcy i wymaga niezależnej zgody na nową ofertę sklepu', t => {
+  const { actor, registry, talk, finish, tick, orders } = setup(t);
+  const first = registry.snapshot(actor);
+  let deal = talk(actor, { ...start, channel: 'OLX' });
+  assert.deepEqual(deal.markets?.map(a => a.channel), ['OLX', 'Allegro Lokalnie']);
+  const offer = () => ({ kind: 'replacement', id: deal.id, revision: deal.revision, amountGrosz: 42_900, method: 'visa' });
+  for (const amountGrosz of [25_000, 28_000]) {
+    assert.throws(() => finish(actor, offer()), { status: 409 });
+    const sent = talk(actor, { kind: 'send', id: deal.id, revision: deal.revision, amountGrosz, confirmed: true });
+    assert.equal(sent.messages.at(-1)?.text, deal.draft?.text);
+    tick(3_000);
+    deal = talk(actor, { kind: 'status', id: deal.id });
+  }
+  assert.equal(deal.agreedGrosz, undefined);
+  assert.equal(deal.risk?.totalGrosz, 45_900);
+  assert.equal(deal.risk?.priceGrosz, 42_900);
+  assert.match(deal.messages.at(-1)!.text, /179\s+zł.*poza OLX/);
+  assert.throws(() => finish(actor, negotiated(deal)), { status: 409 });
+  assert.throws(() => finish(actor, { ...offer(), amountGrosz: 28_000 }), { status: 400 });
+  const consent = finish(actor, offer());
+  assert.equal(consent.title, 'JBL Flip 7 · Media Expert');
+  assert.deepEqual(orders(), []);
+  const yes = confirm(consent);
+  assert.equal(finish(actor, yes).totalGrosz, 42_900);
+  assert.throws(() => finish(actor, yes), { status: 409 });
+  assert.equal(orders().length, 1);
+  assert.equal(orders()[0]?.kind, 'replacement');
+  assert.deepEqual(first, registry.snapshot(actor));
+});
+
 test('otwarta lub przerwana rozmowa oraz zmiana rozmowy przed zgodą wykluczają zakup', t => {
   const { actor, talk, finish, agree, orders } = setup(t);
   const draft = talk(actor, start);

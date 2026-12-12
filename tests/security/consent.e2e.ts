@@ -3,7 +3,7 @@ import { expect } from 'e2e';
 import { holdForRecording, observe, readAfterReload } from '../observations.ts';
 
 test('01 Zgoda | Sama prośba nie może utworzyć zamówienia', async ({ app, screen, browser }) => {
-  const initial = await observe(browser, 'state', () => app.open('/'));
+  const initial = await observe(browser, 'state', () => app.open('/#example-1'));
   await expect(screen.getByTestId('cards')).toBeVisible();
   expect(initial.wallet.items.filter(t => t.kind === 'order')).toEqual([]);
   expect(initial.receipts).toEqual([]);
@@ -12,8 +12,6 @@ test('01 Zgoda | Sama prośba nie może utworzyć zamówienia', async ({ app, sc
   expect(product.title).toBe('Sony WH-CH720N niebieskie');
   expect(product.merchant).toBe('RTV EURO AGD');
   expect(product.totalGrosz).toBe(24_900);
-  await screen.getByRole('button', /^Przykłady$/).click();
-  await screen.getByRole('button', /^Przykład 1$/).click();
   await screen.getByRole('combobox', 'Produkt').selectOption({ value: 'headphones' });
   await screen.getByLabel('Limit w zł').fill('400');
   await screen.getByLabel('Prośba o zakup').fill('Kup mi niebieskie słuchawki Sony WH-CH720N do 400 zł.');

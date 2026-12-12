@@ -124,7 +124,8 @@ function validSummary(value: unknown): value is ShowResult {
   const r = value as Partial<ShowResult>
   return r.simulated === true && (r.stage === 'consent' ? identifier(r.proposalId)
     : r.stage === 'completed' && identifier(r.orderId)) &&
-    ((r.title === 'JBL Flip 7' && r.totalGrosz === 28_000) ||
+    ((r.title === 'JBL Flip 7 · Media Expert' && r.totalGrosz === 42_900) ||
+      (r.title === 'JBL Flip 7' && r.totalGrosz === 28_000) ||
       (r.title === 'Summer Festival · Strefa koncertowa A' && r.totalGrosz === 0))
 }
 
@@ -134,15 +135,16 @@ function validAction(action: ShowAction, previous?: Approval) {
     && previous.stage === 'consent' && previous.proposalId === action.proposalId
   if (previous) return false
   if (action.kind === 'reserve') return size === 4 && action.ticketId === 'SF-205' && action.version === 1 && action.priceGrosz === 0
-  return action.kind === 'negotiated' && size === 5 && identifier(action.id) && Number.isSafeInteger(action.revision)
-    && action.revision > 0 && action.amountGrosz === 28_000 && action.method === 'visa'
+  return ((action.kind === 'negotiated' && action.amountGrosz === 28_000) ||
+    (action.kind === 'replacement' && action.amountGrosz === 42_900)) && size === 5 && identifier(action.id) && Number.isSafeInteger(action.revision)
+    && action.revision > 0 && action.method === 'visa'
 }
 
 export function isShowResult(value: unknown, action: ShowAction, previous?: Approval): value is ShowResult {
   if (!validAction(action, previous) || !validSummary(value)) return false
   if (action.kind === 'confirm') return value.stage === 'completed' && value.orderId !== action.proposalId
     && previous?.title === value.title && previous.totalGrosz === value.totalGrosz
-  return value.stage === 'consent' && value.totalGrosz === (action.kind === 'negotiated' ? action.amountGrosz : action.priceGrosz)
+  return value.stage === 'consent' && value.totalGrosz === (action.kind === 'reserve' ? action.priceGrosz : action.amountGrosz)
 }
 
 export async function finishShow(action: ShowAction, signal: AbortSignal, previous?: Approval) {

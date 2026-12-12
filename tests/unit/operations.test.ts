@@ -65,7 +65,8 @@ test('pięć produktów rozróżnia bezpłatną dostawę i brak danych o jej kos
     ['Sony Centre', 29_900, 2, 'shipping'], ['MediaMarkt', 29_999, 2, 'shipping'],
   ]);
   assert.deepEqual(deals('speaker'), [
-    ['MediaMarkt', 39_999, 2, 'shipping'], ['x-kom', 41_900, 1, 'shipping'], ['RTV EURO AGD', 42_999, 2, 'shipping'],
+    ['MediaMarkt', 39_999, 2, 'shipping'], ['x-kom', 41_900, 1, 'shipping'],
+    ['Media Expert', 42_900, 2, 'shipping'], ['RTV EURO AGD', 42_999, 2, 'shipping'],
   ]);
   assert.deepEqual(deals('reader'), [['Czytio.pl', 48_900, 2, 'unknown'], ['x-kom', 52_900, 1, 'shipping']]);
   assert.deepEqual(deals('backpack'), [['4F', 6_999, 2, 'unknown']]);
