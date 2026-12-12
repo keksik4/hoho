@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowRight, Backpack, BookOpen, ChevronDown, CornerDownLeft, Headphones, LampDesk, ListFilter, LockKeyhole, Minus, Package, Plus, Search, Speaker, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, Backpack, BookOpen, ChevronDown, CornerDownLeft, Headphones, LampDesk, ListFilter, LockKeyhole, Minus, Package, PencilLine, Plus, Search, Speaker, X } from 'lucide-react'
 import type { Item, Offer, Product, RequestBody, Snapshot } from '../../shared/shop.ts'
 import { GlassActionButton } from './glass/controls.tsx'
 import { budget, duration, names, pln } from './logic.ts'
@@ -11,8 +11,8 @@ import type { Preferences } from './preferences.ts'
 import { shortcuts, suggestion as placeholder } from './preferences.ts'
 import { FamilyPicker, type GiftPerson } from './FamilyPicker.tsx'
 import { FamilyPortrait } from './FamilyPortrait.tsx'
-import { giftPrompt, guidedHeadphoneId, guidedHeadphoneQuote, purchasePrompt } from './presentation.ts'
-import { giftRequests } from './giftSearch.ts'
+import { giftPrompt, purchasePrompt } from './presentation.ts'
+import { giftRequests, mentionsRecipient } from './giftSearch.ts'
 import { GiftDashboard } from './GiftDashboard.tsx'
 import { Consent } from './Consent.tsx'
 import { CatalogResults } from './CatalogResults.tsx'
@@ -31,7 +31,6 @@ type Props = {
   draft: string
   preview: () => void
   presenting: boolean
-  continueShow: boolean
   onDraft: (value: string) => void
   step: Mode
   guided: boolean
@@ -112,10 +111,11 @@ export function Trade(props: Props) {
   const [amount, setAmount] = useState('400')
   const { selected, setSelected } = props
   const [personalLimit, setPersonalLimit] = useState('200')
+  const [giftProduct, setGiftProduct] = useState<string>()
+  const giftField = useRef<HTMLInputElement>(null)
   const [days, setDays] = useState('')
   const [edited, setEdited] = useState<string>()
   const [editingGift, setEditingGift] = useState(false)
-  const [autoQuote, setAutoQuote] = useState(props.presenting && step === 'buy')
   const origin = useRef<HTMLDivElement>(null)
   const from = useRef<DOMRect | null>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
@@ -132,29 +132,14 @@ export function Trade(props: Props) {
   const own = step === 'assist'
   const buy = step === 'buy'
   const personal = own && selected.length > 0
-  const inspiration = personal ? giftRequests(selected, budget(personalLimit)) : undefined
+  const byProduct = personal && giftProduct !== undefined
+  const named = byProduct && mentionsRecipient(giftProduct, selected)
+  const inspiration = personal ? giftRequests(selected, budget(personalLimit), giftProduct) : undefined
   const { family } = operation
   const invalid = (personal ? !inspiration : !message.trim()) || refresh || (buy && (!product || !limit)) || (step === 'transfer' && !gift)
   const stats = snapshot.catalogStats
   const listing = (own || (guided && buy) || (holidayShow && operation.submitted?.intent.kind === 'assist')) ? result?.catalog : undefined
-  const nextQuote = autoQuote && props.continueShow && listing && operation.focusItem?.id === guidedHeadphoneId
-    && result?.decision !== 'deny' ? guidedHeadphoneQuote(listing) : undefined
-  const quoting = !!nextQuote
   const risky = result?.decision === 'deny' && result.evidence.reason !== 'CANCELLED'
-
-  const prepareQuote = useEffectEvent(() => {
-    if (!nextQuote || phase || refresh || document.hidden || !document.hasFocus() || document.querySelector('dialog[open]')) {
-      setAutoQuote(false)
-      return
-    }
-    setAutoQuote(false)
-    ask(nextQuote)
-  })
-  useEffect(() => {
-    if (!quoting) return
-    const timer = window.setTimeout(prepareQuote, 3000)
-    return () => clearTimeout(timer)
-  }, [quoting, listing])
 
   useEffect(() => {
     const wallet = document.querySelector<HTMLElement>('.wallet') ?? document.querySelector<HTMLElement>('.cards-shortcut')
@@ -174,17 +159,23 @@ export function Trade(props: Props) {
   }, [result?.catalog])
 
   function change(text?: string) {
-    setAutoQuote(false)
     clear()
     if (own) props.onDraft(text ?? '')
     setEdited(text)
   }
 
   function changePeople(people: GiftPerson[]) {
+    if (!people.length) setGiftProduct(undefined)
     setSelected(people)
     clear()
     // Leave the previous product draft intact for the return to a regular search.
     props.onDraft(props.draft)
+  }
+
+  function toggleGiftProduct() {
+    clear()
+    setGiftProduct(byProduct ? undefined : '')
+    if (!byProduct) requestAnimationFrame(() => giftField.current?.focus({ preventScroll: true }))
   }
 
   function editRequest() {
@@ -192,16 +183,15 @@ export function Trade(props: Props) {
       setEditingGift(true)
       setEdited(operation.submitted?.message ?? '')
     }
-    setAutoQuote(false)
     clear()
     requestAnimationFrame(() => {
-      if (personal) document.querySelector<HTMLInputElement>('#budget')?.focus()
+      if (byProduct) giftField.current?.focus()
+      else if (personal) document.querySelector<HTMLInputElement>('#budget')?.focus()
       else composer.current?.focus()
     })
   }
 
   function prepare(id: string, title: string, limitGrosz: number) {
-    setAutoQuote(false)
     ask({ message: 'Przygotuj zakup ' + (id.startsWith('web-') ? 'wybranego produktu' : title) + ' do ' + pln(limitGrosz) + '.',
       intent: { kind: 'buy', productId: id, limitGrosz } })
   }
@@ -218,7 +208,7 @@ export function Trade(props: Props) {
     }
     let body: RequestBody
     if (personal && inspiration) {
-      if (inspiration.length > 1) {
+      if (byProduct || inspiration.length > 1) {
         family.start(inspiration)
         return
       }
@@ -238,7 +228,7 @@ export function Trade(props: Props) {
   }
 
   const fieldLabel = own ? 'Czego szukasz?' : holidayShow && (editingGift || operation.submitted?.intent.kind === 'assist') ? 'Czego szukać dla Oli?' : buy ? 'Prośba o zakup' : 'Prośba o przekazanie'
-  const action = personal ? 'Podsuń pomysły' : own || editingGift ? 'Szukaj' : buy ? 'Sprawdź cenę' : 'Przygotuj przekazanie'
+  const action = personal && !byProduct ? 'Podsuń pomysły' : own || editingGift ? 'Szukaj' : buy ? 'Sprawdź cenę' : 'Przygotuj przekazanie'
   const loading = operation.syncing ? 'Odczytuję stan…' : own ? 'Analizuję prośbę…' : buy ? 'Porównuję ceny…' : 'Sprawdzam dostęp…'
   const choose = (p: Product) => {
     setProductId(p.id)
@@ -306,10 +296,6 @@ export function Trade(props: Props) {
             <button type="button" className="plain" onClick={editRequest}><CornerDownLeft /> Zmień prośbę</button>
           </div>
           {holidayShow && !plan && <p className="signal">Nie udało się potwierdzić karty i terminu promocji dla tego prezentu. Możesz zmienić prośbę.</p>}
-          {nextQuote && <div className="quote-next" role="status">
-            <span>Przygotowuję ofertę JBL Tune 730BT.</span>
-            <button type="button" className="plain" onClick={() => setAutoQuote(false)}>Zatrzymaj</button>
-          </div>}
           <CatalogResults catalog={listing} onFocusItem={operation.focusListing} explanation={result.explanation}
             people={personal ? selected.map(person => person.name) : undefined} disabled={!!phase || refresh} prepare={prepare} />
         </section>
@@ -397,6 +383,17 @@ export function Trade(props: Props) {
                     <span>{person.name}</span><X aria-hidden />
                   </button>)}
                 </div>
+                {byProduct && <div className="gift-product-field">
+                  <label htmlFor="gift-product">Jaki produkt?</label>
+                  <input id="gift-product" ref={giftField} value={giftProduct} maxLength={2000}
+                    autoComplete="off" disabled={!!phase} aria-invalid={named}
+                    aria-describedby={named ? 'gift-product-hint' : undefined}
+                    placeholder="Np. słuchawki bezprzewodowe"
+                    onChange={event => { clear(); setGiftProduct(event.target.value) }} />
+                  {named && <p className="hint" role="alert" id="gift-product-hint">
+                    Wpisz sam produkt, bez imienia wybranej osoby.
+                  </p>}
+                </div>}
                 <Budget value={personalLimit} perPerson change={value => { clear(); setPersonalLimit(value) }} />
               </div> : <label className="composer">
                 {!own && <span>{fieldLabel}</span>}
@@ -412,8 +409,8 @@ export function Trade(props: Props) {
                   }} />
               </label>}
               {own && <div className="who-line">
-                {personal ? <button type="button" className="plain return-search" disabled={!!phase} onClick={() => changePeople([])}>
-                  <CornerDownLeft />Wróć do pytania
+                {personal ? <button type="button" className="plain gift-mode" disabled={!!phase} onClick={toggleGiftProduct}>
+                  {byProduct ? <><CornerDownLeft aria-hidden />Wróć do pomysłów</> : <><PencilLine aria-hidden />Wpisz produkt</>}
                 </button> : <div className="search-options">
                   {stats && <button type="button" className="filter-button" aria-label="Filtry ofert" aria-haspopup="dialog"
                     data-filtered={used || !!stores.length} onClick={() => setFilters(true)}>
@@ -425,7 +422,8 @@ export function Trade(props: Props) {
                   {!personal && <span className="who-avatars" aria-hidden="true">
                     {(['grandma', 'dad', 'ola'] as const).map(person => <span key={person}><FamilyPortrait person={person} /></span>)}
                   </span>}
-                  <FamilyPicker selected={selected} onChange={changePeople} onSuggest={changePeople} disabled={!!phase}
+                  <FamilyPicker selected={selected} onChange={changePeople}
+                    onSuggest={people => { setGiftProduct(undefined); changePeople(people) }} disabled={!!phase}
                     owner={wallet.user} paused={props.paused} />
                 </div>
               </div>}

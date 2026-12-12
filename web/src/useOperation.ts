@@ -12,6 +12,7 @@ export type Phase = Command['kind']
 
 export function useOperation(
   snapshot: Snapshot | undefined, update: (next: Snapshot) => void, trace: Trace, notify: (change: WalletChange) => void,
+  client: typeof api = api,
 ) {
   const [requests] = useState(latestRequest)
   const [slots, setSlots] = useState<GiftSlot[]>([])
@@ -94,7 +95,7 @@ export function useOperation(
     let answered = false
     try {
       if (command.kind === 'market') {
-        const next = await api.market(command.id)
+        const next = await client.market(command.id)
         if (!task.current()) return
         // Keep the *original* proposal visible for the explicit price-change trial.
         if (next.wallet.user !== snapshot.wallet.user) clear()
@@ -102,13 +103,13 @@ export function useOperation(
         return
       }
       const answer = command.kind === 'agent'
-        ? await api.agent(command.body, task.signal) : command.kind === 'confirm'
-          ? await api.confirm(command.id, command.method, command.giftItemId)
-          : await api.cancel(command.id)
+        ? await client.agent(command.body, task.signal) : command.kind === 'confirm'
+          ? await client.confirm(command.id, command.method, command.giftItemId)
+          : await client.cancel(command.id)
       answered = true
       if (!task.current()) return
       setSyncing(true)
-      const next = await api.state(task.signal)
+      const next = await client.state(task.signal)
       if (!task.current()) return
       update(next)
       if (next.wallet.user !== snapshot.wallet.user) {

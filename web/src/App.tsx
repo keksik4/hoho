@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, Ellipsis, Snowflake, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, Ticket, WalletCards } from 'lucide-react'
-import type { RequestBody, Snapshot } from '../../shared/shop.ts'
+import type { Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { GlassTabs, still } from './glass/controls.tsx'
 import { steps, names, pln } from './logic.ts'
@@ -15,7 +15,6 @@ import { clearGiftProfiles, type GiftPerson } from './FamilyPicker.tsx'
 import { FamilyGuest } from './FamilyGuest.tsx'
 import { Trade } from './Trade.tsx'
 import { AgentJourney } from './art/AgentJourney.tsx'
-import { TicketArrival } from './art/WinterTicket.tsx'
 import { Panorama } from './Panorama.tsx'
 import { Player } from './Player.tsx'
 import { Examples } from './Examples.tsx'
@@ -37,7 +36,7 @@ import { useTrace } from './useTrace.ts'
 import type { NegotiationProgress } from './negotiationState.ts'
 
 const EventSearch = lazy(() => import('./EventSearch.tsx').then(module => ({ default: module.EventSearch })))
-const Negotiation = lazy(() => import('./Negotiation.tsx').then(module => ({ default: module.Negotiation })))
+const GuidedShow = lazy(() => import('./GuidedShow.tsx'))
 const examples = [
   { value: 'buy', label: 'Przykład 1', icon: <Headphones /> },
   { value: 'transfer', label: 'Przykład 2', icon: <Gift /> },
@@ -60,8 +59,7 @@ export function App() {
   const [itemId, setItemId] = useState('G200')
   const [offerId, setOfferId] = useState('suspect')
   const [original, setOriginal] = useState(true)
-  const [ticketAudio, setTicketAudio] = useState(false)
-  const pendingQuestion = useRef<RequestBody | undefined>(undefined)
+  const [show, setShow] = useState<Stop>()
   const [inside, setInside] = useState(false)
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failure, setFailure] = useState('')
@@ -77,9 +75,6 @@ export function App() {
   const [showId, setShowId] = useState(0)
   const [ticketProgress, setTicketProgress] = useState<NegotiationProgress>()
   const [ticketLocked, setTicketLocked] = useState(false)
-  const [negotiating, setNegotiating] = useState(false)
-  const [negotiation, setNegotiation] = useState<NegotiationProgress>()
-  const [continueShow, setContinueShow] = useState(false)
   const [showNotice, setShowNotice] = useState('')
   const [paused, setPaused] = useState(false)
   const [season, setSeason] = useState(readSeason)
@@ -97,8 +92,6 @@ export function App() {
   const operation = useOperation(snapshot, setSnapshot, trace, change => sync(change))
   const sync = useWalletSync(snapshot, operation, setSnapshot, () => void load(), () => {
     trace.conflict()
-    setContinueShow(false)
-    pendingQuestion.current = undefined
   })
   const step = example ?? mode
 
@@ -114,9 +107,7 @@ export function App() {
   }
 
   function clearSelection() {
-    pendingQuestion.current = undefined
     setOriginal(true)
-    setTicketAudio(false)
     setPeople([])
     setDraft('')
     setPreviewing(false)
@@ -124,9 +115,6 @@ export function App() {
     setShowId(0)
     setTicketLocked(false)
     setTicketProgress(undefined)
-    setNegotiating(false)
-    setNegotiation(undefined)
-    setContinueShow(false)
     setProductId('headphones')
     setItemId('G200')
     setOfferId('suspect')
@@ -190,52 +178,33 @@ export function App() {
   }
 
   function startShow(target: Stop, giftMode = false) {
-    if (!snapshot || ticketLocked || operation.phase || operation.result?.proposal || operation.refresh) return
+    if (!snapshot || show || ticketLocked || operation.phase || operation.result?.proposal || operation.refresh) return
     if (setup) closeSettings()
-    if (target === 'transfer' && !giftMode) {
-      navigate(target)
-      setNegotiating(true)
-      setInside(true)
-      setShowId(showId + 1)
+    setChoosing(false)
+    if (!giftMode) {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      setShow(target)
       return
     }
-    const request = exampleRequest(target, snapshot)
+    const request = exampleRequest('transfer', snapshot)
     if (!request) {
-      setChoosing(false)
-      setShowNotice(target === 'transfer' ? 'Ten prezent wymaga karty G200 na koncie Maxa. Przełącz konto lub przywróć stan początkowy.'
-        : 'Brakuje danych tego przykładu. Możesz przywrócić stan początkowy.')
+      setShowNotice('Ten prezent wymaga karty G200 na koncie Maxa. Przełącz konto lub przywróć stan początkowy.')
       return
     }
-    navigate(target)
-    setInside(target !== 'buy')
+    navigate('transfer')
+    setInside(true)
     setShowId(showId + 1)
-    setContinueShow(target === 'buy')
-    if (target === 'verify') {
-      pendingQuestion.current = request
-      setTicketAudio(true)
-    } else operation.ask(request)
-  }
-
-  // Only a guided showing waits for the fan's question. A manual check always
-  // runs immediately. Pausing, replaying or editing cannot send another request.
-  function answerTicket() {
-    const request = pendingQuestion.current
-    pendingQuestion.current = undefined
-    if (!request || !original || example !== 'verify' || offerId !== 'suspect' ||
-      operation.submitted || operation.phase || operation.refresh || operation.error ||
-      document.hidden || !document.hasFocus() || document.querySelector('dialog[open]')) return
     operation.ask(request)
   }
 
-  function editTicket(unchanged: boolean) {
-    pendingQuestion.current = undefined
-    setTicketAudio(false)
-    setOriginal(unchanged)
+  function exitShow() {
+    setShow(undefined)
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     const target = shortcut(event)
-    if (!target || event.defaultPrevented || (!choosing && document.querySelector('dialog[open]'))) return
+    if (show || !target || event.defaultPrevented || (!choosing && document.querySelector('dialog[open]'))) return
     event.preventDefault()
     startShow(target)
   })
@@ -286,9 +255,9 @@ export function App() {
   const photo = featured ? <ProductPhoto product={featured} item={operation.focusItem} deal={deal} /> : undefined
   const dashboard = !!operation.family.active
   const guest = people[operation.family.slots.length ? operation.family.person : operation.focusItem?.suggestion?.personIndex ?? 0]
-  const inlineWallet = !negotiating && !receipt && (!!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer')
+  const inlineWallet = !receipt && (!!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer')
   const awaitingIdea = !example && mode === 'assist' && !operation.result && !operation.error && !previewing
-  const view = findingTickets ? 'events' : negotiating ? 'negotiation' : purchasing || showModels ? 'product' : dashboard ? 'results' : awaitingIdea && !operation.family.slots.length ? 'front'
+  const view = findingTickets ? 'events' : purchasing || showModels ? 'product' : dashboard ? 'results' : awaitingIdea && !operation.family.slots.length ? 'front'
     : !example && (operation.result?.catalog || operation.result?.references?.length) ? 'results' : 'task'
   const actions = [modes[0], ...modes.slice(1).sort((a, b) => {
     const rank = (v: Mode) => v === 'assist' || !prefs.actions.includes(v) ? 5 : prefs.actions.indexOf(v)
@@ -296,7 +265,11 @@ export function App() {
   })]
   const fields = { product, gift, offer, setProductId, setItemId, setOfferId }
 
-  const monitor = { active: inside, paused, snapshot, step, operation, trace, negotiating, negotiation, tickets: findingTickets ? ticketProgress : undefined, ...fields }
+  const monitor = { active: inside, paused, snapshot, step, operation, trace, tickets: findingTickets ? ticketProgress : undefined, ...fields }
+
+  if (show) return <Suspense fallback={<Busy>Wczytuję pokaz…</Busy>}>
+    <GuidedShow key={show} story={show} winter={winter} onSeason={toggleSeason} onExit={exitShow} />
+  </Suspense>
 
   return (
     <div className={'app' + (paused ? ' paused' : '')} data-season={season} data-step={step} data-example={example ?? 'home'} data-gifts={dashboard}
@@ -317,11 +290,11 @@ export function App() {
             </button>
           </div>
           {example ? <GlassTabs options={examples} value={example} disabled={writing}
-            onValueChange={next => { if (next !== example || negotiating) navigate(next) }} />
+            onValueChange={next => { if (next !== example) navigate(next) }} />
             : <GlassTabs options={actions} label="Działania" value={mode} disabled={writing}
                 onValueChange={next => { if (mode !== next || operation.result) navigate(undefined, next) }} />}
           <div className="mast-actions">
-            {example ? <button className="show" type="button" disabled={!canStart || negotiation?.busy} onClick={() => startShow(example)}
+            {example ? <button className="show" type="button" disabled={!canStart} onClick={() => startShow(example)}
               aria-label="Uruchom pokaz" data-tip={'Uruchom pokaz · Alt+' + (steps.indexOf(example) + 1)}>
               <Play /><span>Pokaz</span>
             </button> :
@@ -385,23 +358,16 @@ export function App() {
                         {findingTickets ? <Suspense fallback={<Busy>Wczytuję wyszukiwarkę…</Busy>}>
                           <EventSearch key={user} user={snapshot.wallet.user} winter={winter} paused={paused}
                             onProgress={setTicketProgress} onLock={setTicketLocked} />
-                        </Suspense> : negotiating ? <div className="trade">
-                          <Suspense fallback={<Busy>Otwieram rozmowę…</Busy>}>
-                            <Negotiation product={snapshot.products.find(p => p.id === 'speaker')} key={showId} paused={paused} onProgress={setNegotiation} onClose={() => {
-                              navigate()
-                              setInside(false)
-                            }} />
-                          </Suspense>
-                        </div> : <Trade selected={people} setSelected={setPeople} paused={paused} preferences={prefs} draft={draft} onDraft={editDraft} preview={preview} presenting={!!showId} continueShow={continueShow}
+                        </Suspense> : <Trade selected={people} setSelected={setPeople} paused={paused} preferences={prefs} draft={draft} onDraft={editDraft} preview={preview} presenting={!!showId}
                           key={step + user + (example ?? '') + showId} snapshot={snapshot} step={step} guided={!!example}
-                          operation={operation} {...fields} switchTo={load} navigate={navigate} onOriginalChange={editTicket} />}
+                          operation={operation} {...fields} switchTo={load} navigate={navigate} onOriginalChange={setOriginal} />}
                       </section>
                     </div>
                     <div className="support">
                       {showModels ? <ProductStage paused={paused} inside={inside} locked={purchasing}
-                        onExplore={() => setContinueShow(false)} photo={photo} />
+                        photo={photo} />
                         : photo ? photo
-                        : example && !negotiating && <div className="scene-box">
+                        : example && <div className="scene-box">
                         {example !== 'verify' && (winter || showId > 0)
                           ? <AgentJourney destination={example === 'transfer' && operation.submitted?.intent.kind === 'assist' ? 'buy' : example}
                             winter={winter && example === 'transfer' ? 'black' : winter} product={example === 'transfer' ? 'jbl-tune-730bt' : product?.id} phase={operation.phase}
@@ -411,11 +377,11 @@ export function App() {
                         {example === 'transfer' && !!showId && <span className="journey-guest guest-ola">
                           <FamilyGuest person="ola" name="Ola" paused={paused} />
                         </span>}
-                        {example === 'verify' && !!showId && <TicketArrival winter={winter} key={showId} sender={user} paused={paused} />}
+
                         {example === 'verify' && <span className="scale-tag">Scenariusz · 3 dni / 500 tys. odwiedzin</span>}
                       </div>}
                       {example === 'verify' && offer?.id === 'suspect' && original &&
-                        <Player key={'audio-' + user + showId} autoplay={ticketAudio} onQuestion={answerTicket} />}
+                        <Player key={'audio-' + user + showId} />}
                       {receipt && guest && <div className="delivery-scene">
                         <AgentJourney destination="transfer" guest={guest} winter={winter} sender={user}
                           paused={paused} decision={scene} reason={operation.result?.evidence.reason} />

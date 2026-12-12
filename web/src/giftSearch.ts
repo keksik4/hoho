@@ -9,15 +9,29 @@ export type GiftSlot = {
   error?: string
 }
 
-// Construct a separate, anonymous request even for two people with identical
-// interests. Validate the entire selection before spending a single call.
-export function giftRequests(people: { interests: GiftInterest[]; description?: string }[], limitGrosz?: number) {
+type Recipient = { interests: GiftInterest[]; description?: string; name?: string }
+const words = (value: string) => value.toLowerCase().replaceAll('ł', 'l').normalize('NFD')
+  .replace(/\p{M}/gu, '').replace(/[^\p{L}\d]+/gu, ' ').trim()
+
+export function mentionsRecipient(product: string, people: Recipient[]) {
+  const phrase = ' ' + words(product) + ' '
+  return people.some(person => {
+    const name = words(person.name ?? '')
+    return name && phrase.includes(' ' + name + ' ')
+  })
+}
+
+// An explicit product must come from the separate gift field. An empty field
+// never falls back to general suggestions, nor to a previous search.
+export function giftRequests(people: Recipient[], limitGrosz?: number, product?: string) {
   if (!people.length || people.length > 8) return
+  const query = product?.trim()
+  if (product !== undefined && (!query || query.length > 2000 || mentionsRecipient(query, people))) return
   const requests: RequestBody[] = []
   for (const person of people) {
     const next = inspirationRequest([person], limitGrosz)
     if (!next) return
-    requests.push(next)
+    requests.push(query ? { ...next, message: query } : next)
   }
   return requests
 }
