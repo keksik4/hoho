@@ -2,8 +2,9 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { Captions, Headphones, Pause, Play, RotateCcw, ShieldCheck, Volume2, VolumeX } from 'lucide-react'
 import type { DialogueLine } from '../../shared/shop.ts'
 import recorded from '../public/dialogue/manifest.json'
-import { Fan, Guide } from './art/People.tsx'
+import { Guide } from './art/People.tsx'
 import { caption, isDialogue } from './dialogue.ts'
+import { polishLines, polishRecording, type Caller } from './polishDialogue.ts'
 import { language, t } from './i18n.ts'
 import { Modal } from './ui.tsx'
 import './player.css'
@@ -48,20 +49,28 @@ export function Player({ autoplay = false, onQuestion, guided }: PlayerProps) {
 
 // Keep a copy of the exact subtitles in the show bundle. Playback doesn't
 // depend on a second network request, even if the recording is unavailable.
-const clips = recorded.lines.map((line, i, lines) => {
+const clips = polishLines.map((line, i, lines) => {
   const start = lines.slice(0, i).reduce((sum, item) => sum + item.durationMs, 0)
-  const speaker: DialogueLine['speaker'] = line.speaker === 'fan' ? 'fan' : 'guide'
-  return { ...line, speaker, start, end: start + line.durationMs }
+  return { ...line, index: i, start, end: start + line.durationMs }
 })
 const duration = clips.at(-1)!.end
-const cueTimes = clips.flatMap(clip => clip.cues.map(cue => clip.start + cue.atMs))
-const question = clips.find(clip => clip.id === 'fan-2')
-const questionTime = question ? question.start + (question.cues[1]?.atMs ?? 0) : duration
+const questionTime = clips.find(clip => clip.id === 'leo-2')!.end
 
-const Voice = memo(function Voice({ person, name, active }: { person: DialogueLine['speaker']; name: string; active: boolean }) {
+export function Leo() {
+  return <svg viewBox="0 0 64 64" stroke="#382534" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">
+    <path d="M5 67Q6 48 32 48Q58 48 59 67Z" fill="#ad3243" />
+    <path d="M16 33C7 29 7 44 17 42Q21 55 32 55Q46 55 48 42C57 44 58 29 48 33V14H16Z" fill="#efb383" />
+    <path d="M15 34C8 24 11 15 16 13Q14 2 28 8Q46-1 48 15Q57 16 49 34L44 24Q35 24 26 17Q24 24 18 24Z" fill="#61383a" />
+    <path d="M16 38Q21 44 25 43Q32 37 39 43Q45 44 48 38Q48 56 32 56T16 38Z" fill="#61383a" />
+    <path d="M21 29L27 28M37 28L43 29M24 33V36M40 33V36" fill="none" strokeWidth="3" />
+    <path d="M29 46Q32 47 35 46" fill="none" stroke="#fff9ee" />
+  </svg>
+}
+
+const Voice = memo(function Voice({ person, name, active }: { person: Caller; name: string; active: boolean }) {
   return <span className="radio-voice" data-voice={person} data-active={active}>
     <span className="radio-face" aria-hidden="true">
-      {person === 'fan' ? <svg viewBox="-88 -282 177 177"><Fan ola /></svg>
+      {person === 'leo' ? <Leo />
         : <svg viewBox="-106 -137 202 202"><Guide /></svg>}
     </span>
     <span>{name}</span>
@@ -74,11 +83,11 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
   const clock = useRef(0)
   const sent = useRef({ cue: -1, question: false, done: false })
   const [time, setTime] = useState(0)
-  const [silent, setSilent] = useState(false)
+  const [source, setSource] = useState<'recording' | 'text'>(polishRecording ? 'recording' : 'text')
   const [hidden, setHidden] = useState(document.hidden)
   const clip = clips.findLast(entry => entry.start <= time)!
-  const cue = caption(clip, time - clip.start)
-  const cueIndex = cueTimes.findLastIndex(at => at <= time)
+  const cueIndex = clip.index
+  const translation = language() === 'en' ? clip.en : undefined
   const finished = time >= duration
   const playing = !paused && !hidden && !finished
 
@@ -106,28 +115,25 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
     const useSubtitles = () => {
       if (stopped || document.hidden) return
       player.pause()
-      setSilent(true)
+      setSource('text')
     }
     function tick() {
       if (stopped || document.hidden) return
       const now = performance.now()
       const before = clock.current
-      // Only a failed or stalled clip switches to wall time. Both clocks
-      // resume from the last rendered position, never counting time paused.
-      const sample = silent ? before + now - last : player.ended ? clip.end : clip.start + player.currentTime * 1000
+      const sample = source === 'text' ? before + now - last : player.ended ? clip.end : clip.start + player.currentTime * 1000
       if (sample > before) {
-        clock.current = Math.min(sample, silent ? duration : clip.end)
+        clock.current = Math.min(sample, source === 'text' ? duration : clip.end)
         last = now
-      } else if (!silent && now - last > 1600) {
+      } else if (source === 'recording' && now - last > 1600) {
         clock.current = Math.min(before + now - last, duration)
         useSubtitles()
       }
       const ms = clock.current
-      if (ms >= clip.end || Math.floor(ms / 100) !== Math.floor(before / 100)
-        || clip.cues.some(({ atMs }) => before < clip.start + atMs && ms >= clip.start + atMs)) setTime(ms)
+      if (ms >= clip.end || Math.floor(ms / 100) !== Math.floor(before / 100)) setTime(ms)
       if (ms < clip.end) frame = requestAnimationFrame(tick)
     }
-    if (!silent) {
+    if (source === 'recording') {
       player.addEventListener('error', useSubtitles)
       if (player.getAttribute('src') !== clip.audio) player.src = clip.audio
       try { void player.play().catch(useSubtitles) } catch { useSubtitles() }
@@ -139,7 +145,7 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
       player.removeEventListener('error', useSubtitles)
       player.pause()
     }
-  }, [clip, playing, silent])
+  }, [clip, playing, source])
 
   useEffect(() => {
     if (paused || hidden || document.hidden) return
@@ -158,27 +164,28 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
   }, [time, paused, hidden, finished, onQuestion, onDone, onCue, cueIndex])
 
   return <section className="radio guided-radio" aria-label={t('Rozmowa o bilecie', 'Ticket conversation')} data-speaker={clip.speaker}
-    data-playing={playing} data-silent={silent} data-finished={finished}>
+    data-playing={playing} data-silent={source === 'text'} data-source={source} data-finished={finished}>
     <audio ref={audio} preload="none" />
     <div className="radio-duet">
-      <Voice person="fan" name={speakerName('fan')} active={clip.speaker === 'fan'} />
-      <Voice person="guide" name={speakerName('guide')} active={clip.speaker === 'guide'} />
+      <Voice person="guide" name="sHoHop" active={clip.speaker === 'guide'} />
+      <Voice person="leo" name="Leo" active={clip.speaker === 'leo'} />
     </div>
     <div role="status" aria-atomic="true" className="radio-lines">
-      <div key={cue.de} className="captions">
-        <span className="sr-only">{speakerName(clip.speaker)}</span>
-        <Subtitles line={cue} />
+      <div key={clip.id} className="captions">
+        <span className="sr-only">{clip.speaker === 'guide' ? 'sHoHop' : 'Leo'}</span>
+        <p lang="pl">{clip.pl}</p>
+        {translation && <p lang="en">{translation}</p>}
       </div>
     </div>
     <div className="radio-foot">
-      <span>{silent ? t('Napisy', 'Subtitles') : t('DE / PL', 'DE / EN')}</span>
+      <span>{source === 'text' ? t('Napisy', 'Subtitles') : t('PL', 'PL / EN')}</span>
       <span className="radio-progress" role="progressbar" aria-label={t('Postęp rozmowy', 'Conversation progress')} aria-valuenow={Math.round(100 * time / duration)}>
         {clips.map(line => <span key={line.id} style={{ flex: line.durationMs }}>
           <i style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, (time - line.start) / line.durationMs)) + ')' }} />
         </span>)}
       </span>
-      <span className="radio-credit"><a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer"
-        aria-label={t('Głosy syntetyczne ElevenLabs', 'Synthetic voices by ElevenLabs')}>ElevenLabs</a></span>
+      {source === 'recording' && <span className="radio-credit"><a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer"
+        aria-label={t('Głosy syntetyczne ElevenLabs', 'Synthetic voices by ElevenLabs')}>ElevenLabs</a></span>}
     </div>
   </section>
 }

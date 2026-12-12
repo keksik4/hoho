@@ -52,6 +52,8 @@ export async function playShow({ story, root, signal, paused, caption, message, 
     await pointer.type(field, message, type)
     await click('.show-query .action', 'Szukam', 650)
     if (story === 'verify') {
+      await click(show('call'), 'Pytam o zgodę na telefon', 1900)
+      caption('Rozmawiam ze sprzedawcą')
       await click(show('check-seller'), 'Sprawdzam ofertę od Leo', 450)
       // On phones the open timeline may push the verdict below the fold.
       // Bring the decision into view before allowing time to read it.
@@ -61,7 +63,7 @@ export async function playShow({ story, root, signal, paused, caption, message, 
       if (!(amount instanceof HTMLInputElement)) throw new Error('Brakuje pola wyszukiwania.')
       caption('Ustawiam limit ceny')
       await pointer.tap(amount)
-      await pointer.type(amount, '200', budget)
+      await pointer.type(amount, '230', budget)
       await click(show('subscribe'), 'Włączam codzienne monitorowanie', 1750)
     } else {
       if (story === 'buy') await click(show('idea'), 'Przeglądam propozycje dla taty', 2700)

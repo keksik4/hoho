@@ -150,14 +150,30 @@ export function ticketRequest(offer: Offer): RequestBody {
   return { message: 'Sprawdź ofertę', intent: { kind: 'verify', offerId: offer.id, text: offer.text } }
 }
 
+function sameListing(offer: Offer, expected: Offer) {
+  return offer.id === expected.id && offer.ticketId === expected.ticketId && offer.channel === expected.channel
+    && offer.version === expected.version && offer.seller === expected.seller && offer.text === expected.text
+    && offer.priceGrosz === expected.priceGrosz && offer.event === expected.event && offer.day === expected.day
+    && offer.venue === expected.venue && offer.sector === expected.sector && offer.gate === expected.gate
+}
+
+// Only after rejection of SF-204. Check every listing in this zone, including
+// other gates and sellers, and fail closed on a duplicate or stale identity.
+export function soldOutFor(state: Snapshot, offer: Offer): boolean {
+  if (!showTicket(offer, false) || offer.event !== 'Summer Festival' || offer.sector !== 'Strefa koncertowa B'
+    || !offer.day.trim() || !offer.venue.trim()) return false
+  const label = (value: string) => value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('pl')
+  const scope = ['event', 'day', 'sector', 'venue'] as const
+  const [current, another] = state.offers.filter(candidate =>
+    candidate.id === offer.id || candidate.ticketId === offer.ticketId
+    || scope.every(key => label(candidate[key]) === label(offer[key])))
+  return !!current && !another && sameListing(current, offer)
+}
+
 export function ticketDecision(result: Result, expected: Offer) {
   const { offer, decision, evidence } = result
   if (evidence.action !== 'verify' || evidence.decision !== decision || result.proposal || result.receipt || result.catalog
-    || !offer || !showTicket(offer, expected.id === 'verified') || offer.id !== expected.id
-    || offer.ticketId !== expected.ticketId || offer.channel !== expected.channel || offer.version !== expected.version
-    || offer.seller !== expected.seller || offer.text !== expected.text || offer.priceGrosz !== expected.priceGrosz
-    || offer.event !== expected.event || offer.day !== expected.day || offer.venue !== expected.venue
-    || offer.sector !== expected.sector || offer.gate !== expected.gate) return false
+    || !offer || !showTicket(offer, expected.id === 'verified') || !sameListing(offer, expected)) return false
   const checks = result.checks ?? evidence.checks ?? []
   if (offer.id === 'suspect') return decision === 'deny' && evidence.reason === 'UNVERIFIED_SELLER' && evidence.writes === 0
     && checks.some(c => c.source === 'policy' && c.status === 'block')

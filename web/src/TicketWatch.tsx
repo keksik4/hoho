@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { BellRing, CalendarClock, Check, LoaderCircle, MapPin, ShieldCheck, Ticket } from 'lucide-react'
+import { CalendarClock, Check, ChevronRight, LoaderCircle, MapPin, ShieldCheck, Ticket } from 'lucide-react'
 import type { Offer } from '../../shared/shop.ts'
 import { language, t } from './i18n.ts'
 import './ticket-watch.css'
@@ -70,12 +70,13 @@ function WatchArt({ offer, active }: { offer: Offer; active: boolean }) {
       <g className="watch-seal" transform="translate(440 224)">
         {active ? <>
           <circle r="20" fill="#075941"/>
-          <path d="M-9 0L-3 6L10 -7" stroke="white" strokeWidth="4" className="watch-tick" pathLength="1"/>
+          <circle r="14" stroke="white" strokeWidth="2.5"/>
+          <path d="M0 -9V0L6 4" stroke="white" strokeWidth="2.8" className="watch-tick" pathLength="1"/>
         </> : <path d="M-18 0H18M-9 7H9" stroke="#b37c33" strokeWidth="3" />}
       </g>
     </svg>
     <div className="watch-print">
-      <span><Ticket aria-hidden />{t('Ceny biletów', 'Ticket prices')}</span>
+      <span><Ticket aria-hidden />{t('Szukany bilet', 'Ticket search')}</span>
       <strong>{offer.event}</strong>
       <span><MapPin aria-hidden />{offer.venue}</span>
     </div>
@@ -106,11 +107,13 @@ export function TicketWatch({
     <div className="watch-content" key={saved ? 'saved' : consent ? 'consent' : 'setup'}>
       {incomplete ? <h1 id="watch-title" role="alert">{t('Brak potwierdzenia warunków', 'Terms could not be verified')}</h1>
         : saved || consent ? <>
-        {saved && <div className="watch-success" aria-hidden="true"><Check /></div>}
-        <h1 id="watch-title" aria-live="polite">{saved ? t('Monitorowanie włączone', 'Monitoring is on')
-          : t('Potwierdź ustawienia', 'Review your settings')}</h1>
+        <h1 id="watch-title" aria-live="polite">{saved ? t('Czekam na zweryfikowany bilet', 'Waiting for a verified ticket')
+          : t('Gdy pojawi się bilet', 'When a ticket is available')}</h1>
+        <p className="watch-goal">
+          {t('Plan zakupu · 1 zweryfikowany bilet do ', 'Purchase plan · 1 verified ticket up to ')}
+          <strong>{budget} zł</strong>
+        </p>
         <dl className="watch-settings">
-          <div><dt>{t('Maksymalna cena biletu', 'Maximum ticket price')}</dt><dd>{budget} zł</dd></div>
           <div><dt>{t('Sprawdzanie ofert', 'Checking offers')}</dt><dd>{t('Codziennie', 'Daily')}</dd></div>
           {next && <div><dt>{t('Następne sprawdzenie', 'Next check')}</dt>
             <dd><time dateTime={nextCheckAt}>{next}</time></dd></div>}
@@ -118,11 +121,11 @@ export function TicketWatch({
         {!saved && <button type="button" className="show-cta" data-show="authorize"
           disabled={!ready} aria-busy={pending} onClick={() => { if (ready) onConfirm() }}>
           {pending ? <><LoaderCircle className="spinner" aria-hidden />{t('Zapisuję…', 'Saving…')}</>
-            : <><Check aria-hidden />{t('Potwierdź monitorowanie', 'Confirm monitoring')}</>}
+            : <><Check aria-hidden />{t('Potwierdź plan', 'Confirm plan')}</>}
         </button>}
       </> : <>
-        <h1 id="watch-title">{t('Śledzić ceny biletów?', 'Track ticket prices?')}</h1>
-        <p className="watch-frequency"><CalendarClock aria-hidden />{t('Codzienne sprawdzanie ofert', 'Daily checks for new offers')}</p>
+        <h1 id="watch-title">{t('Ustaw limit ceny', 'Set your ticket budget')}</h1>
+        <p className="watch-frequency"><CalendarClock aria-hidden />{t('Codziennie szukam 1 zweryfikowanego biletu', 'Daily checks for one verified ticket')}</p>
         <form className="watch-form" aria-busy={pending} onSubmit={event => {
           event.preventDefault()
           if (ready) onSubscribe()
@@ -130,21 +133,22 @@ export function TicketWatch({
           <label htmlFor="watch-budget">{t('Maksymalna cena biletu', 'Maximum ticket price')}</label>
           <div className="watch-amount">
             <input id="watch-budget" data-show="budget" type="text" inputMode="numeric" autoComplete="off" maxLength={6}
-              value={budget} placeholder="200" readOnly={pending || paused} aria-describedby="watch-currency"
+              value={budget} placeholder="230" readOnly={pending || paused} enterKeyHint="next"
+              aria-invalid={Boolean(budget && !valid)} aria-describedby={budget && !valid ? 'watch-currency watch-range' : 'watch-currency'}
               onChange={event => { if (/^\d{0,6}$/.test(event.target.value)) onBudget(event.target.value) }} />
             <span id="watch-currency">zł</span>
           </div>
-          {budget && !valid && <small role="alert">{t('Wpisz kwotę od 1 do 100 000 zł.', 'Enter 1 to 100,000 zł.')}</small>}
+          {budget && !valid && <small id="watch-range" role="alert">{t('Wpisz kwotę od 1 do 100 000 zł.', 'Enter 1 to 100,000 zł.')}</small>}
           {/* A browser-generated submit event is trusted even after a scripted click.
               GuidedShow intentionally blocks those events during the presentation. */}
           <button type="button" className="show-cta" data-show="subscribe" disabled={!ready}
             onClick={() => { if (ready) onSubscribe() }}>
             {pending ? <><LoaderCircle className="spinner" aria-hidden />{t('Sprawdzam…', 'Checking…')}</>
-              : <><BellRing aria-hidden />{t('Włącz monitorowanie', 'Start monitoring')}</>}
+              : <>{t('Sprawdź plan', 'Review plan')}<ChevronRight aria-hidden /></>}
           </button>
         </form>
       </>}
-      <p className="watch-safe"><ShieldCheck aria-hidden />{t('Bez zakupu i płatności', 'No purchase or payment')}</p>
+      <p className="watch-safe"><ShieldCheck aria-hidden />{t('Teraz nic nie kupujesz i nie płacisz', 'No purchase or payment now')}</p>
     </div>
   </section>
 }

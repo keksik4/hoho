@@ -6,11 +6,11 @@ import './show-ticket-message.css'
 // These are quotations from the recorded conversation. Only the server
 // supplies findings, with their own ranges and explanations, after the check.
 const quotations = [
-  { phrase: '80 Euro', first: 0, last: 0 },
-  { phrase: 'Überweise sofort', first: 1, last: 3 },
-  { phrase: 'direkt an mich', first: 1, last: 3 },
-  { phrase: 'schicke ich dir', first: 4, last: 4 },
-  { phrase: 'Screenshot', first: 5, last: 7 },
+  { phrase: '80 Euro', first: 1, last: 1 },
+  { phrase: 'Überweise sofort', first: 1, last: 1 },
+  { phrase: 'direkt an mich', first: 1, last: 1 },
+  { phrase: 'schicke ich dir', first: 2, last: 2 },
+  { phrase: 'Screenshot', first: 3, last: 5 },
 ]
 
 function readAlong(text: string, cue: number) {

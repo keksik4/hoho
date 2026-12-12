@@ -19,7 +19,7 @@ import { Negotiation } from './Negotiation.tsx'
 import type { NegotiationProgress } from './negotiationState.ts'
 import { Snow } from './Season.tsx'
 import { ShowHeader } from './ShowHeader.tsx'
-import { quoteForGift, replacementPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, ticketDecision, ticketRequest, watchTickets } from './showPlan.ts'
+import { quoteForGift, replacementPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, soldOutFor, ticketDecision, ticketRequest, watchTickets } from './showPlan.ts'
 import { playShow } from './showScript.ts'
 import { ShowCheckout, ShowComplete, ShowIdeas, ShowListing, ShowPhoto, ShowReplacement, ShowSearch, ShowTickets } from './ShowViews.tsx'
 import { Busy, Issue } from './ui.tsx'
@@ -65,7 +65,7 @@ function useIsolatedSession() {
 // Cursor events are scoped to this view. The presenter can always use the toolbar,
 // the inspector and Escape, but cannot accidentally edit or submit a running example.
 function scripted(event: SyntheticEvent) {
-  if (!event.isTrusted || (event.target instanceof Element && event.target.closest('.show-exit,.cast-controls,.ticket-watch,a[href]'))) return
+  if (!event.isTrusted || (event.target instanceof Element && event.target.closest('.show-exit,.cast-controls,.ticket-watch,a[href],.decline-call'))) return
   event.preventDefault()
   event.stopPropagation()
 }
@@ -278,9 +278,10 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
       if (!frozen) { negotiate(true); setCaption('Przygotowuję propozycję') }
     }} />
     if (offer) return <ShowTickets offer={offer} result={result} ready={ticketReady} frozen={frozen} winter={winter}
+      decline={onExit} soldOut={soldOutFor(state, offer)}
       pending={pending || !!phase} checkSeller={() => { if (!phase && !frozen && offer.id === 'suspect') operation.ask(ticketRequest(offer)) }}
       watch={() => {
-        if (!frozen && !phase && ticketReady && offer.id === 'suspect' && result?.decision === 'deny') setWatching(true)
+        if (!frozen && !phase && ticketReady && offer.id === 'suspect' && result?.decision === 'deny' && soldOutFor(state, offer)) setWatching(true)
       }} />
     if (proposal && allowed && item) return <section className="show-product show-review">
       <ShowPhoto item={item} />

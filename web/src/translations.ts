@@ -22,6 +22,8 @@ const messages = new Map<string, string>([
   ['Wpisuję pytanie', 'Typing the request'],
   ['Szukam', 'Searching'],
   ['Sprawdzam ofertę od Leo', 'Checking Leo’s offer'],
+  ['Pytam o zgodę na telefon', 'Asking before calling'],
+  ['Rozmawiam ze sprzedawcą', 'Speaking with the seller'],
   ['Sprawdzam cenę i warunki', 'Checking the price and terms'],
   ['Szukam ofert z drugiej ręki', 'Finding second-hand listings'],
   ['Wybieram kartę podarunkową', 'Choosing a gift card'],

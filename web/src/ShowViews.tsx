@@ -1,17 +1,18 @@
-import { useState } from 'react'
-import { BadgeCheck, Check, ChevronRight, CircleCheck, Gift, Lightbulb, LoaderCircle, LockKeyhole, MapPin, Search, ShieldCheck, ShieldX, Speaker, Star, Ticket, Truck } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { BadgeCheck, BellRing, Check, ChevronRight, CircleCheck, Gift, Lightbulb, LoaderCircle, LockKeyhole, MapPin, Phone, PhoneCall, PhoneOff, Search, ShieldCheck, ShieldX, Speaker, Star, Ticket, Truck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { CatalogItem, Offer, Receipt, Result } from '../../shared/shop.ts'
 import type { Negotiation } from '../../shared/negotiation.ts'
 import { t, serverText } from './i18n.ts'
 import type { ShowResult } from '../../shared/show.ts'
 import { AgentJourney } from './art/AgentJourney.tsx'
+import { Guide } from './art/People.tsx'
 import { FamilyPicker, type GiftPerson } from './FamilyPicker.tsx'
 import { FamilyPortrait } from './FamilyPortrait.tsx'
 import { GlassActionButton } from './glass/controls.tsx'
 import { formatMoney, pln, type Stop } from './logic.ts'
 import { ShowTicketMessage } from './ShowTicketMessage.tsx'
-import { Player } from './Player.tsx'
+import { Leo, Player } from './Player.tsx'
 import { StoreMark } from './StoreMark.tsx'
 import { ReceiptCard } from './Payment.tsx'
 import { ProductPhoto } from './ProductPhoto.tsx'
@@ -142,14 +143,36 @@ export function ShowReplacement({ item, risk, limit, choose }: {
   </section>
 }
 
-export function ShowTickets({ offer, result, frozen, winter, pending, checkSeller, watch, ready }: {
+export function ShowTickets({ offer, result, frozen, winter, pending, checkSeller, watch, ready, soldOut, decline }: {
   offer: Offer; result?: Result; frozen: boolean; winter: boolean; pending: boolean
-  checkSeller: () => void; watch: () => void; ready: boolean
+  checkSeller: () => void; watch: () => void; ready: boolean; soldOut: boolean; decline: () => void
 }) {
+  const [call, setCall] = useState<'asking' | 'dialling' | 'connected'>('asking')
   const [question, setQuestion] = useState(false)
   const [cue, setCue] = useState(-1)
   const [done, setDone] = useState(false)
-  const rejected = ready && result?.decision === 'deny'
+  const rejected = ready && result?.decision === 'deny' && cue >= 5
+  useEffect(() => {
+    if (call !== 'dialling' || frozen) return
+    const timer = window.setTimeout(() => setCall('connected'), 1150)
+    return () => clearTimeout(timer)
+  }, [call, frozen])
+  if (call !== 'connected') return <section className="seller-call" data-call={call}>
+    <div className="show-label"><Ticket />{offer.event} · {serverText(offer.sector)}</div>
+    <div className="call-people" aria-hidden>
+      <svg viewBox="-110 -127 220 204"><Guide /></svg>
+      <span><i /><i />{call === 'asking' ? <Phone /> : <PhoneCall />}<i /><i /></span>
+      <Leo />
+    </div>
+    <h1 aria-live="polite">{call === 'asking' ? t('Zadzwonić do sprzedawcy?', 'Call the seller?') : t('Dzwonię do Leo…', 'Calling Leo…')}</h1>
+    <p>{t('Zapytam Leo, jak przekaże bilet.', 'I’ll ask Leo how he’ll transfer the ticket.')}</p>
+    {call === 'asking' ? <div className="call-choice">
+      <button type="button" className="decline-call" onClick={decline}><PhoneOff />{t('Nie', 'No')}</button>
+      <button type="button" className="show-cta" data-show="call" onClick={() => { if (!frozen) setCall('dialling') }}>
+        <Phone />{t('Tak, zadzwoń', 'Yes, call Leo')}
+      </button>
+    </div> : <span className="call-wave" aria-hidden><i /><i /><i /><i /><i /></span>}
+  </section>
   return <section className="show-tickets">
     <div className="show-ticket" key={offer.id}>
       <div className="show-label"><Ticket />{t('Wiadomość prywatna · Leo', 'Private message · Leo')}</div>
@@ -158,15 +181,18 @@ export function ShowTickets({ offer, result, frozen, winter, pending, checkSelle
       <div className="show-stub"><span>{serverText(offer.sector)}</span><b>{offer.ticketId} · v{offer.version}</b></div>
       <ShowTicketMessage offer={offer} result={result} cue={cue} />
       {rejected && <div className="show-verdict" data-rejected="true" role="status">
-        <strong><ShieldX />{t('Oferta odrzucona', 'Resale offer rejected')}</strong>
-        <p>{t('Ten bilet stracił ważność. Brak innych ofert odsprzedaży.',
-          'This ticket is no longer valid. No other resale offers found.')}</p>
+        <strong><ShieldX />{t('Próba oszustwa · oferta odrzucona', 'Scam detected · offer rejected')}</strong>
+        <p>{t('Leo odmawia transferu. Zrzut pokazuje nieważny bilet.',
+          'Leo refused the transfer. His screenshot shows an invalid ticket.')}</p>
+        {soldOut && <p className="ticket-stock">{t('Strefa B wyprzedana. Brak innych ofert odsprzedaży.',
+          'Zone B is sold out. No other resale offers.')}</p>}
       </div>}
-      {pending ? <Working>{t('Sprawdzam wiadomość i rejestr', 'Checking the message and registry')}</Working>
+      {pending || (result && !rejected) ? <Working>{pending ? t('Sprawdzam wiadomość i rejestr', 'Checking the message and registry')
+        : t('Pytam o oficjalny transfer', 'Asking about an official transfer')}</Working>
         : !result ? <button className="show-cta" data-show="check-seller" type="button" disabled={!question} onClick={checkSeller}>
           {t('Sprawdź ofertę', 'Check offer')}<ShieldCheck />
-        </button> : <button className="show-cta" type="button" data-show="watch" disabled={!done || !rejected} onClick={watch}>
-          {t('Obserwuj nowe oferty', 'Watch for new tickets')}<ChevronRight /></button>}
+        </button> : <button className="show-cta" type="button" data-show="watch" disabled={!done || !rejected || !soldOut} onClick={watch}>
+          <BellRing />{t('Zacznij monitorowanie', 'Start monitoring')}<ChevronRight /></button>}
     </div>
     <div className="support">
       <div className="show-stage"><AgentJourney destination="verify" winter={winter} paused={frozen}

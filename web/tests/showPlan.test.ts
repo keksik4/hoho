@@ -11,7 +11,7 @@ import { guidedStep } from '../src/negotiationState.ts'
 import { guidedHeadphoneQuote } from '../src/presentation.ts'
 import {
   agreedPurchase, findTicket, headphoneConsent, headphoneReceipt, isShowResult, quoteForGift, replacementPurchase, searchRequest, showItem,
-  ticketDecision, ticketRequest, watchTickets,
+  soldOutFor, ticketDecision, ticketRequest, watchTickets,
 } from '../src/showPlan.ts'
 
 const time = '2026-12-12T12:00:00.000Z'
@@ -421,6 +421,36 @@ test('wyszukiwanie biletu rozróżnia SF-204 i SF-205 również przy odwróconej
     ] satisfies Partial<Offer>[]) {
       assert.equal(findTicket({ ...state, offers: [{ ...offer, ...change }] }, offer.event, market), undefined)
     }
+  }
+})
+
+test('wyczerpanie ofert dotyczy tylko tej samej strefy, miejsca, dnia i wydarzenia', () => {
+  assert.ok(soldOutFor(state, structuredClone(suspect)))
+  assert.ok(soldOutFor({ ...state, offers: [suspect, official] }, suspect))
+  assert.equal(soldOutFor(state, official), false)
+  const other: Offer = { ...official, id: 'alternative', ticketId: 'SF-206', sector: suspect.sector, seller: 'max' }
+  for (const extra of [other, { ...other, sector: '  STREFA  koncertowa b ', event: 'summer festival' },
+    { ...other, priceGrosz: 5_000, channel: 'external' as const }]) {
+    assert.equal(soldOutFor({ ...state, offers: [official, extra, suspect] }, suspect), false)
+  }
+  for (const change of [{ event: 'Inny festiwal' }, { day: 'Niedziela' }, { sector: 'VIP' }, { venue: 'Inny park' }]) {
+    assert.ok(soldOutFor({ ...state, offers: [suspect, { ...other, ...change }] }, suspect))
+  }
+})
+
+test('brak SF-204, powielony identyfikator lub zmieniona treść nie są dowodem wyczerpania ofert', () => {
+  for (const offers of [[], [official], [suspect, { ...suspect }],
+    [suspect, { ...official, id: suspect.id }], [suspect, { ...official, ticketId: suspect.ticketId }]]) {
+    assert.equal(soldOutFor({ ...state, offers }, suspect), false)
+  }
+  for (const change of [
+    { ticketId: 'SF-205' }, { id: 'inne' }, { sector: 'VIP' }, { gate: 'Inna' }, { day: 'Niedziela' },
+    { seller: 'max' }, { venue: 'Inna sala' }, { priceGrosz: 8_000 }, { version: 2 }, { text: suspect.text + '!' },
+    { channel: 'market' }, { event: 'Inne wydarzenie' },
+  ] satisfies Partial<Offer>[]) {
+    const changed = { ...suspect, ...change }
+    assert.equal(soldOutFor(state, changed), false)
+    assert.equal(soldOutFor({ ...state, offers: [changed] }, suspect), false)
   }
 })
 

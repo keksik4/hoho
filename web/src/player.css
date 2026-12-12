@@ -135,7 +135,7 @@
   color: #c9ddd2;
   transition: color .22s;
 }
-.radio-voice[data-voice=guide] { --speaker: #adfad7; flex-direction: row-reverse }
+.radio-voice[data-voice=leo] { --speaker: #adfad7; flex-direction: row-reverse }
 .radio-voice[data-active=true] { color: var(--speaker) }
 .radio-face {
   display: grid;
@@ -171,7 +171,10 @@
 .guided-radio .radio-meter i:nth-child(3) { --offset: -.14s }
 .guided-radio .radio-lines { min-height: 86px; display: grid; align-items: center; padding-block: 1px }
 .app[data-example=verify] .guided-radio .captions { font-size: 17px; line-height: 1.24; animation: caption-rise .24s var(--ease) }
-.app[data-example=verify] .guided-radio .captions [lang=de] { font-size: 15px; color: #d2e7d8; margin-bottom: 4px }
+.app[data-example=verify] .guided-radio .captions [lang=pl]:not(:last-child) {
+  font-size: 15px; font-weight: 500; color: #d2e7d8; margin-bottom: 4px;
+}
+.guided-radio .radio-credit { white-space: nowrap }
 .radio-foot { color: #c7dfd1; font-size: 12px; line-height: 1.2; gap: 11px }
 .radio-foot > span:first-child { white-space: nowrap; font-weight: 660 }
 .radio-progress { flex: 1; gap: 4px }
@@ -193,7 +196,7 @@
   .app[data-example=verify] .support .radio.guided-radio { padding: 10px 14px; gap: 6px }
   .radio-face { width: 29px }
   .app[data-example=verify] .guided-radio .captions { font-size: 16px; line-height: 1.2 }
-  .app[data-example=verify] .guided-radio .captions [lang=de] { margin-bottom: 3px }
+  .app[data-example=verify] .guided-radio .captions [lang=pl]:not(:last-child) { margin-bottom: 3px }
   .guided-radio .radio-lines { min-height: 80px }
 }
 @container conversation (max-width: 330px) {
@@ -202,7 +205,7 @@
   .radio-meter { gap: 2px }
   .radio-foot { gap: 8px }
   .app[data-example=verify] .guided-radio .captions { font-size: 15px; line-height: 1.2 }
-  .app[data-example=verify] .guided-radio .captions [lang=de] { font-size: 14px }
+  .app[data-example=verify] .guided-radio .captions [lang=pl]:not(:last-child) { font-size: 14px }
 }
 @container conversation (max-width: 295px) {
   .guided-radio .radio-lines { min-height: 98px }
