@@ -10,6 +10,7 @@ export const categories = {
   smartwatch: 'Smartwatch', tablet: 'Tablet', monitor: 'Monitor', laptop: 'Laptop',
   bike: 'Rower (miejski, górski, szosowy, trekkingowy, gravel, elektryczny lub dla dzieci)',
   shoes: 'Buty sportowe, obuwie do biegania, treningu i koszykówki, sneakersy',
+  toaster: 'Toster do grzanek ze szczelinami na pieczywo',
   pets: 'Akcesorium, przysmak lub zabawka dla psa albo kota', mug: 'Kubek', blanket: 'Koc', boardgame: 'Gra planszowa',
   bottle: 'Termos lub butelka', book: 'Książka',
 } as const;
@@ -111,13 +112,16 @@ export class PriceBook {
 
   // The server issues a short-lived reference to normalized public data. A
   // customer cannot submit a URL, a quote, or their own seller at checkout.
-  remember(title: string, brand: string, offer: CatalogOffer, now = Date.now()): CatalogItem | undefined {
-    if (!title.trim() || title.length > 190 || brand.length > 60 || !liveOffer.safeParse(offer).success) return;
+  remember(title: string, brand: string, input: CatalogOffer | CatalogOffer[], now = Date.now()): CatalogItem | undefined {
+    const offers = Array.isArray(input) ? input : [input];
+    if (!title.trim() || title.length > 190 || brand.length > 60 || !offers.length || offers.length > 7 ||
+        new Set(offers.map(o => o.store)).size !== offers.length ||
+        offers.some(offer => !liveOffer.safeParse(offer).success || offer.condition !== offers[0]?.condition)) return;
     for (const [id, entry] of this.#live) if (entry.expires <= now) this.#live.delete(id);
     if (this.#live.size >= 256) this.#live.delete(this.#live.keys().next().value!);
     const item: CatalogItem = {
       id: 'web-' + randomUUID(), category: 'web', brand: brand.trim() || 'Inne', title: title.trim(),
-      features: [], offers: [structuredClone(offer)],
+      features: [], offers: structuredClone(offers).sort(byOfferPrice),
     };
     this.#live.set(item.id, { item, expires: now + 20 * 60_000 });
     return structuredClone(item);

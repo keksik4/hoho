@@ -77,6 +77,7 @@ export type Inspiration = {
 export type CatalogSearch = {
   total: number;
   limitGrosz?: number;
+  maxDeliveryDays?: number;
   items: CatalogItem[];
   /** Sources actually considered in the local price index. */
   sources?: { store: string; count: number }[];

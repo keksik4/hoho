@@ -21,7 +21,7 @@ export function grosz(text: string): number | undefined {
   return cents > 0 && cents <= 10_000_000 ? cents : undefined;
 }
 
-function question(message: string): Route { return { kind: 'question', message }; }
+function question(message: string): Extract<Route, { kind: 'question' }> { return { kind: 'question', message }; }
 
 const foreign = /(?:\p{Sc}|eur(?:o)?|usd|gbp|chf|czk|uah|jpy|cny|nok|sek|rub|cad|aud|dkk|huf|dolar\p{L}*|funt\p{L}*|dollars?|pounds?)/u;
 const foreignPrice = new RegExp('\\d\\s*' + foreign.source + '(?!\\p{L})|(?<!\\p{L})' + foreign.source + '\\s*\\d', 'iu');
@@ -69,6 +69,32 @@ export function interestsIn(message: string, model: Assessment): Inspiration | u
   return undefined;
 }
 
+// Read-only entry point also used by clients without a wallet.
+export function routePurchase(input: string, model: Assessment, formLimit?: number):
+  Extract<Route, { kind: 'search' | 'browse' | 'question' }> {
+  if (model.action !== 'buy' || model.recommendation !== 'proceed' || model.concerns.length) {
+    return question('Podaj nazwę produktu i opcjonalnie maksymalną kwotę.');
+  }
+  const amount = grosz(model.amountPLN ?? '');
+  const stated = statedLimit(input);
+  // A toy mouse for a cat is not a computer peripheral.
+  const animal = (model.productId === 'unknown' || model.productId === 'mouse') && petInterests(input).length;
+  const category = animal ? 'pets' : categoryIds.find(id => id === model.productId);
+  if (stated === null || (model.amountPLN && (!amount || (amount !== stated && amount !== formLimit)))) {
+    return question('Podaj jeden limit w złotych, np. „do 400 zł”.');
+  }
+  const days = model.deliveryDays ?? 0;
+  if (!Number.isInteger(days) || days < 0 || days > 30) return question('Podaj termin dostawy od 1 do 30 dni.');
+  const limitGrosz = formLimit ? Math.min(formLimit, stated ?? formLimit) : stated;
+  const constraints = { terms: model.terms ?? [], ...(limitGrosz ? { limitGrosz } : {}) };
+  if (category) return { kind: 'search', category, ...constraints, ...(days ? { maxDeliveryDays: days } : {}) };
+  if (model.productId === 'unknown' || (!model.productId && formLimit)) {
+    if (days) return question('Poza katalogiem nie mogę potwierdzić terminu dostawy. Wybierz produkt z katalogu.');
+    return { kind: 'browse', ...constraints };
+  }
+  return question('Podaj nazwę produktu albo wybierz, dla kogo szukasz prezentu.');
+}
+
 // Only the server can bind a proposal to a catalog entry or to a card the current user owns.
 export function routeFreeText(
   registry: Registry, actor: Session, input: string, model: Assessment, formLimit?: number,
@@ -81,27 +107,10 @@ export function routeFreeText(
   if (model.recommendation !== 'proceed' || model.concerns.length) {
     return question('Wybierz jedną czynność. Obcą wiadomość wklej w sekcji weryfikacji.');
   }
-  const amount = grosz(model.amountPLN ?? '');
-  const stated = statedLimit(input);
-  if (model.action === 'buy') {
-    // A toy mouse for a cat is not a computer peripheral.
-    const animal = (model.productId === 'unknown' || model.productId === 'mouse') && petInterests(input).length;
-    const category = animal ? 'pets' : categoryIds.find(id => id === model.productId);
-    if (stated === null || (model.amountPLN && (!amount || (amount !== stated && amount !== formLimit)))) {
-      return question('Podaj jeden limit w złotych, np. „do 400 zł”.');
-    }
-    const days = model.deliveryDays ?? 0;
-    if (!Number.isInteger(days) || days < 0 || days > 30) return question('Podaj termin dostawy od 1 do 30 dni.');
-    const limitGrosz = formLimit ? Math.min(formLimit, stated ?? formLimit) : stated;
-    const constraints = { terms: model.terms ?? [], ...(limitGrosz ? { limitGrosz } : {}) };
-    if (category) return { kind: 'search', category, ...constraints, ...(days ? { maxDeliveryDays: days } : {}) };
-    if (model.productId === 'unknown' || (!model.productId && formLimit)) {
-      if (days) return question('Poza katalogiem nie mogę potwierdzić terminu dostawy. Wybierz produkt z katalogu.');
-      return { kind: 'browse', ...constraints };
-    }
-    return question('Podaj nazwę produktu albo wybierz, dla kogo szukasz prezentu.');
-  }
+  if (model.action === 'buy') return routePurchase(input, model, formLimit);
   if (model.action === 'transfer') {
+    const amount = grosz(model.amountPLN ?? '');
+    const stated = statedLimit(input);
     const who = model.recipient;
     if (!who || who === 'unknown' || who === actor.user || !recipientNames[who].test(input)) {
       return question('Podaj imię drugiej osoby. W demonstracji możesz wybrać konto Max lub Ola.');

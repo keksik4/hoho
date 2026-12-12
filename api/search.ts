@@ -112,6 +112,7 @@ const requirements: Partial<Record<SearchIntent['category'], RegExp[]>> = {
   mug: [/\btermiczn/, /\bceramic|\bceramik/, /\bporcelan/],
   book: [/\bkucharsk|\bkulinarn/, /\bkryminal/, /\bromans/, /\bkomiks/, /\bbiografi/],
   boardgame: [/\bdorosl|\bod 18 lat\b/, /\bkarcian/, /\bkooperacyjn/],
+  toaster: [/\bopiekacz/, /\bgofrownic/, /\b(?:czter|4 (?:tost|krom|szczelin))/, /\brozmraz/, /\bruszt/],
 };
 const custom = [/\bgrawer/, /\bpersonaliz/, /\bna zamowienie\b/];
 
@@ -151,8 +152,22 @@ function shoeFilter(request: string) {
   };
 }
 
+// Model IDs may be written with spaces, a slash or no separators. Match
+// the whole variant when specified, even if the classifier omitted it.
+function toasterFilter(request: string, input: string) {
+  const part = /\b(?:pokryw|czesc|zamiennik|torb|bateri|tack|ruszt|galk|uszczelk)\w* (?:\w+ ){0,3}(?:do|na) (?:toster|philips|hd ?\d)/;
+  if (part.test(request)) return () => false;
+  const maker = /\b(?:bosch|tefal|smeg|russell hobbs|zelmer|braun|beko|breville|kitchenaid|amica|delonghi|severin|raven|vesta)\b/.exec(request)?.[0];
+  // Use the original slash to distinguish HD2581/90 from "HD2581 90 zł".
+  const codes = [...input.matchAll(/\bhd[\s-]*(\d{4})(?:(?:\s*[/-]\s*)?(\d+)|\s+(\d{2})(?!\s*(?:z[łl]|pln|dni)))?\b/gi)]
+    .map(([, model, suffix, spaced]) => 'hd' + model + (suffix || spaced ? ' ' + (suffix ?? spaced) : ''));
+  const watts = /\b(\d{3,4}) ?w\b/.exec(request)?.[1];
+  return (title: string, desc: string) =>
+    (!maker || has(title, maker)) && codes.every(code => has(title, code)) && (!watts || has(desc, watts + ' w'));
+}
+
 // The model may suggest a category and literal keywords. It cannot supply prices, IDs or URLs.
-function predicate(request: string, { category, terms }: SearchIntent) {
+function predicate(request: string, { category, terms }: SearchIntent, input: string) {
   if (outsideCatalog(request)) return () => false;
   const required = [...custom, ...(requirements[category] ?? [])].filter(pattern => pattern.test(request));
   const adultBike = category === 'bike' && /\bdorosl/.test(request);
@@ -160,13 +175,16 @@ function predicate(request: string, { category, terms }: SearchIntent) {
   const mentioned = titles.filter(p => p.category === category && has(request, p.title));
   const named = /\b(?:marki|marka|firmy|producenta) (\w+)/.exec(request)?.[1];
   const shoes = category === 'shoes' ? shoeFilter(request) : undefined;
+  const toaster = category === 'toaster' ? toasterFilter(request, input) : undefined;
   const color = shoes ? [] : colors.filter(word => (' ' + request).includes(' ' + word));
   const types = bikes.filter(pattern => pattern.test(request));
   const needs = petNeeds.filter(pattern => pattern.test(request));
   const noAnc = withoutAnc.test(request);
   const needsAnc = !noAnc && anc.test(request);
   const wireless = /\b(?:bezprzewodow\w*|bluetooth|wireless)\b/.test(request);
-  const keys = terms.map(normalize).filter(term => term && has(request, term) && !brand.includes(term))
+  const keys = terms.map(normalize).filter(term => term && has(request, term))
+    .flatMap(term => toaster ? term.split(' ') : [term])
+    .filter(term => !brand.includes(term))
     .filter(term => category !== 'pets' || !(petInterests(term).length ||
       (!term.includes(' ') && (toy.test(term) || petNeeds.some(type => type.test(term))))))
     .map(compact).filter(Boolean).slice(0, 10);
@@ -179,6 +197,7 @@ function predicate(request: string, { category, terms }: SearchIntent) {
     if (shoes && !shoes(item, title)) return false;
     if (mentioned.length && !mentioned.some(p => has(title, p.title))) return false;
     const desc = normalize([item.title, ...item.features].join(' '));
+    if (toaster && !toaster(title, desc)) return false;
     if (!required.every(pattern => pattern.test(desc))) return false;
     if (adultBike && !/\b(?:dorosl|mesk|damsk)/.test(desc)) return false;
     if (named && !brand.length && !has(normalize(item.brand), named)) return false;
@@ -200,9 +219,18 @@ function predicate(request: string, { category, terms }: SearchIntent) {
   };
 }
 
-function eligible(request: string, stores: Set<string>, options: Options, category: SearchIntent['category']) {
-  const free = category === 'shoes' && /\b(?:(?:darmow|bezplatn)\w* (?:dostaw|wysylk)|(?:wysylka|dostawa) gratis)/.test(request);
-  const delivered = category === 'shoes' && /\b(?:z (?:dostawa|wysylka|przesylka)|wliczajac (?:dostawe|wysylke))\b/.test(request);
+export function requestedDelivery(input: string): 'free' | 'known' | 'any' {
+  const request = normalize(input);
+  if (/\b(?:darmow|bezplatn)\w* (?:dostaw|wysylk|przesylk)/.test(request)
+    || /\b(?:dostaw|wysylk|przesylk)\w* (?:gratis\b|za darmo\b|bezplatn|darmow|w cenie\b|(?:za )?0 (?:zl|pln)\b)/.test(request)
+    || /\bbez (?:oplat\w* za |koszt\w* )(?:wysylk|dostaw|przesylk)/.test(request)) return 'free';
+  if (/\bz (?:wliczona |uwzgledniona )?(?:dostawa|wysylka|przesylka)\b/.test(request)
+    || /\b(?:wliczajac|uwzglednij|dolicz) (?:dostawe|wysylke|przesylke)\b/.test(request)
+    || /\b(?:z (?:potwierdzonym |znanym )?|uwzglednij |dolicz )koszt\w* (?:dostawy|przesylki|wysylki)\b/.test(request)) return 'known';
+  return 'any';
+}
+
+function eligible(request: string, stores: Set<string>, options: Options) {
   const onlyNew = /\b(?:tylko now|wylacznie now|bez uzywan|nie ?uzywan|nie chce uzywan)/.test(request);
   const used = /\b(?:uzywan|used\b|z drugiej reki)/.test(request);
   const renewed = /\b(?:odnowion|refurbished\b)/.test(request);
@@ -212,7 +240,6 @@ function eligible(request: string, stores: Set<string>, options: Options, catego
   return (o: CatalogOffer) => {
     if (options.stores?.length && !options.stores.includes(o.store)) return false;
     if (stores.size && !stores.has(o.store)) return false;
-    if ((free && o.shippingGrosz !== 0) || (delivered && o.shippingGrosz === undefined)) return false;
     if (onlyNew) return o.condition === 'new';
     if (o.condition === 'new') return fresh || optional || (!used && !renewed);
     if (used || renewed) return o.condition === 'used' ? used : renewed;
@@ -233,17 +260,16 @@ export async function search(
   if (category === 'pets' && !targets.length && options.inspiration && !options.inspiration.others?.length) {
     targets.push(...options.inspiration.interests.filter(tag => tag === 'pets' || tag === 'cats'));
   }
-  const matches = predicate(request, intent);
-  const valid = eligible(request, stores, options, category);
-  const counted = new Map<string, number>();
-  const items = market.filter(item => {
-    if (item.category !== category || (targets.length && !targets.includes(petFor(item)))) return false;
-    for (const offer of item.offers.filter(valid)) counted.set(offer.store, (counted.get(offer.store) ?? 0) + 1);
-    return matches(item) && item.offers.some(valid);
-  });
-  const rank = () => items.map(item => {
-    const offers = book.offers(item).filter(valid);
-    return { ...item, id: selection(item, offers), offers };
+  const matches = predicate(request, intent, input);
+  const valid = eligible(request, stores, options);
+  const delivery = requestedDelivery(request);
+  const ships = (offer: CatalogOffer) => delivery === 'any' ||
+    (delivery === 'free' ? offer.shippingGrosz === 0 : offer.shippingGrosz !== undefined);
+  const items = market.filter(item => item.category === category
+    && (!targets.length || targets.includes(petFor(item))) && matches(item));
+  const rank = () => items.flatMap(item => {
+    const offers = book.offers(item).filter(valid).filter(ships);
+    return offers.length ? [{ ...item, id: selection(item, offers), offers }] : [];
   }).sort((a, b) => byOfferPrice(a.offers[0]!, b.offers[0]!) || a.title.localeCompare(b.title, 'pl'));
 
   let ranked = rank();
@@ -258,6 +284,11 @@ export async function search(
       if (readings) refreshed = book.observe(candidates, readings);
       ranked = rank();
     }
+  }
+  // Count matching offers after refreshing, before applying the budget or display cap.
+  const counted = new Map<string, number>();
+  for (const { offers } of ranked) {
+    for (const { store } of offers) counted.set(store, (counted.get(store) ?? 0) + 1);
   }
   // Keep the remaining stores for comparison. Checkout independently checks the selected total.
   const inBudget = ranked.filter(p => limitGrosz === undefined || total(p.offers[0]!) <= limitGrosz);
@@ -280,15 +311,22 @@ export async function search(
     const delta = total(shown[0]!.offers.at(-1)!) - total(best);
     if (delta > 0) signals.push('Różnica między najtańszą i najdroższą ofertą tego modelu wynosi ' + money(delta) + '.');
   }
+  let noMatch = 'Brak pasujących ofert. Sprawdź nazwę modelu lub zmień wybrane sklepy i stan produktu.';
+  if (!nearest && delivery !== 'any' && items.some(item => book.offers(item).some(valid))) {
+    noMatch = delivery === 'free'
+      ? 'Brak ofert z potwierdzoną darmową dostawą. Zmień sklep lub dopuść płatną wysyłkę.'
+      : 'Brakuje potwierdzonego kosztu wysyłki. Sprawdź inny sklep lub zapytaj o samą cenę produktu.';
+  }
   const explanation = best
     ? (unknown ? 'Oferta w ' : 'Najtaniej w ') + best.store + ' · ' + amount(best) + '. Wybierz model, aby sprawdzić szczegóły.'
     : nearest && limitGrosz !== undefined
       ? ranked[0]!.title + ' w ' + nearest.store + ' kosztuje ' + amount(nearest) +
         '. To o ' + money(total(nearest) - limitGrosz) + ' ponad limit. Zmień limit lub filtry.'
-      : 'Brak pasujących ofert. Sprawdź nazwę modelu lub zmień wybrane sklepy i stan produktu.';
+      : noMatch;
   return {
     decision: 'review', writes: 0, reason, explanation, signals,
-    catalog: { total: inBudget.length, items: shown, sources, ...(limitGrosz ? { limitGrosz } : {}) },
+    catalog: { total: inBudget.length, items: shown, sources, ...(limitGrosz ? { limitGrosz } : {}),
+      ...(maxDeliveryDays ? { maxDeliveryDays } : {}) },
     checks: [
       check('registry', 'Kategoria', targets.length === 1
         ? (targets[0] === 'cats' ? 'Dla kota' : 'Dla psa') : categories[category], 'pass'),

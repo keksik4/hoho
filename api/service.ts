@@ -6,7 +6,8 @@ import { specificRequest, type Discover } from './discovery.ts';
 import { explicitConsent, prepare, resolveProposal, repriceProposal, type Consent } from './operations.ts';
 import { Registry, type Session, type Visibility, isOwner } from './repository.ts';
 import { interestsIn, routeFreeText } from './routing.ts';
-import { search, storeConflict, storeScope, type Match } from './search.ts';
+import { requestedDelivery, search, storeConflict, storeScope, type Match } from './search.ts';
+import { christmasRequest } from '../shared/holiday.ts';
 import { enrichMatch } from './recommendation.ts';
 import { ideas } from './ideas.ts';
 import type { Refresh } from './public-prices.ts';
@@ -18,6 +19,7 @@ import { isLiveId } from './market.ts';
 import { productQuery, type WebFinder } from './web-search.ts';
 import type { PublicSearch } from './hosted-search.ts';
 import { findEvents } from './events.ts';
+import { compareBeforePayment, compareElsewhere } from './comparison.ts';
 
 export type Safeguards = { visible: Visibility; checkOwnership: VerifyOwnership; consent: Consent };
 export const protections: Readonly<Safeguards> = Object.freeze({
@@ -71,6 +73,10 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
 function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, guards: Safeguards,
   refresh?: Refresh, discover?: Discover, webFinder?: WebFinder, events?: PublicSearch) {
   const activeInspirations = new Map<string, number>();
+  const recent = new Map<string, {
+    selected: Set<string>; stores: string[] | undefined; expires: number;
+    delivery: ReturnType<typeof requestedDelivery>; days?: number; budget?: number;
+  }>();
   function audited(actor: Session, action: string, outcome: Outcome): Result {
     const { reason, writes, ...result } = outcome;
     const evidence = registry.record(actor, {
@@ -137,14 +143,27 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
         // One explicit product name is sufficient. Ranking and settlement are separate requests.
         let onlineNotice: string | undefined;
         let references: Reference[] = [];
+        let supplement: Awaited<ReturnType<typeof compareElsewhere>> | undefined;
+        const last = recent.get(actor.digest);
+        const previous = intent.kind === 'buy' && last?.selected.has(intent.productId) && last.expires > Date.now()
+          ? last : undefined;
+        if (previous && webFinder && intent.kind === 'buy' && assessment.action === 'buy' &&
+            assessment.recommendation === 'proceed' && !assessment.concerns.length) {
+          const item = registry.prices.find(intent.productId);
+          if (item?.offers.length === 1 && (!previous.stores?.length || previous.stores.length > 1)) {
+            run.step('registry', 'Porównanie wariantu', 'Szukam tego modelu w innych sklepach', 'active');
+            supplement = await compareElsewhere(item, webFinder, previous.stores, signal, previous.delivery);
+          }
+        }
         if (webFinder && !readOnly && options && scope && !scope.conflict &&
-            (intent.kind === 'browse' || (intent.kind === 'search' && ranking?.reason === 'NO_MATCH'))) {
+            (intent.kind === 'browse' || (intent.kind === 'search' && !intent.maxDeliveryDays && ranking?.reason === 'NO_MATCH'))) {
           const query = productQuery(input.message, assessment);
           if (query && !signal?.aborted) {
             registry.assertCurrent(actor, revision);
             run.step('registry', 'Wyszukiwanie w sieci', 'Sprawdzam strony produktów', 'active');
             try {
-              const online = await webFinder(query, registry.prices, { stores: scope.stores, limitGrosz: intent.limitGrosz, signal });
+              const online = await webFinder(query, registry.prices, { stores: scope.stores, limitGrosz: intent.limitGrosz,
+                delivery: requestedDelivery(input.message), signal });
               if (online) ranking = online;
               else onlineNotice = 'Nie udało się potwierdzić produktu i ceny w sklepach. Podaj model lub zmień filtry.';
             } catch (error) {
@@ -153,7 +172,8 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
             if (onlineNotice) run.step('registry', 'Wynik wyszukiwania', onlineNotice, 'warn');
           }
         }
-        if (!ranking && !signal?.aborted && intent.kind === 'browse' && scope && !scope.conflict && discover && ordinaryRequest(input.message, assessment)) {
+        if (!ranking && !signal?.aborted && intent.kind === 'browse' && scope && !scope.conflict && discover &&
+            requestedDelivery(input.message) === 'any' && ordinaryRequest(input.message, assessment)) {
           const { limitGrosz, terms } = intent;
           const { stores } = scope;
           const found = await discover(input.message, { stores, limitGrosz, terms }).catch(() => []);
@@ -178,7 +198,7 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
             if (!ranking) throw new ClientError(400, 'Sprawdź nazwę produktu i spróbuj ponownie.');
             if (onlineNotice) ranking = { ...ranking, signals: [...ranking.signals, onlineNotice] };
             return audited(actor, 'assist', enrichMatch(ranking, registry.prices, registry.snapshot(actor).wallet.items,
-              options?.occasion === 'christmas' && actor.user === 'max'));
+              options?.occasion === 'christmas' && actor.user === 'max' && input.message.trim() === christmasRequest));
           }
           if (intent.kind === 'question') {
             const cancel = assessment.action === 'cancel';
@@ -189,7 +209,17 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
             });
           }
           if (intent.kind !== 'verify') {
-            return audited(actor, intent.kind, prepare(registry, actor, intent, assessment, guards.consent));
+            // A card picked from the results cannot silently relax the original budget or delivery deadline.
+            const purchase = intent.kind === 'buy' && previous ? {
+              ...intent, limitGrosz: Math.min(intent.limitGrosz, previous.budget ?? intent.limitGrosz),
+              ...(previous.days ? { maxDeliveryDays: Math.min(intent.maxDeliveryDays ?? previous.days, previous.days) } : {}),
+            } : intent;
+            const outcome = prepare(registry, actor, purchase, assessment, guards.consent);
+            if (outcome.product?.referenceId && outcome.proposal?.deal) {
+              outcome.checks = [...compareBeforePayment(outcome.product, outcome.proposal.deal, supplement),
+                ...outcome.checks ?? []];
+            }
+            return audited(actor, intent.kind, outcome);
           }
           const listing = listings().find(item => item.id === intent.offerId);
           if (!listing && input.intent.kind === 'assist') {
@@ -200,6 +230,15 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
           const writes = verdict.decision === 'allow' && listing ? registry.endorse(actor, listing) : 0;
           return audited(actor, 'verify', { ...verdict, writes });
         });
+        if (!readOnly && options && answer.catalog && scope && !scope.conflict) {
+          for (const [k, item] of recent) if (item.expires <= Date.now()) recent.delete(k);
+          if (recent.size >= 128) recent.delete(recent.keys().next().value!);
+          recent.set(actor.digest, { selected: new Set(answer.catalog.items.map(item => item.id)),
+            delivery: requestedDelivery(input.message),
+            ...(answer.catalog.limitGrosz ? { budget: answer.catalog.limitGrosz } : {}),
+            ...(answer.catalog.maxDeliveryDays ? { days: answer.catalog.maxDeliveryDays } : {}),
+            stores: scope.stores, expires: Date.now() + 20 * 60_000 });
+        }
         run.finish(answer);
         return answer;
       } catch (error) {
