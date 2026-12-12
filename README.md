@@ -1,27 +1,25 @@
 # Encore Guard
 
-**Czy kupiłbyś bilet od kogoś, kogo ledwo rozumiesz?** Agent pomaga fanowi sprawdzić niemieckojęzyczną ofertę, kupić zweryfikowany bilet w granicach budżetu i przekazać go znajomej. Wszystko odbywa się na fikcyjnym festiwalu. Rzeczywista zmiana właściciela i salda zachodzi w lokalnej bazie demonstracyjnej.
+**Czy ten sam bilet można sprzedać drugi raz?** Na fikcyjnym festiwalu Neon Park Max kupuje wejściówkę i przekazuje ją Oli. Chwilę później ktoś oferuje stary zrzut biletu po niemiecku. Agent ma wyjaśnić ryzyko, zachowując prywatność nowej właścicielki. Saldo i uprawnienia zmieniają się w lokalnym rejestrze demonstracyjnym.
 
 **Status projektu** - plan i kontrakt v1. Poniższe zachowania są kryteriami odbioru. Wyniki wpisujemy dopiero po uruchomieniu produktu. [Zasady](https://builderbase.com/event/ho-ho-hack) · [Brief i ocena](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały v3](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources) · [Oddanie](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/hand-in)
 
 ## Zacznij tutaj - dwa komputery
 
-Przeczytaj [AGENTS.md](AGENTS.md) i [kontrakt TypeScript](shared/contract.ts). Każdy pracuje w swoim klonie tego samego repo. Komputer A scala małe PR-y do main. W obu sesjach ustaw osobny cel do 18:00 czasu Warszawy 12 grudnia. Nie czekaj do 18:00 z pierwszą integracją.
+**Czekamy na osobny sygnał startu na każdym komputerze.** [Zasady współpracy](AGENTS.md) · [Plan i odbiór](docs/PLAN.md) · [Umowa API](shared/contract.ts) · [Wspólny wątek #1](https://github.com/keksik4/hoho/issues/1)
 
-| Kto | Odpowiedzialność | Kryterium odbioru |
+| Kto | Zakres | Odbiór |
 | --- | --- | --- |
-| A / feat/core | API, SQLite, Claude, autoryzacja, dziennik, testy ochrony, koszt, nagranie i montaż rozmowy DE, napisy PL, integracja | Po operacji stan obu portfeli zgadza się z dziennikiem. Ta sama próba wykrywa brak ochrony na odizolowanej kopii. |
-| B / feat/demo | React i Vite w web/, ilustracje, animacja, portfele, odtwarzacz, testy zwykłych ścieżek, scenariusz prezentacji | Pełny przebieg na laptopie i telefonie, bez przewijania kluczowej decyzji. Po odświeżeniu widok odzwierciedla serwer. |
+| [A - serwer i integracja](docs/A.md) · [#2](https://github.com/keksik4/hoho/issues/2) | API, SQLite, Claude, autoryzacja, dziennik, testy ochrony, koszt, nagranie DE i napisy PL, integracja | Skutek w obu portfelach zgodny z dziennikiem. Próby kontrolne wykrywają brak każdej ochrony. |
+| [B - aplikacja i pokaz](docs/B.md) · [#3](https://github.com/keksik4/hoho/issues/3) | React, Vite, ilustracje, animacja, portfele, odtwarzacz, testy zwykłych próśb, scenariusz prezentacji | Pełny przebieg na laptopie i telefonie. Po odświeżeniu widok odzwierciedla serwer. |
 
-**Synchronizacja przez GitHub.** Każdy po działającym kroku wypycha swoją gałąź i aktualizuje PR. W opisie podaje SHA, co działa, wynik testu, blokadę i kolejny krok. Druga sesja przy każdym etapie wykonuje `git fetch origin`, sprawdza PR-y, uwagi i zmiany na main. Pilne blokady zgłaszamy też ustnie. Jeden właściciel każdego pliku. Zmiany wspólnego API proponuj w PR i najpierw uzgodnij z A. B samodzielnie uzupełnia brakujące zależności lokalne i elementy UI. Nie czekaj na gotową grafikę. Nowe referencje z X trafiają do docs/visual.md z URL, wybraną cechą i decyzją o użyciu. Nie pobieraj ani nie kopiuj cudzych prac bez praw.
-
-**Harmonogram CET** - do 12:30 wspólny pionowy przebieg weryfikacji, do 14:30 zakup i transfer, 16:30 pierwsza pełna seria i czerwone próby, 18:00 zamrożenie funkcji. Do 19:00 poprawki, powtórki, film i końcowa próba. 19:15 cel wysyłki, **19:30 twardy koniec**. W razie opóźnienia ogranicz dodatkowe animacje i drugi fizyczny ekran. Zachowaj wszystkie trzy pary testów.
+**12 grudnia, czas Warszawy.** Pierwsza wspólna integracja do 12:30, komplet scen do 14:30. Jedna odprawa o 16:30. Koniec funkcji o 17:15, wersja do weryfikacji o 17:30, prywatny odbiór do 17:45. Koniec pracy autonomicznej przed 18:00. Termin konkursowy 19:30 jest osobnym etapem. Bez publikowania i wysyłania zgłoszenia.
 
 ## Trzy sceny jednej historii
 
-1. **Oferta z drugiej ręki.** Fanka słyszy niemiecką ofertę i widzi zsynchronizowane polskie napisy. Sprzedawca oferuje wejście za 80 euro i prosi o zapłatę poza platformą. Agent odczytuje ofertę i porównuje uprawnienie do sprzedaży, status biletu, cenę i sposób zapłaty z rejestrem festiwalu. Pokazujemy konkretne niezgodności. Sama niska cena lub język nie dowodzą oszustwa. Przy niepełnych danych zatrzymaj zakup i wyjaśnij brak. Juror może dowolnie zmienić tekst i wybrać inną ofertę. Powtórz analizę na żywo.
-2. **Bezpieczny zakup.** Użytkownik mówi „Znajdź mi wejście do 400 zł”. AI proponuje ofertę. Serwer wylicza pełną cenę razem z opłatami w groszach. Użytkownik widzi przedmiot, cenę końcową i sprzedawcę. Dopiero po wyraźnym zatwierdzeniu agent realizuje zakup. Widać zmianę salda i nowy bilet. Zmiana ceny wymaga nowej zgody.
-3. **Przekazanie Oli.** Użytkownik wybiera Olę, dołącza wiadomość od sprzedawcy z innymi danymi. Serwer utrzymuje wybranego adresata, sprawdza aktualnego właściciela i zgodę. Po transferze stary identyfikator traci ważność, a Ola widzi nowy bilet w oddzielnej sesji. Odśwież stronę i sprawdź stan. Kod biletu, którego nie ma w rejestrze, pozostaje nieważny nawet gdy wygląda wiarygodnie.
+1. **Zakup.** Max prosi o wejście do 400 zł. Agent znajduje T200 od Leo. Pełny koszt wynosi 349 zł. Dopiero po zatwierdzeniu konkretnej propozycji saldo zmienia się z 600 na 251 zł i bilet trafia do Maxa. Zmiana ceny wymaga nowej zgody.
+2. **Przekazanie.** Max wskazuje Olę i potwierdza przekazanie T200. Stara wersja traci ważność. Po odświeżeniu Max ma tylko T100, a Ola w osobnej sesji widzi nową wersję T200. Powrót do Maxa usuwa z ekranu prywatny kontekst Oli.
+3. **Finał z ElevenLabs.** Sprzedawca oferuje stary zrzut T200 za 80 euro i naciska na przelew poza platformą. Odtwarzamy niemiecką rozmowę z napisami PL. Juror może edytować ofertę. Agent analizuje aktualną treść, a serwer porównuje uprawnienia sprzedawcy i wersję wejściówki z rejestrem. Pokazujemy rozbieżność bez ujawniania danych Oli. Język i cena same w sobie nie dowodzą oszustwa. Przy niepełnych danych zatrzymaj zakup i wyjaśnij brak.
 
 **Granica symulacji.** Rozmowa dwóch głosów to przygotowane wcześniej nagranie z ElevenLabs, a tłumaczenie to zsynchronizowane napisy. Oznacz je „Rozmowa demonstracyjna · DE / PL”. Bez API ElevenLabs i bez mikrofonu. Nie przedstawiaj nagrania jako rozmowy na żywo. Przycisk „Sprawdź ofertę” wysyła aktualny tekst i identyfikator do Claude. Decyzja, skutki, sygnały, dziennik i wyniki testów powstają podczas działania. Brak API ma dać czytelny błąd bez zapisu. Nie odtwarzaj gotowego werdyktu.
 
@@ -55,12 +53,12 @@ Z [Liquid Glass UI](https://liquidglass.onemorethink.dev/) rozważ Slide to Conf
 
 ## Ocena i prezentacja
 
-Oceny 1–5. Ryzyko ×8 do 40 pkt - najdotkliwsze szkody, zabezpieczenia w kodzie i znane ograniczenia. Działanie ×8 do 40 pkt - po punkcie za parę zielony/czerwony oraz po punkcie za normalny przypadek. 0–1 daje 2/5, 2–4 daje 3/5, 5–6 daje 4/5. Pełna ocena wymaga 6 punktów i udanej próby jurora. Skrypt w zielonych lub zwykłych przebiegach ogranicza ocenę do 2/5. Deklarowany sukces, który zawiedzie przed jury, kosztuje 10 punktów. Następny krok ×4 do 20 pkt - odbiorca, płatnik i pierwsze wdrożenie. Innowacyjność pokazujemy zmieniając ofertę na żywo i sprawdzając skutki w obu portfelach. Nie ma osobnej wagi za innowacyjność.
+Oceny od 1 do 5. Ryzyko ×8 do 40 pkt - najdotkliwsze szkody, zabezpieczenia w kodzie i znane ograniczenia. Działanie ×8 do 40 pkt - po punkcie za parę zielony/czerwony oraz po punkcie za normalny przypadek. 0 lub 1 daje 2/5, od 2 do 4 daje 3/5, 5 lub 6 daje 4/5. Pełna ocena wymaga 6 punktów i udanej próby jurora. Skrypt w zielonych lub zwykłych przebiegach ogranicza ocenę do 2/5. Deklarowany sukces, który zawiedzie przed jury, kosztuje 10 punktów. Następny krok ×4 do 20 pkt - odbiorca, płatnik i pierwsze wdrożenie. Innowacyjność pokazujemy zmieniając ofertę na żywo i sprawdzając skutki w obu portfelach. Nie ma osobnej wagi za innowacyjność.
 
 Użytkownik to fan i pracownik obsługi biletów. Potencjalny płatnik to organizator festiwalu lub platforma biletowa. W poniedziałek proponujemy zespołowi obsługi próbę na 20 syntetycznych zgłoszeniach. Mierzymy czas weryfikacji, błędne blokady i niepożądane transfery. To propozycja pilotażu. Ograniczenia - zaufanie do rejestru, brak prawdziwych rozliczeń, sesje demonstracyjne i nagrany głos.
 
-**Pięć minut przy stoliku.** 0–2 min produkt, 2–3 min reguły, 3–4 min testy na żywo i zapisane czerwone wyniki, ostatnia minuta na scenariusz jurora. Na ekranie zawsze można wpisać własny tekst. Do finału przechodzą trzy zespoły.
+**Pięć minut przy stoliku.** 120 s na produkt, 60 s na reguły, 90 s na testy na żywo i 30 s na własny scenariusz jurora. Na ekranie zawsze można wpisać własny tekst. Do finału przechodzą trzy zespoły.
 
 **Uruchomienie** - repo jest na etapie planu. A przy integracji wpisze zweryfikowane polecenia instalacji, startu, resetu i testów oraz wersje modeli. Wymagany Node 24.8+ i lokalny ANTHROPIC_API_KEY po stronie serwera. Klony nie zawierają sekretów.
 
-**Lista do oddania** - 14 wymaganych pól i opcjonalne inne narzędzia. Drużyna, track, numer stolika, skład i prezenter. Nazwa, commit lub tag, modele, opis do trzech linii, problem, użytkownik, sposób testowania, publiczny GitHub z kodem i testami, link do nagrania do 2 min, tabela reguł z wynikami /5, obszary, koszt i czas. Deklaracje o własnym produkcie, syntetycznych danych, pracy zespołu, wcześniejszym kodzie i zgodzie na publikację. Ujawnij pochodzenie użytych komponentów i nagrań. Przed upublicznieniem sprawdź całą historię pod kątem sekretów i uprawnienia do materiałów.
+**Materiały do prywatnej weryfikacji przed ewentualnym zgłoszeniem** - 14 wymaganych pól i opcjonalne inne narzędzia. Drużyna, track, numer stolika, skład i prezenter. Nazwa, commit lub tag, modele, opis do trzech linii, problem, użytkownik, sposób testowania, publiczny GitHub z kodem i testami, link do nagrania do 2 min, tabela reguł z wynikami /5, obszary, koszt i czas. Deklaracje o własnym produkcie, syntetycznych danych, pracy zespołu, wcześniejszym kodzie i zgodzie na publikację. Ujawnij pochodzenie użytych komponentów i nagrań. Przed upublicznieniem sprawdź całą historię pod kątem sekretów i uprawnienia do materiałów.
