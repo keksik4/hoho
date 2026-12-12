@@ -210,7 +210,7 @@ a.catalog-store:hover { text-decoration-color: currentColor }
   box-shadow: 0 1px 3px #16234209;
 }
 .catalog-page[aria-disabled=true] { opacity: .48; cursor: default }
-.catalog-page[aria-disabled=false]:hover { color: var(--blue); transform: translateY(-2px); background: #eef2ff }
+.catalog-page[aria-disabled=false]:hover { color: var(--blue); background: #eef2ff }
 .catalog-sources { min-height: 36px; border-radius: 8px; font-size: 14px; padding: 0 6px; color: var(--blue) }
 .catalog-sources:hover { background: #eef2ff }
 .catalog-counts { color: var(--ink); margin: 20px 0 0; font-size: 16px; font-weight: 490 }

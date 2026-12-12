@@ -83,12 +83,14 @@
   border-radius: 14px; color: inherit; text-decoration: none; padding: 8px 14px;
   min-height: 54px; position: relative; font-weight: 520; transition: background .25s, transform .32s var(--spring);
 }
-.ticket-row::before { content: ''; position: absolute; top: -5px; inset-inline: 14px; border-top: 1px solid var(--line-faint) }
+.ticket-row::before { content: ''; position: absolute; top: -5px; inset-inline: 14px; border-top: 1px solid var(--line-faint); pointer-events: none }
 .ticket-row:first-of-type::before { display: none }
 .ticket-row:nth-child(3) { animation-delay: .055s }
 .ticket-row:nth-child(4) { animation-delay: .11s }
 .ticket-row:nth-child(n+5) { animation-delay: .16s }
-.ticket-row:is(:hover,:focus-visible) { background: white; transform: translateY(-2px); color: var(--wine) }
+.ticket-row:is(:hover,:focus-visible) { background: white; color: var(--wine) }
+.ticket-row .lucide-chevron-right { transition: transform .24s var(--ease) }
+.ticket-row:is(:hover,:focus-visible) .lucide-chevron-right { transform: translateX(3px) }
 .ticket-row > svg { width: 21px; height: 21px; flex: none; color: var(--body) }
 .ticket-row > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere }
 .ticket-row b { font-size: 17px; font-weight: 670; line-height: 1.15 }

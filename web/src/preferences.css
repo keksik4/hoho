@@ -26,7 +26,7 @@ dialog.preferences {
   position: relative; flex-direction: column; min-height: 80px; gap: 7px;
   color: #3b4964; background: #f6f8fc; font-size: 15px; font-weight: 560;
 }
-.pref-choices button:hover { transform: translateY(-2px); background: #edf2ff }
+.pref-choices button:hover { background: #edf2ff }
 .pref-choices button[aria-pressed=true] { background: #e3ecff; color: #2341b7 }
 .preferences[data-season=classic] .categories button[aria-pressed=true] { box-shadow: inset 0 0 0 1px #4664ca }
 .pref-choices button > svg { width: 23px; height: 23px; stroke-width: 1.8 }
@@ -44,7 +44,7 @@ dialog.preferences {
   border-radius: 13px; padding: 11px 15px; background: var(--blue); color: white; min-height: 47px; font-weight: 620;
 }
 .pref-save svg { transition: transform .32s var(--ease) }
-.pref-save:hover { background: #2141c5; transform: translateY(-2px) }
+.pref-save:hover { background: #2141c5 }
 .pref-save:hover svg { transform: translateX(4px) }
 @media (max-width: 760px) {
   dialog.preferences { width: min(94vw, 500px); border-radius: 20px }
@@ -194,7 +194,7 @@ dialog.preferences[data-season=winter][open] {
     flex-direction: column; border-radius: 13px; letter-spacing: -.025em;
   }
 
-  .pref-choices button:hover { transform: translateY(-2px); background: #f8efe6 }
+  .pref-choices button:hover { background: #f8efe6 }
 
   .pref-choices button[aria-pressed=true] {
     background: #e3f2e8; color: var(--pine);

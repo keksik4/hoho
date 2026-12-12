@@ -121,7 +121,7 @@
   gap: 8px;
 }
 .neg-action svg { width: 17px; height: 17px; transition: transform .32s var(--spring) }
-.neg-action:hover:enabled { background: color-mix(in srgb, var(--neg-accent) 86%, #270a12); transform: translateY(-1px) }
+.neg-action:hover:enabled { background: color-mix(in srgb, var(--neg-accent) 86%, #270a12) }
 .neg-draft .neg-action:hover:enabled svg { transform: translateX(2px) rotate(5deg) }
 .neg-finish { padding: 13px 15px; background: var(--neg-tint); border-radius: 18px; animation: neg-arrive .45s .14s var(--ease) backwards }
 .neg-finish strong { color: var(--neg-green); font: 720 22px/1.2 var(--display); letter-spacing: -.025em }

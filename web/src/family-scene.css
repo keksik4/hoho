@@ -83,6 +83,7 @@
 .family-cell:is(:hover,:focus-within,[data-lit=true]) .family-actor::before,
 .family-cell .family-actor:is(:hover,:focus-visible,[aria-pressed=true]):enabled::after { opacity:1 }
 .family-face {
+  pointer-events:none;
   position:relative; width:calc(var(--size) * var(--unit)); aspect-ratio:156/230; flex:none; transform-origin:50% 98%;
   filter:brightness(.73) saturate(.79);
   transition:filter .25s ease, transform .34s cubic-bezier(.22,.74,.28,1);
@@ -123,8 +124,9 @@
 .family-hint {
   position:absolute; left:50%; translate:-50% 0; bottom:100%; width:max-content; max-width:258px;
   padding-bottom:16px; display:flex; align-items:center; transform-origin:50% 100%;
-  animation:family-rise .2s ease-out backwards;
+  animation:family-hint-in .2s ease-out backwards;
 }
+@keyframes family-hint-in { from { opacity:0; transform:translateY(-5px) scale(.93) } }
 .family-hint::before,.family-hint::after {
   content:""; position:absolute; z-index:-1; border-radius:15px; inset:0 0 16px;
   background:#fff; box-shadow:0 12px 30px #120e0b33;

@@ -74,7 +74,7 @@
 .who-picker .family-plus { margin: 0; min-height: 43px; padding: 5px 10px; background: #edf2ff; transition: background .22s, transform .38s var(--spring) }
 .who-picker[data-selected=false] .family-plus { padding-left: 82px }
 .who-picker[data-selected=false] .family-plus::before { content: 'Dla kogo?'; font-weight: 660; font-size: 15px; padding: 0 8px 0 4px }
-.who-picker .family-plus:hover { transform: translateY(-2px); background: #e4ecff }
+.who-picker .family-plus:hover { background: #e4ecff }
 .who-avatars { position: absolute; left: 9px; pointer-events: none; isolation: isolate; z-index: 1 }
 .who-avatars > span { display: block; width: 31px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px #fff; transition: transform .38s var(--spring) }
 .who-avatars > span + span { margin-left: -10px }
@@ -95,8 +95,9 @@
   display: flex; flex-direction: row; min-width: 0; background: none; flex: 0 1 auto; color: var(--body);
   padding: 5px 8px; border: 0; font-size: 15px; gap: 8px; font-weight: 580;
 }
-.app .prompt .catalog-item:hover { transform: translateY(-3px); color: var(--blue) }
-.app .prompt .catalog-item svg { width: 20px; height: 20px; stroke-width: 1.7; color: var(--blue) }
+.app .prompt .catalog-item:hover { color: var(--blue) }
+.app .prompt .catalog-item svg { width: 20px; height: 20px; stroke-width: 1.7; color: var(--blue); transition: transform .3s var(--spring) }
+.app .prompt .catalog-item:hover svg { transform: translateY(-3px) }
 @container (max-width: 625px) {
   .app .prompt .catalog-item { flex-direction: column; font-size: 13px; padding: 2px 3px; gap: 4px }
 }

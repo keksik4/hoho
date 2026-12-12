@@ -75,7 +75,7 @@ dialog.family-dialog {
   transition:transform .23s, box-shadow .25s, background .25s;
 }
 .family-dialog .family-primary { color:var(--on-accent); background:var(--accent) }
-.family-dialog .family-primary:hover:enabled { transform:translateY(-2px); box-shadow:0 4px 14px #0002 }
+.family-dialog .family-primary:hover:enabled { box-shadow:0 4px 14px #0002,0 0 0 3px var(--stroke) }
 .family-dialog .family-suggest { border:1px solid var(--stroke); color:var(--accent); background:var(--soft) }
 .family-dialog :is(.family-back,.family-suggest,.family-extra button,.family-edit,.family-clear,.family-form fieldset button):hover:enabled {
   background:#ffffff15; color:var(--glow);

@@ -143,7 +143,7 @@ html[data-season=winter] .preview-picks button::after {
 html[data-season=winter] .preview-picks button[aria-checked=true]::after { transform: none }
 html[data-season=winter] .preview-close { color: var(--cranberry) }
 @media (hover: hover) {
-  .preview-picks button:hover { background: white; transform: translateY(-2px) }
+.preview-picks button:hover { background: white }
   .preview-picks button:hover img { transform: scale(1.115) }
   .preview-stage .preview-close:hover { background: #ffffffb3; color: var(--ink) }
   html[data-season=winter] .preview-close:hover { background: #fae9e3; color: var(--cranberry) }

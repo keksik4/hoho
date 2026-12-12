@@ -11,7 +11,7 @@
 .wallet-gifts { display: grid; gap: 11px; grid-template-columns: repeat(2, minmax(0,1fr)) }
 .wallet-gift { width: 100%; display: block; min-width: 0; border-radius: 14px; animation: wallet-arrive .6s var(--ease) backwards }
 .wallet-gift:nth-of-type(even) { animation-delay: .08s }
-.wallet-gift:hover { transform: translateY(-4px); box-shadow: 0 8px 18px #11255319 }
+.wallet-gift:hover { box-shadow: 0 8px 18px #11255319 }
 .wallet-gift[data-match=true] { outline: 2px solid #229871; outline-offset: 3px; animation: gift-found .6s var(--spring) backwards }
 .gift-match { display: block; padding-block: 4px; color: var(--body); font-size: 13px; font-weight: 590 }
 .wallet-gift[data-match=true] .gift-match { color: #0c714b }
