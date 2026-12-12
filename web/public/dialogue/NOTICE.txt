@@ -1,4 +1,6 @@
-Encore Guard | Rozmowa demonstracyjna DE / PL
+sHoHop | Rozmowy o bilecie
+Pokaz Alt+3: polska rozmowa sHoHop i Leo z angielskimi napisami.
+Ręczna weryfikacja: rozmowa niemiecka z polskimi napisami.
 Głosy syntetyczne: ElevenLabs (https://elevenlabs.io/), Eleven v4.
 Emily - Natural & Likable / Jonas - Deep, Clear.
 Oryginalny scenariusz i napisy przygotowane dla prototypu. 12.12.2026.

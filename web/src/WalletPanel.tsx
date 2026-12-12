@@ -188,15 +188,17 @@ function historyRows({ wallet, receipts = [], walletHistory = [] }: Snapshot) {
 }
 
 function OrderDetails({ receipt }: { receipt: Receipt }) {
-  const { gift, method } = receipt
+  const { gift, method, coupon } = receipt
   const url = receipt.url
   return (
     <>
+      {coupon && <p>{t('Rabat', 'Discount')} · {coupon.code} · −{pln(coupon.discountGrosz)}</p>}
       {gift ? <dl className="wp-breakdown">
         <div><dt>{t('Z karty', 'From card')} {gift.itemId}</dt><dd>{pln(gift.appliedGrosz)}</dd></div>
         <div><dt>{t('Na karcie zostało', 'Card balance')}</dt><dd>{pln(gift.remainingGrosz)}</dd></div>
         <div><dt>{t('Dopłata', 'Balance paid')}{gift.dueGrosz > 0 && method !== 'gift' && ' · ' + paymentNames[method]}</dt><dd>{pln(gift.dueGrosz)}</dd></div>
       </dl> : <p>{paymentNames[method]}</p>}
+      <p><small>{t('Paragon testowy', 'Test receipt')}</small></p>
       {url?.startsWith('https://') && <a href={url} target="_blank" rel="noopener noreferrer">
         {t('Zobacz produkt', 'View product')} <ExternalLink size={14} aria-hidden />
       </a>}

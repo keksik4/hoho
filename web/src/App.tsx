@@ -106,6 +106,9 @@ export function App() {
     trace.conflict()
   })
   const step = example ?? mode
+  useEffect(() => {
+    if (operation.phase === 'agent') setPurchase(undefined)
+  }, [operation.phase])
   const analysing = operation.phase === 'agent' && !inside && !example && !show
   useEffect(() => {
     if (!analysing || offered.current) return
@@ -463,11 +466,11 @@ export function App() {
       </main>
       {snapshot && walletOpen && <WalletPanel snapshot={snapshot} focusOrderId={typeof walletOpen === 'string' ? walletOpen : undefined}
         close={() => setWalletOpen(false)} update={next => {
-        if (next.wallet.user !== snapshot.wallet.user) return
-        operation.clear()
-        setSnapshot(next)
-        sync('result')
-      }} />}
+          if (next.wallet.user !== snapshot.wallet.user) return
+          operation.clear()
+          setSnapshot(next)
+          sync('result')
+        }} />}
       {present?.giftPlan && <Modal title={t('Prezent od Maxa', 'A gift from Max')} close={() => setUnwrap(undefined)}>
         <Unwrap winter={winter} valueLabel={pln(present.valueGrosz)} merchant={present.giftPlan.merchant}
           message={t('Dla Ciebie, Olu! Zobacz ', 'For you, Ola! Take a look at ') + present.giftPlan.title + '.'}
