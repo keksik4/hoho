@@ -1,0 +1,9 @@
+.family-portrait {
+  aspect-ratio: 1;
+  width: 100%;
+  display: block;
+  background: url('/family/portraits.webp') center / 400% 200% no-repeat;
+  clip-path: inset(0.7% 0.6%);
+}
+.family-portrait.is-guest { display: grid; place-items: center; background-image: none; color: currentColor }
+.family-portrait.is-guest svg { width: 70%; height: 70%; stroke-width: 1.65 }
