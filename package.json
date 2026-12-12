@@ -7,12 +7,13 @@
     "node": ">=24.8.0 <25"
   },
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=.env.local api/main.ts",
+    "dev": "node --watch --env-file-if-exists=.env.local api/main.ts --development",
     "start": "node --env-file-if-exists=.env.local api/main.ts",
     "check": "tsc --noEmit",
     "test": "node --test tests/unit/*.test.ts",
     "check:offers": "node --env-file-if-exists=.env.local scripts/check-offers.ts",
-    "check:story": "node --env-file-if-exists=.env.local scripts/check-story.ts"
+    "check:story": "node --env-file-if-exists=.env.local scripts/check-story.ts",
+    "usage": "node --env-file-if-exists=.env.local scripts/usage.ts"
   },
   "dependencies": {
     "zod": "4.6.7"
