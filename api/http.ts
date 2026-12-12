@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ClientError, asInput, request, switchUser, confirmation } from './contracts.ts';
 import { Registry } from './repository.ts';
 import type { Festival } from './service.ts';
+import type { Site } from './site.ts';
 
 const local = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
 const cookieName = 'encore_session';
@@ -28,7 +29,7 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 function sameMachine(req: IncomingMessage) {
   const { host, origin } = req.headers;
   if (!host || !local.test(host) || req.headers['sec-fetch-site'] === 'cross-site') return false;
-  return !origin || (origin.startsWith('http://') && local.test(origin.slice(7)));
+  return !origin || origin === 'http://' + host;
 }
 
 function setCookie(res: ServerResponse, token: string) {
@@ -45,10 +46,11 @@ function send(res: ServerResponse, status: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
-export function api(registry: Registry, service: Festival) {
+export function api(registry: Registry, service: Festival, site?: Site) {
   return createServer({ requestTimeout: 10_000, headersTimeout: 8_000 }, async (req, res) => {
     try {
       if (!sameMachine(req)) throw new ClientError(403, 'Użyj lokalnej wersji aplikacji.');
+      if (site && !req.url?.startsWith('/api/')) return site(req, res);
       const cookie = (req.headers.cookie ?? '').split(';').map(c => c.trim())
         .find(c => c.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
       const actor = registry.find(cookie);

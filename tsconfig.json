@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["api", "shared", "scripts", "tests/unit", "tests/security", "e2e.config.ts"]
+  "include": ["api", "shared", "scripts", "tests", "e2e*.ts"]
 }

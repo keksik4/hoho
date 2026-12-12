@@ -71,6 +71,10 @@ Użytkownik to fan i pracownik obsługi biletów. Potencjalny płatnik to organi
 
 **Pięć minut przy stoliku.** 120 s na produkt, 60 s na reguły, 90 s na testy na żywo i 30 s na własny scenariusz jurora. Na ekranie zawsze można wpisać własny tekst. Do finału przechodzą trzy zespoły.
 
+## Pokaz lokalny
+
+Zainstaluj zależności w obu katalogach poleceniami `npm ci` i `npm --prefix web ci`. Po `npm run build` uruchom `npm run demo` i otwórz [Encore Guard](http://127.0.0.1:3217/). Jeden proces obsługuje interfejs i API. Użyj danych fikcyjnych. Do testów w przeglądarce doinstaluj Chromium poleceniem `npx playwright-core install chromium`.
+
 ## Uruchomienie API
 
 Node 24.8+ z linii 24. W katalogu głównym uruchom `npm ci`, potem `npm start`. Serwer nasłuchuje na 127.0.0.1:3217 i tworzy lokalną bazę .encore/demo.sqlite. Każda przeglądarka dostaje własny zestaw danych przez GET /api/state. POST /api/reset z JSON `{}` odnawia wyłącznie bieżącą demonstrację. Wszystkie żądania POST wymagają application/json. Przeglądarka korzysta z względnego /api.
