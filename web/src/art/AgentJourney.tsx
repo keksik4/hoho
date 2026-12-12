@@ -11,6 +11,8 @@ import { Gift } from './Objects.tsx'
 import { Snowfall, WinterCity } from './WinterCity.tsx'
 import { Family, HolidayTree, WinterFamily, WrappedCard } from './WinterSquare.tsx'
 import { WinterGift, WinterInquiry, WinterShop } from './WinterShop.tsx'
+import { VenueTown } from './VenueTown.tsx'
+import { WinterConcert } from './WinterConcert.tsx'
 import './agentJourney.css'
 
 type Destination = Mode | 'idle'
@@ -49,7 +51,7 @@ function feedback({ phase, decision, reason, interrupted }: AgentJourneyProps): 
   return decision ?? 'neutral'
 }
 
-function Reaction({ mood }: { mood: Mood }) {
+function Reaction({ mood, venue }: { mood: Mood; venue: boolean }) {
   if (mood === 'neutral') return null
   const colors = { allow: '#82dfb4', deny: '#ff8b6c', review: '#ffda73', clarify: '#ffda73', search: cream, interrupted: '#edf2fa' }
   return (
@@ -57,7 +59,7 @@ function Reaction({ mood }: { mood: Mood }) {
       <g className="j-reaction">
         {mood === 'allow' && [0,1,2,3,4,5,6,7].map(i => (
           <g key={i} transform={`rotate(${i * 45})`}>
-            <path className="j-confetti" d="M0-34V-46" strokeWidth="6" stroke={['#f5a733','#5a8bf4','#fa805e','#348c75'][i%4]} />
+            <path className="j-confetti" d="M0-34V-46" strokeWidth="6" stroke={['#f5a733',venue ? '#bc3546' : '#5a8bf4','#fa805e','#348c75'][i%4]} />
           </g>
         ))}
         <path d="M-19 20 -23 35 -7 28A31 31 0 1 0-19 20Z" fill={colors[mood]} />
@@ -77,7 +79,7 @@ function Reaction({ mood }: { mood: Mood }) {
           <path d="M-16-17 16 16" strokeWidth="5.5" />
         </g>}
         {mood === 'search' && <g className="j-search">
-          <circle cx="-4" cy="-4" r="13" fill="#a5daff" strokeWidth="5" />
+          <circle cx="-4" cy="-4" r="13" fill={venue ? '#95d5ae' : '#a5daff'} strokeWidth="5" />
           <path d="M5 6l11 10" strokeWidth="7" />
           <path d="M-10-4q0-5 5-6" fill="none" stroke={cream} />
         </g>}
@@ -121,10 +123,11 @@ function routeTo(destination: Destination, { x, camera }: { x: number; camera: n
 export function AgentJourney(props: AgentJourneyProps) {
   const { product, sender = 'max', reason, paused = false, guest } = props
   const person = guest?.person
-  const winter = props.winter !== false
+  const venue = !!props.venueSearch && props.destination === 'verify' && !person
+  const winter = venue || props.winter !== false
   const giftPlan = !person && props.winter === 'black' && (props.destination === 'buy' || props.destination === 'assist')
   const destination = person && props.destination !== 'idle' ? 'transfer' : giftPlan ? 'buy' : props.destination
-  const snow = winter && destination !== 'verify'
+  const snow = venue || (winter && destination !== 'verify')
   const root = useRef<HTMLDivElement>(null)
   const position = useRef({ x: 0, camera: 0 })
   const route = useRef<ReturnType<typeof routeTo> | null>(null)
@@ -181,15 +184,15 @@ export function AgentJourney(props: AgentJourneyProps) {
     node.setAttribute('data-striding', '')
     draw(start)
     return () => cancelAnimationFrame(handle)
-  }, [destination, interrupted, winter, giftPlan])
+  }, [destination, interrupted, winter, giftPlan, venue])
 
   return (
     <div className="agent-journey" data-place={person ? 'transfer' : destination} data-recipient={person}
       data-mood={found ? 'found' : mood} data-paused={paused}
       data-winter={winter || undefined} data-gift-plan={giftPlan || undefined} data-looking={looking || undefined}
-      data-purchased={purchased} ref={root} aria-hidden="true">
+      data-purchased={purchased} data-venue={venue || undefined} ref={root} aria-hidden="true">
       <svg className="j-frame" viewBox="-1600 0 3200 320" preserveAspectRatio="xMidYMid slice" strokeLinejoin="round" strokeLinecap="round">
-        {snow ? <WinterCity day={!giftPlan} /> : <JourneyCity />}
+        {venue ? <VenueTown /> : snow ? <WinterCity day={!giftPlan} /> : <JourneyCity />}
         <g data-stop="">
           {winter && (destination === 'idle' || destination === 'assist') && <>
             <g transform="translate(-174 244) scale(.86)"><HolidayTree /></g>
@@ -200,7 +203,8 @@ export function AgentJourney(props: AgentJourneyProps) {
             <g transform={destination === 'idle' ? 'translate(167 251) scale(-.84 .84)' : 'translate(93 272) scale(-.91 .91)'}>
               <Recipient key={person} person={person} />
             </g>
-          </> : winter && destination === 'buy' ? <WinterShop product={product} black={giftPlan} />
+          </> : venue ? <WinterConcert />
+            : winter && destination === 'buy' ? <WinterShop product={product} black={giftPlan} />
             : winter && destination === 'transfer' ? <WinterFamily sender={sender} />
             : <JourneyStops destination={destination} product={product} sender={sender} />}
           {destination === 'idle' && !person && <><Pigeon x={winter ? 94 : 135} /><Pigeon x={winter ? 135 : 179} small /></>}
@@ -208,7 +212,7 @@ export function AgentJourney(props: AgentJourneyProps) {
         <g data-walker="">
           <Walker person={sender} winter={giftPlan ? true : winter && 'festive'} />
           <g>
-            {looking || found ? <WinterInquiry found={found} /> : <Reaction key={mood} mood={mood} />}
+            {looking || found ? <WinterInquiry found={found} /> : <Reaction key={mood} mood={mood} venue={venue} />}
           </g>
           {destination === 'buy' && purchased && (winter ? <WinterGift /> : <Parcel />)}
           {(person || destination === 'transfer' && !interrupted) && <g transform="translate(64 -84)">

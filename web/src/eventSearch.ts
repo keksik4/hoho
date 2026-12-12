@@ -1,6 +1,7 @@
 import { eventLimits, isEventUrl, type EventQuery, type EventSearchResult } from '../../shared/events.ts'
 import type { EventKind, ResaleListing } from '../../shared/resale.ts'
 import { request } from './api.ts'
+import { savedEventSources } from './eventSources.ts'
 
 export const categories: Record<EventKind, string> = {
   festival: 'Festiwale', concert: 'Koncerty', sport: 'Sport', theatre: 'Teatr',
@@ -47,3 +48,22 @@ export function validEvents(x: unknown): x is EventSearchResult {
 }
 
 export const publicEvents = (query: EventQuery, signal: AbortSignal) => request('events', validEvents, query, signal)
+
+export async function discoverEvents(query: EventQuery, secondary: boolean, signal: AbortSignal, lookup = publicEvents) {
+  const search = { ...query, event: (query.event || 'wydarzenia') + (secondary ? ' odsprzedaż' : '') }
+  const saved = () => secondary ? [] : savedEventSources(search)
+  let response: EventSearchResult
+  try {
+    response = await lookup(search, signal)
+  } catch (reason) {
+    if (signal.aborted || !saved().length) throw reason
+    response = { message: '', sources: [] }
+  }
+  signal.throwIfAborted()
+  // Saved pages can prove an event was announced, never that someone is reselling a ticket.
+  const fallback = response.sources.length || response.message.startsWith('Podaj tylko') ? [] : saved()
+  return fallback.length ? {
+    saved: true, sources: fallback,
+    message: 'Zapis z 12.12.2026. Aktualną dostępność sprawdź u wystawcy.',
+  } : { ...response, saved: false }
+}

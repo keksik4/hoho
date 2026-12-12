@@ -70,7 +70,7 @@
   mask-image: linear-gradient(transparent,black 19%);
 }
 .event-finder[data-idle=true] { min-height: calc(100svh - var(--bar) - clamp(12px,2.5svh,36px)); align-content: stretch; grid-template-rows: auto auto auto auto auto minmax(160px,1fr) }
-.event-finder[data-idle=true] .event-street { height: 100%; align-self: end; max-height: 46svh }
+.event-finder[data-idle=true] .event-street { height: 100%; align-self: end; max-height: min(46svh,61vw) }
 .app[data-inside=true] .event-street { width: 100%; border-radius: 24px }
 .event-street .agent-journey { position: absolute; inset: 0; border-radius: 0 }
 .event-results, .resale-view, .resale-options, .resale-summary, .resale-result, .ticket-book {

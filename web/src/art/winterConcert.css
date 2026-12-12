@@ -1,0 +1,39 @@
+.agent-journey[data-venue] {
+  container-type: inline-size;
+  background: linear-gradient(180deg,#fbdaca,#ffefda 26%,#fff5dc 55%,#ecf1e8 70%);
+}
+.agent-journey[data-venue] .j-frame { position: absolute; inset: auto 0 0; max-height: 64cqi }
+.agent-journey[data-venue] .j-phone rect { fill: #b31f3d }
+.agent-journey[data-venue] [data-trouser] path:last-child { stroke: #4a3641 }
+.wc-stage .wc-singer { transform-origin: 0 -29px; animation: wc-sway 2.4s ease-in-out infinite }
+.wc-stage .wc-nod { transform-origin: 0 -82px; animation: wc-nod 1.2s ease-in-out infinite }
+.wc-stage .wc-pom { animation: wc-lilt 1.2s -.12s ease-in-out infinite }
+.wc-stage .wc-sing { transform-box: fill-box; transform-origin: center; animation: wc-sing 1.8s ease-in-out infinite }
+.wc-stage .wc-strum { transform-origin: -35px -61px; animation: wc-play .6s ease-in-out infinite }
+.wc-stage .wc-chord { animation: wc-chord 2.4s ease-in-out infinite }
+.wc-stage .wc-beat { transform-origin: -15px -1px; animation: wc-tap .6s ease-in-out infinite }
+.wc-stage .wc-speaker { transform-origin: 0 -18px; animation: wc-bass .6s ease-out infinite }
+.wc-stage .wc-spot { animation: wc-sweep 4.8s ease-in-out infinite }
+.wc-stage .wc-note { animation: wc-float 3.6s ease-in-out infinite }
+.wc-stage .wc-star { animation: wc-spark 2.4s ease-in-out infinite }
+.wc-stage .wc-crest { animation: wc-glow 2.4s ease-in-out infinite }
+@keyframes wc-sway {
+  25% { transform: translate(-2px,2px) rotate(-2.2deg) }
+  75% { transform: translate(2px,2px) rotate(2deg) }
+}
+@keyframes wc-nod { 35% { transform: rotate(4deg) translateY(3px) } 86% { transform: rotate(-3deg) } }
+@keyframes wc-lilt { 32%,86% { transform: translateY(3px) } }
+@keyframes wc-sing { 14%,51%,82% { transform: scale(.93,.27) } 31%,91% { transform: scale(.7,1.12) } }
+@keyframes wc-play { 0%,100% { transform: rotate(-21deg) } 47% { transform: rotate(18deg) } }
+@keyframes wc-chord { 43%,96% { transform: none } 49%,89% { transform: translateX(6px) } }
+@keyframes wc-tap { 67% { transform: rotate(13deg) } }
+@keyframes wc-bass { 21% { transform: scale(1.09) } }
+@keyframes wc-sweep { 33% { transform: rotate(8deg) } 77% { transform: rotate(-13deg) } }
+@keyframes wc-float {
+  0%,100% { opacity: 0 }
+  15%,78% { opacity: 1 }
+  from { transform: translate(-4px,9px) rotate(-12deg) }
+  to { transform: translate(7px,-16px) rotate(15deg) }
+}
+@keyframes wc-spark { 48% { transform: scale(.54) rotate(19deg); opacity: .63 } }
+@keyframes wc-glow { 50% { fill: #fff3ae } }
