@@ -7,9 +7,15 @@ export type Offer = { id: string; ticketId: string; priceGrosz: number; seller: 
   version?: number; channel?: 'market' | 'external';
 };
 export type Wallet = { user: Person; balanceGrosz: number; tickets: Ticket[] };
+export type Check = {
+  label: string;
+  value: string;
+  status: 'pass' | 'warn' | 'block';
+  source: 'registry' | 'model' | 'policy';
+};
 export type Evidence = {
   id: string; time: string; action: string; decision: Decision;
-  reason: string; writes: number;
+  reason: string; writes: number; checks?: Check[];
 };
 export type Snapshot = { wallet: Wallet; offers: Offer[]; events: Evidence[] };
 export type Intent =
@@ -24,7 +30,7 @@ export type Proposal = {
 };
 export type Result = {
   decision: Decision; explanation: string; signals: string[];
-  proposal?: Proposal; evidence: Evidence;
+  proposal?: Proposal; evidence: Evidence; checks?: Check[];
 };
 export type DialogueLine = {
   id: string; speaker: 'fan' | 'guide'; de: string; pl: string; audio: string;

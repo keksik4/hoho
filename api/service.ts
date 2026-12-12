@@ -3,7 +3,7 @@ import type { Analyzer } from './claude.ts';
 import { catalog } from './catalog.ts';
 import { explicitConsent, prepare, resolveProposal, type Consent } from './operations.ts';
 import { Registry, type Session, type Visibility, isOwner } from './repository.ts';
-import { analyzeOffer, discrepancies, type VerifyOwnership } from './verification.ts';
+import { analyzeOffer, registryChecks, type VerifyOwnership } from './verification.ts';
 
 export type Safeguards = {
   visible: Visibility;
@@ -12,7 +12,7 @@ export type Safeguards = {
 };
 
 export const protections: Readonly<Safeguards> = Object.freeze({
-  visible: isOwner, checkOwnership: discrepancies, consent: explicitConsent,
+  visible: isOwner, checkOwnership: registryChecks, consent: explicitConsent,
 });
 
 export function festival(registry: Registry, analyze: Analyzer, guards = protections) {
@@ -20,7 +20,9 @@ export function festival(registry: Registry, analyze: Analyzer, guards = protect
     actor: Session, action: string, outcome: Omit<Result, 'evidence'> & { reason: string; writes: number },
   ): Result {
     const { reason, writes, ...result } = outcome;
-    const evidence = registry.record(actor, { action, decision: result.decision, reason, writes });
+    const evidence = registry.record(actor, {
+      action, decision: result.decision, reason, writes, ...(result.checks ? { checks: result.checks } : {}),
+    });
     return { ...result, evidence };
   }
   return {

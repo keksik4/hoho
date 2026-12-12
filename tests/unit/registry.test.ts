@@ -103,3 +103,22 @@ test('HTTP odrzuca obce źródło, nieznane pola i stary identyfikator sesji', a
   assert.doesNotMatch(await switched.text(), /T100/);
   assert.equal((await post('agent', verify('verified'))).status, 401);
 });
+
+test('ta sama wiadomość i rekomendacja po zmianie właściciela dają inny wynik i trwały dowód', async t => {
+  const { actor, registry, service } = setup(t);
+  const input = verify('verified');
+  const first = await service.ask(actor, input);
+  assert.equal(first.decision, 'allow');
+  assert.equal(first.checks?.filter(check => check.status === 'block').length, 0);
+  registry.db.prepare("UPDATE tickets SET owner='ola', version=3 WHERE id='T200'").run();
+  const after = await service.ask(actor, input);
+  assert.equal(after.decision, 'deny');
+  assert.deepEqual(after.checks?.filter(check => check.status === 'block').map(check => check.source),
+    ['registry', 'registry']);
+  const events = service.snapshot(actor).events;
+  assert.deepEqual(events[0]?.checks, after.checks);
+  assert.deepEqual(events[1]?.checks, first.checks);
+  assert.doesNotMatch(JSON.stringify(events), /\bola\b|Sprzedam bilet|wersja 3/i);
+  registry.open(actor);
+  assert.equal(registry.db.prepare('SELECT count(*) AS n FROM checks').get()?.n, 0);
+});
