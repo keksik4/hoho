@@ -90,6 +90,24 @@ test('different cards can be used independently but repeated suggestions never m
   assert.deepEqual(repeated.items.map(item => item.suggestion?.gift?.itemId), ['G200', undefined])
 })
 
+test('when both searches suggest the same two cards, each recipient sees one', () => {
+  const other = { ...card, id: 'G050', valueGrosz: 5_000, merchant: 'Empik' }
+  const pair = requests.slice(0, 2).map(request => {
+    const slot = withCard(request)
+    const extra = withCard(request, { itemId: other.id, version: 1, merchant: 'Empik', valueGrosz: 5_000,
+      appliedGrosz: 5_000, dueGrosz: 13_900, remainingGrosz: 0 }).result!.catalog!.items[0]!
+    extra.offers[0]!.store = 'Empik'
+    slot.result!.catalog!.items.push(extra)
+    return slot
+  })
+  const view = (slots: GiftSlot[], cards: Item[]) => familyCatalogs(slots, cards).map(catalog =>
+    catalog?.items.map(item => item.suggestion?.gift?.itemId))
+  assert.deepEqual(view(pair, [card, other]), [['G200', undefined], [undefined, 'G050']])
+  assert.deepEqual(view(pair.slice(0, 1), [card, other]), [['G200', 'G050']])
+  assert.deepEqual(view(pair, [card]), [['G200', undefined], [undefined, undefined]])
+  assert.deepEqual(view(pair, [other]), [[undefined, 'G050'], [undefined, undefined]])
+})
+
 test('one anonymous payload per person, including repeated interests and an exact budget', () => {
   assert.equal(requests.length, people.length)
   assert.deepEqual(requests[0]?.intent, { kind: 'assist', inspiration: { interests: ['reading', 'home'], limitGrosz: 19999 } })

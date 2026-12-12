@@ -1,4 +1,4 @@
-import type { CatalogSearch, GiftInterest, Item, RequestBody, Result } from '../../shared/shop.ts'
+import type { CatalogItem, CatalogSearch, GiftInterest, Item, RequestBody, Result } from '../../shared/shop.ts'
 import { simulatedTotal } from '../../shared/shipping.ts'
 import { api, describeError } from './api.ts'
 import { validCredit } from './checkout.ts'
@@ -11,12 +11,19 @@ export type GiftSlot = {
   error?: string
 }
 
-// Show each gift card once, against a current matching offer. Never change the
-// original responses, which may be revisited after checkout or a profile switch.
-export function walletCatalog(catalog: CatalogSearch, cards: Item[], used = new Set<string>()): CatalogSearch {
+function withoutCredit(item: CatalogItem): CatalogItem {
+  if (!item.suggestion) return item
+  const suggestion = { ...item.suggestion }
+  delete suggestion.gift
+  return { ...item, suggestion }
+}
+
+// Keep the original API responses intact when revisiting a search after checkout.
+export function walletCatalog(catalog: CatalogSearch, cards: Item[]): CatalogSearch {
+  const used = new Set<string>()
   const items = catalog.items.map(item => {
     const gift = item.suggestion?.gift
-    if (!gift || !item.suggestion) return item
+    if (!gift) return item
     const [card, duplicate] = cards.filter(item => item.id === gift.itemId)
     if (!used.has(gift.itemId) && !duplicate && card?.kind === 'gift' &&
       card.version === gift.version && card.merchant === gift.merchant && card.valueGrosz === gift.valueGrosz &&
@@ -24,22 +31,38 @@ export function walletCatalog(catalog: CatalogSearch, cards: Item[], used = new 
       used.add(gift.itemId)
       return item
     }
-    const suggestion = { ...item.suggestion }
-    delete suggestion.gift
-    return { ...item, suggestion }
+    return withoutCredit(item)
   })
   return { ...catalog, items }
 }
 
 export function familyCatalogs(slots: GiftSlot[], cards: Item[]) {
-  const used = new Set<string>()
+  const assigned = new Map<string, number>()
   let earlierPending = false
-  return slots.map(({ status, result }) => {
+  const catalogs = slots.map(({ status, result }, index) => {
     if (status === 'loading') earlierPending = true
     if (status !== 'ready' || !result?.catalog) return
-    // Product results are immediately usable. Show a discount only once all
-    // earlier recipients in the selected order have had their turn.
-    return walletCatalog(result.catalog, earlierPending ? [] : cards, used)
+    // Keep products usable as they arrive. Take turns in selection order, not
+    // network order, so one recipient doesn't claim every matching card.
+    const catalog = walletCatalog(result.catalog, earlierPending ? [] : cards)
+    for (const item of catalog.items) {
+      const gift = item.suggestion?.gift
+      if (!gift || assigned.has(gift.itemId)) continue
+      assigned.set(gift.itemId, index)
+      break
+    }
+    return catalog
+  })
+  return catalogs.map((catalog, index) => {
+    if (!catalog) return
+    const items = catalog.items.map(item => {
+      const gift = item.suggestion?.gift
+      if (!gift) return item
+      // Only offer spare cards as alternatives after everyone has had a turn.
+      if (!earlierPending && !assigned.has(gift.itemId)) assigned.set(gift.itemId, index)
+      return assigned.get(gift.itemId) === index ? item : withoutCredit(item)
+    })
+    return { ...catalog, items }
   })
 }
 

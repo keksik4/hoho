@@ -29,7 +29,8 @@
 }
 .guided-show .show-search h1 { font-size: clamp(42px,6.1cqi,75px); text-align: center }
 .show-search em { color: var(--blue); font-style: normal }
-.show-query {
+.show-query.query-field {
+  grid-template-columns: minmax(0,1fr);
   width: min(100%,790px); display: grid; gap: 11px; padding: 21px 24px 18px;
   background: white; border-radius: 27px; border: 1px solid var(--rule);
   box-shadow: 0 15px 48px -26px #64233752;
@@ -40,7 +41,14 @@
   line-height: 1.32; font-size: clamp(21px,2.4cqi,27px); font-weight: 550; letter-spacing: -.018em; caret-color: var(--blue);
 }
 .show-query > div { font-size: 15px; color: var(--body) }
-.show-query .action { width: fit-content; margin-left: auto; --diam: 49px; padding-inline: 25px; border-radius: 99px }
+.show-search-tools > span, .show-gift, .cast-controls { display: flex; align-items: center; gap: 7px }
+.show-query .action { width: fit-content; margin-left: 7px; --diam: 49px; padding-inline: 25px; border-radius: 99px }
+.guided-show .user-view .cast-controls button { border-radius: 50%; width: 43px; border: 1px solid var(--stroke); cursor: pointer }
+.cast-controls svg { width: 18px }
+.show-gift { color: var(--evergreen); font-size: 16px; font-weight: 650 }
+.show-gift svg { width: 20px; height: 20px }
+.show-query[data-person] .show-search-tools > span { animation: show-arrive .45s var(--ease) backwards }
+.show-search h1 { animation: show-arrive .45s var(--ease) backwards }
 .show-trace { height: 24px }
 .show-dots { display: inline-flex; gap: 3px; align-self: flex-end; padding-bottom: 5px }
 .show-dots i { background: currentColor; width: 5px; height: 5px; border-radius: 50%; animation: show-breathe .92s infinite }
@@ -97,7 +105,10 @@
 .show-verdict p { color: var(--body); font-size: 15px; line-height: 1.36; max-width: 56ch }
 .app.guided-show .show-tickets .support { display: grid; align-content: center; gap: 18px; grid-template-rows: auto auto }
 .show-stage { height: min(33svh,28cqi,410px); border-radius: 22px; overflow: hidden }
-.show-reserve, .show-complete:not(:has(.store-photo)), .show-failure { grid-template-columns: minmax(0,1fr); width: min(100%,490px); margin-inline: auto }
+.show-reserve, .show-failure { grid-template-columns: minmax(0,1fr); width: min(100%,490px); margin-inline: auto }
+.guided-show .show-delivery { --stage-size: min(32svh,32cqi,376px); display: grid; gap: 12px }
+.guided-show .show-delivery .delivery-scene { height: min(25svh,26cqi,240px); mask-image: radial-gradient(ellipse 75% 90% at center,black 58%,transparent 86%) }
+.show-done .payment-record a { color: var(--evergreen); text-underline-offset: 3px }
 .show-failure { justify-items: center }
 .show-done { text-align: center; justify-items: center; gap: 18px }
 .show-seal {
@@ -113,6 +124,8 @@
   box-shadow: 0 15px 48px -26px #64233752; animation: show-arrive .6s .23s var(--ease) backwards;
 }
 .show-record b { margin-left: auto; min-width: 0; text-align: right }
+.show-record .show-order { flex-wrap: wrap }
+.show-record .show-order b { letter-spacing: .015em; font-variant-numeric: tabular-nums }
 .show-record > div { font-size: 15px }
 .show-record small { color: var(--body); font-size: 14px }
 .show-record svg { color: var(--evergreen) }
@@ -121,6 +134,13 @@
 @keyframes show-breathe { 0%,65%,100% { opacity: .45 } 35% { transform: translateY(-4px) } }
 @keyframes show-arrive { from { opacity: 0; transform: translateY(14px) } }
 @container view (max-width: 820px) {
+  .show-query .action { --diam: 44px; padding-inline: 17px }
+  .show-query textarea { font-size: 19px }
+  .show-search-tools > span { font-size: 13px }
+  .show-search-tools > span svg { display: none }
+  .show-complete .show-done h1 { font-size: 26px }
+  .show-done .payment-record,.show-record { font-size: 14px; padding: 14px }
+  .show-record > div { font-size: 14px }
   .show-product, .show-complete, .show-tickets { gap: 20px; --stage-size: min(36svh,36cqi) }
   .guided-show .user-view h1 { font-size: clamp(27px,4.6cqi,38px) }
   .guided-show .show-search h1 { font-size: clamp(35px,6.6cqi,55px) }
@@ -144,7 +164,16 @@
 }
 @container view (max-width: 555px) {
   .show-product, .show-complete { grid-template-columns: minmax(0,1fr); --stage-size: min(39cqi,22svh); gap: 16px }
-  .show-query { padding: 15px; border-radius: 20px }
+  .show-query.query-field { padding: 15px; border-radius: 20px }
+  .show-query:not([data-person]) .show-search-tools > span { display: none }
+  .show-query:not([data-person]) .who-picker { margin-left: 0 }
+  .show-search-tools { justify-content: space-between }
+  .show-query .action { margin-left: 0 }
+  .guided-show .show-delivery { display: flex; align-items: center; gap: 4px; --stage-size: min(30cqi,16svh) }
+  .guided-show .show-delivery .delivery-scene { width: 100%; height: min(40cqi,23svh) }
+  .guided-show .show-delivery:has(.store-photo) .delivery-scene { height: min(29cqi,19svh) }
+  .guided-show .show-delivery .store-photo { width: 66% }
+  .guided-show .show-delivery .store-photo figcaption { font-size: 11px }
   .show-query textarea { font-size: 18px; min-height: 100px }
   .show-query > div { font-size: 13px; gap: 5px }
   .show-query > div > svg { width: 18px }
@@ -156,6 +185,12 @@
   .show-done .show-seal { width: 51px; box-shadow: 0 0 0 5px var(--mist) }
   .show-done .payment-record, .show-record { font-size: 14px; padding: 12px }
   .show-search { gap: 16px }
+}
+@container view (max-width: 345px) {
+  .guided-show .show-query .family-plus { padding-inline: 61px 9px }
+  .guided-show .show-query[data-person] .family-plus { padding-inline: 5px }
+  .show-query .family-plus > svg { display: none }
+  .guided-show .show-query .action { padding-inline: 12px }
 }
 @media (max-width:879px) {
   .app.guided-show { --bar: 100px; --clearance: calc(100svh - var(--bar) - 32px) }

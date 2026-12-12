@@ -1,0 +1,34 @@
+/* Paint inline so spoken words never change the line breaks or ticket height. */
+.show-ticket-message .show-quote {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background:
+    linear-gradient(178deg, transparent 9%, #ffe286 17% 84%, #ffdf71aa 91%, transparent) left center / 0 100% no-repeat,
+    linear-gradient(178deg, transparent, #b45c18 33% 65%, transparent) left bottom / 0 .19em no-repeat;
+}
+.show-ticket-message .show-quote[data-spoken=now] {
+  color: #532905;
+  background-size: 100% 100%, 100% .19em;
+}
+.show-ticket-message .show-quote[data-spoken=past] {
+  background-size: 100% .24em, 100% .12em;
+  background-position: left 88%, left bottom;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .show-quote {
+    transition: background-size .46s var(--ease), background-position .32s ease, color .25s ease;
+  }
+  .app:not(.paused) .show-quote[data-spoken=now] {
+    transition-delay: .34s;
+  }
+  .app:not(.paused) .show-quote[data-spoken=now] + .show-quote[data-spoken=now] {
+    transition-delay: 1.13s;
+  }
+}
+.show-ticket-message .marked { margin: 0; gap: 5px }
+.show-ticket-message .marked blockquote { max-height: none; padding: 0; background: transparent }
+.show-ticket-message .marked figcaption { line-height: 1.25; color: var(--body) }
+@media (max-height: 720px) {
+  .show-ticket .show-ticket-message .marked blockquote { line-height: 1.34 }
+  .show-ticket-message .marked figcaption { font-size: 13px }
+}

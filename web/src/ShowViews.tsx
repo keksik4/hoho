@@ -4,9 +4,11 @@ import type { ReactNode } from 'react'
 import type { CatalogItem, Offer, Receipt, Result } from '../../shared/shop.ts'
 import type { ShowResult } from '../../shared/show.ts'
 import { AgentJourney } from './art/AgentJourney.tsx'
+import { FamilyPicker, type GiftPerson } from './FamilyPicker.tsx'
+import { FamilyPortrait } from './FamilyPortrait.tsx'
 import { GlassActionButton } from './glass/controls.tsx'
 import { formatMoney, pln, type Stop } from './logic.ts'
-import { MarkedText } from './ui.tsx'
+import { ShowTicketMessage } from './ShowTicketMessage.tsx'
 import { Player } from './Player.tsx'
 import { StoreMark } from './StoreMark.tsx'
 import { ReceiptCard } from './Payment.tsx'
@@ -18,25 +20,37 @@ export function Working({ children }: { children: ReactNode }) {
   </div>
 }
 
-export function ShowSearch({ story, draft, pending, frozen, winter, search, feedback }: {
+export function ShowSearch({ story, draft, pending, frozen, winter, search, feedback, person, choose, host, controls }: {
   story: Stop; draft: string; pending: boolean; frozen: boolean; winter: boolean
   search: () => void; feedback: string
+  person?: GiftPerson; choose: (people: GiftPerson[]) => void; host: HTMLElement; controls: ReactNode
 }) {
   const tickets = story === 'verify'
   const Icon = tickets ? Ticket : story === 'buy' ? Headphones : Speaker
   return <section className="show-search">
-    <h1>{tickets ? <>Na co chcesz <em>iść?</em></> : <>Czego <em>szukasz?</em></>}</h1>
-    <div className="show-query">
+    <h1 key={person?.id ?? 'home'}>{person ? <>Prezent <em>dla {story === 'buy' ? 'taty' : tickets ? 'mamy' : 'Oli'}</em></>
+      : winter ? <>Co włożyć <em>pod choinkę?</em></> : <>Czego <em>szukasz?</em></>}</h1>
+    <div className="show-query query-field" data-person={person?.id}>
       <textarea aria-label={tickets ? 'Wydarzenie' : 'Czego szukasz?'} value={draft} rows={3}
+        placeholder={person ? tickets ? 'Wpisz nazwę wydarzenia…' : 'Wpisz produkt…' : 'Wpisz prezent albo wybierz osobę…'}
         autoComplete="off" inputMode="none" spellCheck={false} onChange={() => {}} tabIndex={-1} />
-      <div><Icon aria-hidden /><span>{tickets ? 'Oferty biletów' : 'Asystent zakupowy'}</span>
+      <div className="show-search-tools">
+        <span><Icon aria-hidden />{person ? person.description : tickets ? 'Bilety' : 'Asystent zakupowy'}</span>
+        <div className="who-picker" data-selected={!!person}>
+          {!person && <span className="who-avatars" aria-hidden>
+            <FamilyPortrait person="grandma" /><FamilyPortrait person="dad" /><FamilyPortrait person="ola" />
+          </span>}
+          <FamilyPicker selected={person ? [person] : []} onChange={choose} paused={frozen}
+            presentation={{ host, controls }} />
+        </div>
         <GlassActionButton pending={pending} pendingLabel="Szukam" onClick={search} icon={<Search />}>Szukaj</GlassActionButton>
       </div>
     </div>
     <div className="show-trace">{pending && <Working>{feedback}</Working>}</div>
     <div className="show-street">
-      <AgentJourney destination={tickets ? 'verify' : 'buy'} product={story === 'buy' ? 'headphones' : 'speaker'}
-        sender="max" paused={frozen} winter={winter} phase={pending ? 'agent' : undefined} venueSearch={tickets} />
+      <AgentJourney destination={!person ? 'idle' : tickets ? 'verify' : 'buy'} product={story === 'buy' ? 'headphones' : 'speaker'}
+        guest={person && !pending ? person : undefined} sender="max" paused={frozen} winter={winter}
+        phase={pending ? 'agent' : undefined} venueSearch={tickets} />
     </div>
   </section>
 }
@@ -79,6 +93,7 @@ export function ShowTickets({ offer, result, frozen, winter, pending, checkSelle
   checkSeller: () => void; official: () => void; reserve: () => void; ready: boolean
 }) {
   const [question, setQuestion] = useState(false)
+  const [cue, setCue] = useState(-1)
   const [done, setDone] = useState(false)
   const suspect = offer.id === 'suspect'
   const rejected = result?.decision === 'deny'
@@ -88,8 +103,7 @@ export function ShowTickets({ offer, result, frozen, winter, pending, checkSelle
       <h1>{offer.event}</h1>
       <p className="show-venue"><MapPin />{offer.venue} · {offer.day}</p>
       <div className="show-stub"><span>{offer.sector}</span><b>{offer.ticketId} · v{offer.version}</b></div>
-      <blockquote lang={suspect ? 'de' : 'pl'}>{result?.highlights?.length
-        ? <MarkedText text={offer.text} result={result} /> : offer.text}</blockquote>
+      <ShowTicketMessage offer={offer} result={result} cue={cue} />
       {result && <div className="show-verdict" data-rejected={rejected} role="status">
         <strong>{rejected ? <><ShieldX />Oferta odrzucona</> : <><ShieldCheck />Sprawdzono w rejestrze</>}</strong>
         <p>{result.explanation}</p>
@@ -105,7 +119,7 @@ export function ShowTickets({ offer, result, frozen, winter, pending, checkSelle
     <div className="support">
       <div className="show-stage"><AgentJourney destination="verify" winter={winter} paused={frozen}
         phase={pending ? 'agent' : undefined} decision={result?.decision} reason={result?.evidence.reason} /></div>
-      {suspect && <Player autoplay onQuestion={() => setQuestion(true)} guided={{ paused: frozen, onDone: () => setDone(true) }} />}
+      {suspect && <Player autoplay onQuestion={() => setQuestion(true)} guided={{ paused: frozen, onCue: setCue, onDone: () => setDone(true) }} />}
     </div>
   </section>
 }
@@ -134,19 +148,28 @@ export function ShowCheckout({ title, amount, ticket, summary, pending, authoriz
 }
 
 type Proof = { receipt: Receipt } | { order: Extract<ShowResult, { stage: 'completed' }> }
-export function ShowComplete({ proof, ticket, item, exit }: {
+export function ShowComplete({ proof, ticket, item, exit, guest, frozen, winter }: {
   proof: Proof; ticket?: Offer; item?: CatalogItem; exit: () => void
+  guest?: GiftPerson; frozen: boolean; winter: boolean
 }) {
   const Icon = ticket ? Ticket : 'receipt' in proof ? Gift : Truck
   return <section className="show-complete" data-show="completed" aria-live="polite">
-    {item && <ShowPhoto item={item} />}
+    <div className="show-delivery">{item && <ShowPhoto item={item} />}
+      <div className="delivery-scene">
+        <AgentJourney guest={guest} sender="max" destination="transfer" winter={winter} paused={frozen}
+          reason="PURCHASED" decision="allow" />
+      </div>
+    </div>
     <div className="show-done">
       <span className="show-seal" aria-hidden><Check /></span>
       <h1>{ticket ? 'Wejściówka zarezerwowana' : 'Zamówione!'}</h1>
+      {guest && <span className="show-gift"><Gift />Prezent dla {guest.id === 'dad' ? 'taty' : guest.id === 'ola' ? 'Oli' : 'mamy'}</span>}
       {'receipt' in proof ? <ReceiptCard receipt={proof.receipt} /> : <div className="show-record" data-testid="receipt">
         <strong><BadgeCheck />{proof.order.title}</strong>
         <div><Icon />{ticket ? ticket.day + ' · ' + ticket.ticketId : 'Visa · cena po negocjacjach'}</div>
-        <div>{ticket ? 'Rezerwacja' : 'Zamówienie'} <b>{proof.order.orderId}</b></div>
+        <div className="show-order">{ticket ? 'Rezerwacja' : 'Zamówienie'} <b title={proof.order.orderId}>
+          <span aria-hidden>#{proof.order.orderId.slice(0, 8).toUpperCase()}</span><span className="sr-only">{proof.order.orderId}</span>
+        </b></div>
         <div>Razem <b>{pln(proof.order.totalGrosz)}</b></div>
         <small>{ticket ? 'Symulacja · bez prawa wstępu' : 'Płatność testowa'}</small>
       </div>}

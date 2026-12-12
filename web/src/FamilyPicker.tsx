@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, BookOpen, Cat, Check, Cpu, Gamepad2, Heart, House, Music2, PawPrint, Pencil, Plane, Plus, Sparkles, Trash2, Trophy } from 'lucide-react'
 import { giftInterests, type GiftInterest } from '../../shared/shop.ts'
@@ -24,6 +24,7 @@ type Props = {
   disabled?: boolean
   paused?: boolean
   owner?: 'max' | 'ola'
+  presentation?: { controls: ReactNode; host: HTMLElement }
 }
 
 const tags = {
@@ -43,6 +44,14 @@ const family: GiftPerson[] = [
   { id: 'grandpa', name: 'Dziadek', person: 'grandpa', interests: ['gaming', 'home'] },
 ]
 const empty: GiftPerson = { id: '', name: '', person: 'add', interests: [] }
+// Only this cast is used for automatic presentations. Never show the presenter's
+// own edits or write the sample profile back into their local family.
+const cast: GiftPerson[] = family.map(person => {
+  if (person.id === 'dad') return { ...person, interests: ['sport', 'music'], description: 'Biega i słucha muzyki' }
+  if (person.id === 'mom') return { ...person, interests: ['music'], description: 'Lubi koncerty i festiwale' }
+  if (person.id === 'ola') return { ...person, description: 'Uwielbia muzykę i gry' }
+  return person
+})
 const describe = (person: GiftPerson) => person.description || person.interests.map(t => tags[t][0]).join(' · ')
 const maxSelected = 8
 // Per-tab, per-profile only. No local names are sent to merchants or the model.
@@ -50,7 +59,7 @@ const groups = new Map<string, GiftPerson[]>()
 export function clearGiftProfiles() { groups.clear() }
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 'max', paused = false }: Props) {
+export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 'max', paused = false, presentation }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const [opened, open] = useState(false)
   const [closing, close] = useState(false)
@@ -75,20 +84,21 @@ export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 
       <Plus aria-hidden />
     </button>
     {opened && !disabled && createPortal(
-      <FamilyScreen key={owner} owner={owner} selected={selected} closing={closing}
+      <FamilyScreen key={owner} owner={owner} selected={selected} closing={closing} presentation={presentation}
         paused={paused} done={done} beginClose={() => close(true)} anchor={button.current} />,
-      document.body)}
+      presentation?.host ?? document.body)}
   </>
 }
 
-function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anchor }: {
+function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anchor, presentation }: {
   selected: GiftPerson[]; owner: string; paused: boolean; closing: boolean; beginClose: () => void
   done: (people?: GiftPerson[], suggest?: boolean) => void; anchor: HTMLButtonElement | null
+  presentation?: Props['presentation']
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLDivElement>(null)
   const title = useId()
-  const [people, store] = useState(() => groups.get(owner) ?? family)
+  const [people, store] = useState(() => presentation ? cast : groups.get(owner) ?? family)
   const [ids, setIds] = useState(() => selected.map(p => p.id))
   const [active, focus] = useState<string>()
   const [edit, setEdit] = useState<GiftPerson>()
@@ -158,7 +168,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   }
   function finish(suggest = false) {
     if (closing) return
-    groups.set(owner, people)
+    if (!presentation) groups.set(owner, people)
     if (still || !anchor || !section.current || !chosen.length) return done(chosen, suggest)
     const target = anchor.getBoundingClientRect()
     const sources = [...section.current.querySelectorAll<HTMLElement>('[aria-pressed=true]')]
@@ -180,16 +190,16 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   const mainCast = people.slice(0, family.length)
   const custom = people.slice(family.length)
   return <dialog className="family-dialog" ref={dialog} aria-labelledby={title} data-still={still} data-exit={closing}
-    onCancel={e => { e.preventDefault(); back() }}>
+    data-presentation={!!presentation} onCancel={e => { e.preventDefault(); if (!presentation) back() }}>
     <div className="family-inner">
       <header className="family-header">
-        <button type="button" className="family-back" onClick={back} disabled={closing}
-          aria-label={edit ? 'Wróć do bliskich' : 'Wróć do czatu bez zmian'}><ArrowLeft aria-hidden />Wróć</button>
+        {presentation ? presentation.controls : <button type="button" className="family-back" onClick={back} disabled={closing}
+          aria-label={edit ? 'Wróć do bliskich' : 'Wróć do czatu bez zmian'}><ArrowLeft aria-hidden />Wróć</button>}
         <div>
           <h2 id={title} tabIndex={-1}>{edit
             ? edit.id ? 'Edytuj profil' : 'Dodaj osobę'
             : <>Dla kogo szukasz <em>prezentu?</em></>}</h2>
-          <p>{edit ? 'Imię i opis pozostają w tej karcie przeglądarki.' : 'Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.'}</p>
+          <p>{presentation ? 'Pokaz · wybór osoby i jej zainteresowań' : edit ? 'Imię i opis pozostają w tej karcie przeglądarki.' : 'Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.'}</p>
         </div>
         <span className="family-total" aria-live="polite"><Heart aria-hidden fill={ids.length ? 'currentColor' : 'none'} />{ids.length} / {maxSelected}</span>
       </header>
@@ -246,8 +256,8 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
               const id = person.id || 'add'
               const chosen = ids.includes(id)
               return <div key={id} className="family-cell" data-slot={id} data-lit={active === id}
-                onPointerEnter={e => { if (e.pointerType !== 'touch') focus(id) }}
-                onPointerLeave={e => { if (e.pointerType !== 'touch') focus(undefined) }}
+                onPointerEnter={e => { if (!presentation && e.pointerType !== 'touch') focus(id) }}
+                onPointerLeave={e => { if (!presentation && e.pointerType !== 'touch') focus(undefined) }}
                 onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) focus(undefined) }}
                 style={{ '--ff-delay': i * -.73 + 's',
                   animationDelay: still ? '0ms' : Math.abs(i - 4.5) * 47 + 'ms' } as CSSProperties}>
@@ -262,8 +272,8 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
                 </button>
                 {!add && active === id && !closing && <div className="family-hint">
                   <div><strong>{person.name}</strong><span>{describe(person)}</span></div>
-                  <button type="button" onClick={() => editor(person)} aria-label={'Edytuj profil ' + person.name}>
-                    <Pencil aria-hidden />Edytuj</button>
+                  {!presentation && <button type="button" onClick={() => editor(person)} aria-label={'Edytuj profil ' + person.name}>
+                    <Pencil aria-hidden />Edytuj</button>}
                 </div>}
               </div>
             })}
@@ -279,17 +289,17 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
             {detail ? <>
               <span><FamilyPortrait person={detail.person} /></span>
               <div><strong>{detail.name}</strong><p>{describe(detail)}</p></div>
-              <button type="button" className="family-edit" aria-label={'Edytuj osobę ' + detail.name} onClick={() => editor(detail)}>
-                <Pencil aria-hidden />Edytuj</button>
+              {!presentation && <button type="button" className="family-edit" aria-label={'Edytuj osobę ' + detail.name} onClick={() => editor(detail)}>
+                <Pencil aria-hidden />Edytuj</button>}
             </> : <p>{active === 'add' ? 'Dodaj bliską osobę i wybierz, co lubi.' : 'Wskaż osobę, żeby poznać jej zainteresowania.'}</p>}
           </div>
           <div className="family-actions">
-            {!!ids.length && <>
+            {!!ids.length && !presentation && <>
               <button type="button" className="family-clear" onClick={() => { setIds([]); focus(undefined); warn('') }}>Wyczyść</button>
               <button type="button" className="family-suggest" disabled={closing} onClick={() => finish(true)}>
                 <Sparkles aria-hidden />Podsuń pomysły</button>
             </>}
-            <button type="button" className="family-primary" disabled={closing}
+            <button type="button" className="family-primary" disabled={closing || (!!presentation && ids.length !== 1)}
               onClick={() => finish()}>{ids.length ? 'Wybieram (' + ids.length + ')' : 'Wróć do czatu'}<ArrowRight aria-hidden /></button>
           </div>
         </footer>
