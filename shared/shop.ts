@@ -62,7 +62,7 @@ export type CatalogItem = {
   offers: CatalogOffer[];
   suggestion?: { reason: string; gift?: GiftUse; personIndex?: number };
 };
-export const giftInterests = ['music', 'reading', 'travel', 'sport', 'gaming', 'home', 'tech', 'pets'] as const;
+export const giftInterests = ['music', 'reading', 'travel', 'sport', 'gaming', 'home', 'tech', 'pets', 'cats'] as const;
 export type GiftInterest = typeof giftInterests[number];
 export type Inspiration = { interests: GiftInterest[]; limitGrosz: number; others?: GiftInterest[][] | undefined };
 export type CatalogSearch = {

@@ -7,7 +7,7 @@ export const categories = {
   powerbank: 'Powerbank', mouse: 'Mysz komputerowa', keyboard: 'Klawiatura', phone: 'Smartfon',
   smartwatch: 'Smartwatch', tablet: 'Tablet', monitor: 'Monitor', laptop: 'Laptop',
   bike: 'Rower (miejski, górski, szosowy, trekkingowy, gravel, elektryczny lub dla dzieci)',
-  pets: 'Zabawka lub akcesorium dla psa', mug: 'Kubek', blanket: 'Koc', boardgame: 'Gra planszowa',
+  pets: 'Akcesorium, przysmak lub zabawka dla psa albo kota', mug: 'Kubek', blanket: 'Koc', boardgame: 'Gra planszowa',
   bottle: 'Termos lub butelka', book: 'Książka',
 } as const;
 export type Category = keyof typeof categories;
@@ -28,7 +28,11 @@ export const imageOrigins: readonly string[] = [
   'https://assets.mmsrg.com', 'https://pl.jbl.com', 'https://images.scentre.pl',
   'https://czytio.pl', 'https://cdn.4f.com.pl', 'https://api-products.sungroup.pl', 'https://media.zooplus.com',
   'https://ecsmedia.pl', 'https://i05.appmifile.com', 'https://files.refurbed.com',
-  'https://www.ikea.com',
+  'https://www.ikea.com', 'https://kapitanhak.pl', 'https://hakihurt.pl', 'https://equip.pl',
+  'https://decathlon.gp', 'https://decathlon.gf', 'https://decathlon.mq', 'https://decathlon.re',
+  'https://contents.mediadecathlon.com', 'https://a.allegroimg.com', 'https://www.busiboutique.com',
+  'https://assets.bosecreative.com', 'https://elektroshop.com.pl', 'https://abfoto.pl',
+  'https://galador.b-cdn.net', 'https://funtech.pl',
 ];
 const secureUrl = z.url({ protocol: /^https$/ }).refine(value => {
   const url = new URL(value);

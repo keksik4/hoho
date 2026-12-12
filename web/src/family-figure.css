@@ -1,0 +1,51 @@
+svg.family-figure, button svg.family-figure {
+  display:block; width:100%; height:100%; overflow:visible; stroke-width:4;
+}
+.family-figure :is(.ff-breathe,.ff-pom,.ff-eyes,.ff-tail,.ff-arm,.ff-dog-head,.ff-head) {
+  transform-box:fill-box; transform-origin:center;
+}
+.family-figure .ff-breathe { transform-origin:50% 100% }
+.family-figure .ff-head,.family-figure .ff-dog-head { transform-origin:50% 85% }
+.family-figure .ff-cat-head { transform-box:fill-box; transform-origin:50% 85% }
+.family-figure .ff-cat-tail { transform-box:fill-box; transform-origin:0 100% }
+.family-figure .ff-pom,.family-figure .ff-arm { transform-origin:40% 8% }
+.family-figure .ff-tail { transform-origin:12% 90% }
+:root[data-season=classic] .family-figure .ff-winter { display:none }
+@media (prefers-reduced-motion:no-preference) {
+  :is(.family-guest[data-paused=false],.family-dialog[data-still=false] .family-face) .ff-breathe {
+    animation: ff-breathe 3.8s var(--ff-delay,0s) ease-in-out infinite;
+  }
+  :is(.family-guest[data-paused=false],.family-dialog[data-still=false] .family-face) .ff-eyes {
+    animation: ff-blink 4.7s var(--ff-delay,0s) ease-in-out infinite;
+  }
+  :is(.family-guest[data-paused=false],.family-dialog[data-still=false] .family-face) .ff-tail {
+    animation: ff-wag .58s ease-in-out infinite alternate;
+  }
+  :is(.family-guest[data-paused=false],.family-dialog[data-still=false] .family-face) .ff-dog-head {
+    animation: ff-tilt 3.6s ease-in-out infinite;
+  }
+  :is(.family-guest[data-paused=false],.family-dialog[data-still=false] .family-face) .ff-cat-head {
+    animation: ff-tilt 4.7s ease-in-out -1.6s infinite reverse;
+  }
+  :is(.family-guest[data-paused=false],.family-dialog[data-still=false] .family-face) .ff-cat-tail {
+    animation: ff-sway 1.8s ease-in-out infinite alternate;
+  }
+  :is(.family-guest[data-paused=false],.family-dialog[data-still=false] button:is(:hover,:focus-visible)) .ff-arm {
+    animation: ff-wave 1.2s cubic-bezier(.27,.1,.49,1) 1;
+  }
+  .family-dialog[data-still=false] button:is(:hover,:focus-visible) .ff-head {
+    animation: ff-hello .9s ease 1;
+  }
+  .family-dialog[data-still=false] button:is(:hover,:focus-visible) .ff-pom { animation:ff-pom .8s ease-out 1 }
+}
+@keyframes ff-breathe { 48% { transform:scaleY(1.017) translateY(-.8px) } }
+@keyframes ff-blink { 0%,5%,100% { transform:none } 2.5% { transform:scaleY(.08) } }
+@keyframes ff-wag { from { transform:rotate(-17deg) } to { transform:rotate(22deg) } }
+@keyframes ff-sway { from { transform:rotate(-9deg) } to { transform:rotate(7deg) } }
+@keyframes ff-tilt { 20%,38% { transform:rotate(7deg) } 60%,78% { transform:rotate(-5deg) } }
+@keyframes ff-hello { 35% { transform:rotate(-6deg) translateY(-3px) } 65% { transform:rotate(3deg) } }
+@keyframes ff-pom { 20%,65% { transform:translateY(-5px) } 45% { transform:translateY(3px) } }
+@keyframes ff-wave {
+  30%,54% { transform:rotate(-122deg) }
+  42%,66% { transform:rotate(-99deg) }
+}

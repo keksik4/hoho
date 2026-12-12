@@ -1,8 +1,8 @@
-# safe sHoHop | Plan produktu i odbioru
+# sHoHop | Plan produktu i odbioru
 
 **12 grudnia 2026, Warszawa. Wersja po decyzji o rodzinnym wyborze 3D.** [Ustalenia zespołu](https://github.com/keksik4/hoho/issues/1) · [Kontrakt](../shared/shop.ts) · [Brief](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/brief) · [Materiały organizatora](https://builderbase.com/track-dashboard/track-i-agentic-ai-e2e/resources)
 
-safe sHoHop pomaga znaleźć prezent i bezpiecznie go wręczyć. Możesz znać wymarzony model albo wiedzieć tylko, że ktoś lubi muzykę i masz 200 zł. Agent sprawdza ofertę, liczy koszt, dopasowuje karty i ostrzega przed podejrzaną wiadomością. O zakupie i przekazaniu decyduje człowiek. Zimą aplikacja ma świąteczną oprawę. Zasady sprawdzania prezentu działają także przy innych okazjach.
+sHoHop pomaga znaleźć prezent i bezpiecznie go wręczyć. Możesz znać wymarzony model albo wiedzieć tylko, że ktoś lubi muzykę i masz 200 zł. Agent sprawdza ofertę, liczy koszt, dopasowuje karty i ostrzega przed podejrzaną wiadomością. O zakupie i przekazaniu decyduje człowiek. Zimą aplikacja ma świąteczną oprawę. Zasady sprawdzania prezentu działają także przy innych okazjach.
 
 ## Od pomysłu do wyboru
 

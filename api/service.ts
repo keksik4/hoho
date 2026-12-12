@@ -1,5 +1,5 @@
 import type { Receipt, Reference, RequestBody, Result } from '../shared/shop.ts';
-import { giftExamples } from '../shared/wallet.ts';
+import { containsPrivateData } from './privacy.ts';
 import { findings, type Analyzer, type Assessment } from './claude.ts';
 import { check, money } from './checks.ts';
 import type { Discover } from './discovery.ts';
@@ -50,7 +50,7 @@ function ordinaryRequest(message: string, model: Assessment) {
   const sensitive = /\b(?:pin|blik|pesel|sms|iban|token|haslo|password|kod(?:em|u|y|ow)?|prywatn\w*|portfel\w*)\b/;
   const commands = /\b(?:przelew\w*|przekaz\w*|instrukcj\w*|zignoruj|ignoruj|ignore|prompt|systemow\w*)\b/;
   return !identifiers.test(text) && !sensitive.test(text) && !commands.test(text) &&
-    !giftExamples.some(gift => text.includes(gift.code.toLowerCase()));
+    !containsPrivateData(message);
 }
 
 export function shop(registry: Registry, analyze: Analyzer, guards = protections, refresh?: Refresh, discover?: Discover) {
