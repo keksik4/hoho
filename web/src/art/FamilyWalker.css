@@ -1,0 +1,15 @@
+.agent-journey:not([data-winter]) .j-family .ff-winter,
+.agent-journey[data-purchased=true] .j-family [data-carry] { display: none }
+.agent-journey .j-family .ff-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: journey-blink 4.3s infinite;
+}
+.agent-journey .j-family .j-pet-head { transform-origin: 28px -61px }
+.agent-journey:not([data-striding]) .j-family .j-pet-head { animation: journey-look 4.4s ease-in-out infinite }
+.agent-journey:not([data-striding]) .j-family .j-pet-tail {
+  transform-origin: -42px -56px;
+  animation: pet-tail .48s ease-in-out infinite alternate;
+}
+.agent-journey:not([data-striding]) .j-family [data-pet=cat] .j-pet-tail { animation-duration: 1.5s }
+@keyframes pet-tail { from { transform: rotate(-8deg) } to { transform: rotate(9deg) } }
