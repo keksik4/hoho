@@ -1,3 +1,4 @@
+import { christmasRequest } from '../../shared/holiday.ts'
 import type {
   CatalogItem, CatalogOffer, CatalogSearch, Check, Deal, Evidence, Item, Offer, Product, Proposal, Rating,
   Receipt, Reference, RequestBody, Result, Snapshot,
@@ -242,10 +243,12 @@ function forAccount(user: Session) {
   return (value: unknown): value is Snapshot => isSnapshot(value) && value.wallet.user === user
 }
 
-function forRequest({ intent }: RequestBody): Validator<Result> {
-  if (intent.kind !== 'assist' || !intent.inspiration) return isResult
+function forRequest({ intent, message }: RequestBody): Validator<Result> {
+  if (intent.kind !== 'assist') return isResult
+  const plan = message === christmasRequest && intent.occasion === 'christmas'
+  if (!intent.inspiration) return (value: unknown): value is Result => isResult(value) && (!value.giftPlan || plan)
   const people = 1 + (intent.inspiration.others?.length ?? 0)
-  return (value: unknown): value is Result => isResult(value) && (!value.catalog || value.catalog.items.every(item => {
+  return (value: unknown): value is Result => isResult(value) && !value.giftPlan && (!value.catalog || value.catalog.items.every(item => {
     const index = item.suggestion?.personIndex
     return index === undefined || index < people
   }))

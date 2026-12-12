@@ -50,6 +50,9 @@
 .show-controls .show-stop svg { width: 14px; height: 14px }
 .show-header .show-controls button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
 .show-header .show-controls button[data-tip]::after { top: calc(100% + 17px); right: 0 }
+@media (hover: none) {
+  .show-header [data-tip]:not(:focus-visible)::after { display: none }
+}
 @media (prefers-reduced-motion: no-preference) {
   .show-header[data-paused=false] .show-heading [role=status] span { animation: show-status .31s var(--ease) backwards }
   .show-header[data-paused=false] .show-heading strong::before { animation: show-dot 2.4s ease-in-out infinite }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { RequestBody, Result } from '../../shared/shop.ts'
-import { createGiftSearch, giftRequests, type GiftSlot } from '../src/giftSearch.ts'
+import type { GiftUse, Item, RequestBody, Result } from '../../shared/shop.ts'
+import { createGiftSearch, familyCatalogs, giftRequests, walletCatalog, type GiftSlot } from '../src/giftSearch.ts'
 
 const people = [
   { interests: ['reading', 'home', 'home'] as ('reading' | 'home')[], id: 'local-id', name: 'Moja babcia', person: 'grandma' },
@@ -28,6 +28,67 @@ function setup() {
   const settle = () => { done++ }
   return { controller, calls, settle, done: () => done, slots: () => slots }
 }
+
+const card: Item = { kind: 'gift', id: 'G200', merchant: 'Media Expert', valueGrosz: 20_000, version: 1, title: 'Karta' }
+const credit: GiftUse = {
+  itemId: card.id, merchant: 'Media Expert', version: 1, valueGrosz: 20_000,
+  appliedGrosz: 18_900, remainingGrosz: 1_100, dueGrosz: 0,
+}
+function withCard(request: RequestBody, gift = credit): GiftSlot {
+  const result = answer('gift')
+  const catalog = result.catalog!
+  catalog.maxDeliveryDays = 2
+  const item = catalog.items[0]!
+  item.suggestion = { personIndex: 0, reason: 'Pasuje do zainteresowań', gift: { ...gift } }
+  item.offers = [{ store: 'Media Expert', url: 'https://www.mediaexpert.pl/test',
+    checkedAt: '2026-12-12', priceGrosz: 18_000, shippingGrosz: 900 }]
+  return { request, status: 'ready', result }
+}
+
+test('one gift card is shown once in selection order even when the second reply arrived first', () => {
+  const first = withCard(requests[0]!)
+  const second = withCard(requests[1]!)
+  const original = structuredClone([first, second])
+  const early = familyCatalogs([{ status: 'loading', request: first.request }, second], [card])
+  assert.equal(early[1]?.items[0]?.suggestion?.gift, undefined)
+  assert.equal(early[1]?.items[0]?.offers.length, 1)
+  const ready = familyCatalogs([first, second], [card])
+  assert.deepEqual(ready[0]?.items[0]?.suggestion?.gift, credit)
+  assert.deepEqual(ready[1]?.items[0]?.suggestion, { personIndex: 0, reason: 'Pasuje do zainteresowań' })
+  assert.equal(ready[1]?.maxDeliveryDays, 2)
+  assert.deepEqual([first, second], original)
+  const failed = familyCatalogs([{ status: 'error', request: first.request }, second], [card])
+  assert.deepEqual(failed[1]?.items[0]?.suggestion?.gift, credit)
+})
+
+test('a stale, spent, transferred or ambiguous card cannot mask a later current credit', () => {
+  const first = withCard(requests[0]!)
+  const second = withCard(requests[1]!, { ...credit, version: 2 })
+  const next = familyCatalogs([first, second], [{ ...card, version: 2 }])
+  assert.equal(next[0]?.items[0]?.suggestion?.gift, undefined)
+  assert.equal(next[1]?.items[0]?.suggestion?.gift?.version, 2)
+  for (const wallet of [
+    [], [{ ...card, valueGrosz: 0 }], [{ ...card, valueGrosz: 1_100 }], [{ ...card, merchant: 'Inny sklep' }],
+    [{ ...card, kind: 'order' as const }], [card, { ...card, version: 2 }],
+  ]) {
+    assert.ok(familyCatalogs([first, second], wallet).every(c => !c?.items[0]?.suggestion?.gift))
+  }
+  const bad = withCard(requests[0]!, { ...credit, appliedGrosz: 18_000 })
+  const rejected = familyCatalogs([bad, first], [card])
+  assert.equal(rejected[0]?.items[0]?.suggestion?.gift, undefined)
+  assert.deepEqual(rejected[1]?.items[0]?.suggestion?.gift, credit)
+})
+
+test('different cards can be used independently but repeated suggestions never multiply their value', () => {
+  const other = { ...card, id: 'G201' }
+  const first = withCard(requests[0]!)
+  const second = withCard(requests[1]!, { ...credit, itemId: other.id })
+  const pair = familyCatalogs([first, second], [card, other])
+  assert.deepEqual(pair.map(c => c?.items[0]?.suggestion?.gift?.itemId), ['G200', 'G201'])
+  const catalog = first.result!.catalog!
+  const repeated = walletCatalog({ ...catalog, items: [...catalog.items, ...catalog.items] }, [card])
+  assert.deepEqual(repeated.items.map(item => item.suggestion?.gift?.itemId), ['G200', undefined])
+})
 
 test('one anonymous payload per person, including repeated interests and an exact budget', () => {
   assert.equal(requests.length, people.length)

@@ -1,5 +1,7 @@
-import type { GiftInterest, RequestBody, Result } from '../../shared/shop.ts'
+import type { CatalogSearch, GiftInterest, Item, RequestBody, Result } from '../../shared/shop.ts'
+import { simulatedTotal } from '../../shared/shipping.ts'
 import { api, describeError } from './api.ts'
+import { validCredit } from './checkout.ts'
 import { inspirationRequest } from './presentation.ts'
 
 export type GiftSlot = {
@@ -7,6 +9,38 @@ export type GiftSlot = {
   request: RequestBody
   result?: Result
   error?: string
+}
+
+// Show each gift card once, against a current matching offer. Never change the
+// original responses, which may be revisited after checkout or a profile switch.
+export function walletCatalog(catalog: CatalogSearch, cards: Item[], used = new Set<string>()): CatalogSearch {
+  const items = catalog.items.map(item => {
+    const gift = item.suggestion?.gift
+    if (!gift || !item.suggestion) return item
+    const [card, duplicate] = cards.filter(item => item.id === gift.itemId)
+    if (!used.has(gift.itemId) && !duplicate && card?.kind === 'gift' &&
+      card.version === gift.version && card.merchant === gift.merchant && card.valueGrosz === gift.valueGrosz &&
+      item.offers.some(offer => offer.safety?.status !== 'blocked' && validCredit(gift, simulatedTotal(offer), offer.store))) {
+      used.add(gift.itemId)
+      return item
+    }
+    const suggestion = { ...item.suggestion }
+    delete suggestion.gift
+    return { ...item, suggestion }
+  })
+  return { ...catalog, items }
+}
+
+export function familyCatalogs(slots: GiftSlot[], cards: Item[]) {
+  const used = new Set<string>()
+  let earlierPending = false
+  return slots.map(({ status, result }) => {
+    if (status === 'loading') earlierPending = true
+    if (status !== 'ready' || !result?.catalog) return
+    // Product results are immediately usable. Show a discount only once all
+    // earlier recipients in the selected order have had their turn.
+    return walletCatalog(result.catalog, earlierPending ? [] : cards, used)
+  })
 }
 
 type Recipient = { interests: GiftInterest[]; description?: string; name?: string }

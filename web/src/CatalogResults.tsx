@@ -14,10 +14,12 @@ import { StoreMark } from './StoreMark.tsx'
 import { Modal } from './ui.tsx'
 import './catalog.css'
 
+export type PrepareProduct = (id: string, title: string, limitGrosz: number, maxDeliveryDays?: number) => void
+
 type Props = {
   catalog: CatalogSearch
   onFocusItem?: (index: number) => void
-  prepare: (id: string, title: string, limitGrosz: number) => void
+  prepare: PrepareProduct
   disabled?: boolean
   people?: string[]
   explanation?: string
@@ -137,9 +139,11 @@ function Photo({ item, url, failed, open, enlarged }: {
   )
 }
 
-type CardProps = Pick<Props, 'prepare' | 'disabled' | 'people'> & { item: CatalogItem; limit?: number }
+type CardProps = Pick<Props, 'prepare' | 'disabled' | 'people'> & {
+  item: CatalogItem; limit?: number; maxDeliveryDays?: number
+}
 
-function Card({ item, prepare, disabled, limit, people }: CardProps) {
+function Card({ item, prepare, disabled, limit, maxDeliveryDays, people }: CardProps) {
   const heading = useId()
   const [detail, setDetail] = useState<'photo' | 'details'>()
   const [broken, setBroken] = useState<string[]>([])
@@ -151,7 +155,7 @@ function Card({ item, prepare, disabled, limit, people }: CardProps) {
   const index = suggestion?.personIndex
   const person = index !== undefined && Number.isSafeInteger(index) && index >= 0 ? people?.[index]?.trim() : undefined
   const gift = suggestion?.gift
-  const covered = gift && offers.find(o => validCredit(gift, total(o), o.store))
+  const covered = gift && offers.find(o => o.safety?.status !== 'blocked' && validCredit(gift, total(o), o.store))
   const recipient = suggestion && <span className="catalog-recipient">
     <Gift aria-hidden /><bdi>{person || 'Pomysł na prezent'}</bdi>
   </span>
@@ -165,7 +169,7 @@ function Card({ item, prepare, disabled, limit, people }: CardProps) {
   function choose() {
     if (disabled || quote === undefined) return
     setDetail(undefined)
-    prepare(item.id, item.title, quote)
+    prepare(item.id, item.title, quote, maxDeliveryDays)
   }
 
   return (
@@ -318,7 +322,8 @@ function Carousel({ catalog, prepare, disabled, people, onFocusItem }: Props) {
           <li key={item.id + ':' + index} inert={index < start || index >= end}
             onPointerEnter={() => onFocusItem?.(index)} onFocusCapture={() => onFocusItem?.(index)}
             onPointerDown={() => onFocusItem?.(index)}>
-            <Card item={item} prepare={prepare} disabled={disabled} limit={catalog.limitGrosz} people={people} />
+            <Card item={item} prepare={prepare} disabled={disabled} limit={catalog.limitGrosz}
+              maxDeliveryDays={catalog.maxDeliveryDays} people={people} />
           </li>
         ))}
       </ol>

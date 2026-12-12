@@ -50,7 +50,7 @@ function capture(t: TestContext, reply: (index: number, options: RequestInit) =>
   return calls
 }
 
-test('klient pokazu i klient zwykły zachowują własne ścieżki także przy przeplataniu wywołań', async t => {
+test('wszystkie operacje sklepu i pokazu trafiają do właściwej przestrzeni z dokładnym zestawem pól', async t => {
   const replies: unknown[] = []
   const expected: ReturnType<typeof capture> = []
   const calls = capture(t, index => Response.json(replies[index]))
@@ -78,9 +78,10 @@ test('klient pokazu i klient zwykły zachowują własne ścieżki także przy pr
 })
 
 test('odwrotna kolejność odpowiedzi i anulowanie pokazu nie zmieniają trwającej zwykłej prośby', async t => {
-  const slow = Promise.withResolvers<Response>()
+  let release!: (response: Response) => void
+  const slow = new Promise<Response>(resolve => { release = resolve })
   const calls = capture(t, (index, options) => {
-    if (index === 0) return slow.promise
+    if (index === 0) return slow
     if (index === 1) return Response.json(response)
     return new Promise((_, reject) => {
       options.signal!.addEventListener('abort', () => reject(new DOMException('Przerwano', 'AbortError')), { once: true })
@@ -92,7 +93,7 @@ test('odwrotna kolejność odpowiedzi i anulowanie pokazu nie zmieniają trwają
   const pending = finishShow(reserve, controller.signal)
   controller.abort()
   await assert.rejects(pending)
-  slow.resolve(Response.json(stopped))
+  release(Response.json(stopped))
   assert.deepEqual(await live, stopped)
   assert.deepEqual(calls, [
     { path: '/api/agent', method: 'POST', body: purchase },
@@ -111,6 +112,35 @@ test('SF-205 wymaga odrębnej zgody. Samo otrzymanie podsumowania nie wysyła po
   assert.deepEqual(await finishShow(yes, signal, pending), order)
   assert.deepEqual(calls[1], { path: '/api/show/finish', method: 'POST', body: yes })
   assert.equal(calls.length, 2)
+})
+
+test('uzgodniona cena głośnika trafia wyłącznie do pokazu. Potwierdzenie zawiera tylko ID wyświetlonej zgody', async t => {
+  const buy = { kind: 'negotiated', id: draft.id, revision: 5, amountGrosz: 28_000, method: 'visa' } as const
+  const expected = { ...consent, title: draft.title, totalGrosz: buy.amountGrosz }
+  const saved = { ...order, title: expected.title, totalGrosz: expected.totalGrosz }
+  const calls = capture(t, index => Response.json(index ? saved : expected))
+  const { signal } = new AbortController()
+  const summary = await finishShow(buy, signal)
+  assert.equal(summary.stage, 'consent')
+  assert.deepEqual(summary, expected)
+  assert.equal(calls.length, 1)
+  assert.deepEqual(await finishShow(yes, signal, summary), saved)
+  assert.deepEqual(calls, [
+    { path: '/api/show/finish', method: 'POST', body: buy },
+    { path: '/api/show/finish', method: 'POST', body: yes },
+  ])
+})
+
+test('bez właściwego podsumowania, po wyjściu lub po zmianie warunków nie powstaje nawet żądanie HTTP', async t => {
+  const calls = capture(t, () => Response.json(order))
+  const { signal } = new AbortController()
+  await assert.rejects(finishShow(yes, signal))
+  await assert.rejects(finishShow(yes, signal, { ...consent, proposalId: draft.id }))
+  await assert.rejects(finishShow(yes, signal, { ...consent, totalGrosz: 1 }))
+  await assert.rejects(finishShow(reserve, signal, consent))
+  await assert.rejects(finishShow(yes, AbortSignal.abort(), consent))
+  await assert.rejects(finishShow({ kind: 'negotiated', id: draft.id, revision: 5, amountGrosz: 28_001, method: 'visa' }, signal))
+  assert.deepEqual(calls, [])
 })
 
 test('nieoczekiwany etap, błąd lub zmieniona odpowiedź nie powodują potwierdzenia, próby ponownej ani przejścia do sklepu', async t => {
