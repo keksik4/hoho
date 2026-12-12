@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useId, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { Sparkles } from 'lucide-react'
@@ -15,12 +16,6 @@ import './panorama.css'
 const ink = '#12264a'
 const gold = '#ffdb46'
 const cream = '#fff9e8'
-const playLabels = {
-  buy: 'Rozkołysz produkt na wystawie',
-  transfer: 'Puść papierowy samolot',
-  verify: 'Uruchom tramwaj i światła sceny',
-}
-
 function LightShow({ play }: { play: number }) {
   const led = useId()
   return (
@@ -110,6 +105,11 @@ type Props = {
 }
 
 export function Panorama({ step, product, sender, phase, decision, reason }: Props) {
+  const playLabels = {
+    buy: t('Rozkołysz produkt na wystawie', 'Swing the item in the shop window'),
+    transfer: t('Puść papierowy samolot', 'Launch the paper plane'),
+    verify: t('Uruchom tramwaj i światła sceny', 'Start the tram and light up the stage'),
+  }
   const stage = useRef<HTMLDivElement>(null)
   const [played, setPlayed] = useState({ step, count: 0 })
   const play = played.step === step ? played.count : 0

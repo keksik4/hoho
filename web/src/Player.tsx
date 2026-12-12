@@ -4,10 +4,39 @@ import type { DialogueLine } from '../../shared/shop.ts'
 import recorded from '../public/dialogue/manifest.json'
 import { Fan, Guide } from './art/People.tsx'
 import { caption, isDialogue } from './dialogue.ts'
+import { language, t } from './i18n.ts'
 import { Modal } from './ui.tsx'
 import './player.css'
 
-const speakers = { fan: 'Fanka', guide: 'Przewodnik' }
+const speakerName = (person: DialogueLine['speaker']) => person === 'fan' ? t('Fanka', 'Fan') : t('Przewodnik', 'Guide')
+
+// Match the exact words in the audio. Reordered or unfamiliar cues must not
+// receive a translation meant for a different part of the recording.
+const english = new Map<string, string>([
+  ['Ich habe ein Ticket für achtzig Euro gefunden.', 'I found a ticket for 80 euros.'],
+  ['Der Verkäufer will, dass ich sofort per Überweisung zahle.', 'The seller wants a bank transfer right away.'],
+  ['Ist das sicher?', 'Is that safe?'],
+  ['Warte mit der Überweisung.', 'Hold off on the transfer.'],
+  ['Wie will er dir das Ticket schicken?', 'How will he send you the ticket?'],
+  ['Er schickt mir nur einen Screenshot.', 'He’ll just send me a screenshot.'],
+  ['Reicht das am Eingang?', 'Will that get me in?'],
+  ['Ein Bild kann veraltet sein.', 'An image can be out of date.'],
+  ['Ich prüfe die Version und ob er das Ticket noch übertragen darf.', 'I’ll check the version and whether he can still transfer the ticket.'],
+])
+for (const line of recorded.lines) {
+  if (line.cues.every(cue => english.has(cue.de)) && line.cues.map(cue => cue.de).join(' ') === line.de) {
+    english.set(line.de, line.cues.map(cue => english.get(cue.de)).join(' '))
+  }
+}
+
+function Subtitles({ line }: { line: Pick<DialogueLine, 'de' | 'pl'> }) {
+  const translation = language() === 'en' && english.get(line.de)
+  return <>
+    <p lang="de">{line.de}</p>
+    <p lang={translation ? 'en' : 'pl'}>{translation || line.pl}</p>
+  </>
+}
+
 type Playback = 'start' | 'playing' | 'paused' | 'finished' | 'failed'
 type Guided = { paused: boolean; onDone: () => void; onCue?: (index: number) => void }
 type PlayerProps = { autoplay?: boolean; onQuestion?: () => void; guided?: Guided }
@@ -29,13 +58,13 @@ const cueTimes = clips.flatMap(clip => clip.cues.map(cue => clip.start + cue.atM
 const question = clips.find(clip => clip.id === 'fan-2')
 const questionTime = question ? question.start + (question.cues[1]?.atMs ?? 0) : duration
 
-const Voice = memo(function Voice({ person, active }: { person: DialogueLine['speaker']; active: boolean }) {
+const Voice = memo(function Voice({ person, name, active }: { person: DialogueLine['speaker']; name: string; active: boolean }) {
   return <span className="radio-voice" data-voice={person} data-active={active}>
     <span className="radio-face" aria-hidden="true">
       {person === 'fan' ? <svg viewBox="-88 -282 177 177"><Fan ola /></svg>
         : <svg viewBox="-106 -137 202 202"><Guide /></svg>}
     </span>
-    <span>{speakers[person]}</span>
+    <span>{name}</span>
     <span className="radio-meter" aria-hidden="true"><i /><i /><i /></span>
   </span>
 })
@@ -128,28 +157,27 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
     }
   }, [time, paused, hidden, finished, onQuestion, onDone, onCue, cueIndex])
 
-  return <section className="radio guided-radio" aria-label="Rozmowa demonstracyjna" data-speaker={clip.speaker}
+  return <section className="radio guided-radio" aria-label={t('Rozmowa demonstracyjna', 'Demo conversation')} data-speaker={clip.speaker}
     data-playing={playing} data-silent={silent} data-finished={finished}>
     <audio ref={audio} preload="none" />
     <div className="radio-duet">
-      <Voice person="fan" active={clip.speaker === 'fan'} />
-      <Voice person="guide" active={clip.speaker === 'guide'} />
+      <Voice person="fan" name={speakerName('fan')} active={clip.speaker === 'fan'} />
+      <Voice person="guide" name={speakerName('guide')} active={clip.speaker === 'guide'} />
     </div>
     <div role="status" aria-atomic="true" className="radio-lines">
       <div key={cue.de} className="captions">
-        <span className="sr-only">{speakers[clip.speaker]}</span>
-        <p lang="de">{cue.de}</p>
-        <p lang="pl">{cue.pl}</p>
+        <span className="sr-only">{speakerName(clip.speaker)}</span>
+        <Subtitles line={cue} />
       </div>
     </div>
     <div className="radio-foot">
-      <span>{silent ? 'Napisy' : 'DE / PL'}</span>
-      <span className="radio-progress" role="progressbar" aria-label="Postęp rozmowy" aria-valuenow={Math.round(100 * time / duration)}>
+      <span>{silent ? t('Napisy', 'Subtitles') : t('DE / PL', 'DE / EN')}</span>
+      <span className="radio-progress" role="progressbar" aria-label={t('Postęp rozmowy', 'Conversation progress')} aria-valuenow={Math.round(100 * time / duration)}>
         {clips.map(line => <span key={line.id} style={{ flex: line.durationMs }}>
           <i style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, (time - line.start) / line.durationMs)) + ')' }} />
         </span>)}
       </span>
-      <span className="radio-credit">Głosy <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a></span>
+      <span className="radio-credit">{t('Głosy', 'Voices')} <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a></span>
     </div>
   </section>
 }
@@ -271,19 +299,22 @@ function ManualPlayer({ autoplay, onQuestion }: Omit<PlayerProps, 'guided'>) {
     if (index + 1 < lines.length) play(index + 1)
     else setState('finished')
   }
-  const action = playing ? 'Pauza' : state === 'paused' ? 'Wznów rozmowę' : 'Odtwórz rozmowę'
+  const action = playing ? t('Pauza', 'Pause') : state === 'paused' ? t('Wznów rozmowę', 'Resume conversation') : t('Odtwórz rozmowę', 'Play conversation')
+  const replay = t('Powtórz rozmowę', 'Replay conversation')
+  const sound = muted ? t('Włącz dźwięk', 'Unmute') : t('Wycisz', 'Mute')
+  const transcriptLabel = t('Tekst rozmowy', 'Transcript')
   const ratio = state === 'finished' ? 1 : timeline.duration
     ? ((timeline.starts[index] ?? 0) + Math.min(position, line?.durationMs ?? 0)) / timeline.duration
     : index / (lines.length || 1)
   return (
-    <section className="radio" aria-label="Rozmowa demonstracyjna" data-playing={playing} data-speaker={line?.speaker}>
+    <section className="radio" aria-label={t('Rozmowa demonstracyjna', 'Demo conversation')} data-playing={playing} data-speaker={line?.speaker}>
       <audio ref={audio} preload="none" onEnded={advance} onError={() => {
         if (audio.current?.hasAttribute('src')) setState('failed')
       }} />
       <div className="radio-title">
-        <span className="speaker">{line ? speakers[line.speaker] : 'Rozmowa'} {line && <small>{index + 1}/{lines.length}</small>}</span>
-        <span className="radio-credit">Głosy <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a></span>
-        <span className="radio-languages">DE / PL</span>
+        <span className="speaker">{line ? speakerName(line.speaker) : t('Rozmowa', 'Conversation')} {line && <small>{index + 1}/{lines.length}</small>}</span>
+        <span className="radio-credit">{t('Głosy', 'Voices')} <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a></span>
+        <span className="radio-languages">{t('DE / PL', 'DE / EN')}</span>
       </div>
       {line && cue && (
         <>
@@ -293,8 +324,7 @@ function ManualPlayer({ autoplay, onQuestion }: Omit<PlayerProps, 'guided'>) {
             </div>
             <div aria-live="polite" aria-atomic="true">
               <div key={cue.de} className="captions">
-                <p lang="de">{cue.de}</p>
-                <p lang="pl">{cue.pl}</p>
+                <Subtitles line={cue} />
               </div>
             </div>
           </div>
@@ -302,41 +332,40 @@ function ManualPlayer({ autoplay, onQuestion }: Omit<PlayerProps, 'guided'>) {
             <button type="button" className="play" aria-label={action} onClick={toggle}>
               {playing ? <Pause /> : <Play />}
             </button>
-            <div className="waveform" role="progressbar" aria-label="Postęp rozmowy" aria-valuenow={Math.round(100 * ratio)}>
+            <div className="waveform" role="progressbar" aria-label={t('Postęp rozmowy', 'Conversation progress')} aria-valuenow={Math.round(100 * ratio)}>
               {Array.from({ length: 44 }, (_, i) =>
                 <i key={i} style={{ height: (20 + Math.abs(Math.sin(i*3.59)*Math.cos(i*.72))*75) + '%', animationDelay: i*-.09+'s' }}
                   data-elapsed={i/44 < ratio} />)}
             </div>
-            <button type="button" className="icon" data-tip="Powtórz rozmowę" aria-label="Powtórz rozmowę" onClick={() => play(0)}><RotateCcw /></button>
-            <button type="button" className="icon" aria-label={muted ? 'Włącz dźwięk' : 'Wycisz'} data-tip={muted ? 'Włącz dźwięk' : 'Wycisz'}
+            <button type="button" className="icon" data-tip={replay} aria-label={replay} onClick={() => play(0)}><RotateCcw /></button>
+            <button type="button" className="icon" aria-label={sound} data-tip={sound}
               onClick={() => { if (audio.current) audio.current.muted = !muted; setMuted(!muted) }}>
               {muted ? <VolumeX /> : <Volume2 />}
             </button>
-            <button type="button" className="icon" data-tip="Tekst rozmowy" aria-label="Tekst rozmowy" aria-haspopup="dialog" onClick={() => {
+            <button type="button" className="icon" data-tip={transcriptLabel} aria-label={transcriptLabel} aria-haspopup="dialog" onClick={() => {
               if (playing) toggle()
               setTranscript(true)
             }}><Captions /></button>
           </div>
-          {state === 'finished' && <p className="sr-only" role="status">Nagranie zakończone. Sprawdź bieżący tekst oferty.</p>}
+          {state === 'finished' && <p className="sr-only" role="status">{t('Nagranie zakończone. Sprawdź bieżący tekst oferty.', 'Recording finished. Check the current offer text.')}</p>}
         </>
       )}
       {state === 'failed' && (line
-        ? <p className="radio-note" role="alert">Dźwięk jest niedostępny. Otwórz tekst rozmowy lub spróbuj ponownie.</p>
-        : <div className="radio-note" role="alert">Nie udało się wczytać rozmowy.
-            <button type="button" className="small" onClick={() => setVersion(v => v + 1)}>Wczytaj nagranie</button>
+        ? <p className="radio-note" role="alert">{t('Dźwięk jest niedostępny. Otwórz tekst rozmowy lub spróbuj ponownie.', 'Audio unavailable. Open the transcript or try again.')}</p>
+        : <div className="radio-note" role="alert">{t('Nie udało się wczytać rozmowy.', 'Could not load the conversation.')}
+            <button type="button" className="small" onClick={() => setVersion(v => v + 1)}>{t('Wczytaj nagranie', 'Reload recording')}</button>
           </div>)}
       {transcript && (
-        <Modal title="Tekst rozmowy" close={() => setTranscript(false)}>
+        <Modal title={transcriptLabel} close={() => setTranscript(false)}>
           <ol className="transcript">
             {lines.map(item => (
               <li key={item.id}>
-                <strong>{speakers[item.speaker]}</strong>
-                <p lang="de">{item.de}</p>
-                <p lang="pl">{item.pl}</p>
+                <strong>{speakerName(item.speaker)}</strong>
+                <Subtitles line={item} />
               </li>
             ))}
           </ol>
-          <p>Rozmowa demonstracyjna · DE / PL · Głosy syntetyczne ElevenLabs</p>
+          <p>{t('Rozmowa demonstracyjna · DE / PL · Głosy syntetyczne ElevenLabs', 'Demo conversation · DE / EN · Synthetic voices by ElevenLabs')}</p>
         </Modal>
       )}
     </section>

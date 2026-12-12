@@ -1,3 +1,4 @@
+import { serverText, t } from './i18n.ts'
 import { Backpack, BookOpen, Check, CircleAlert, Gift, Headphones, LampDesk, LoaderCircle, MessageCircleMore, ShoppingBag, Speaker, Ticket, X } from 'lucide-react'
 import type { TraceStep } from '../../shared/trace.ts'
 import type { Account, Mode } from './logic.ts'
@@ -8,14 +9,6 @@ import type { GiftPerson } from './FamilyPicker.tsx'
 import { routeFor } from './route.ts'
 import './welcome-progress.css'
 
-const heads = {
-  idle: 'Czego szukasz?',
-  buy: 'Znajdź najlepszą cenę',
-  transfer: 'Przekaż kartę',
-  verify: 'Sprawdź ofertę',
-  assist: 'Twoja prośba',
-}
-
 const icons: Record<string, typeof ShoppingBag> = {
   headphones: Headphones, speaker: Speaker, backpack: Backpack, reader: BookOpen, lamp: LampDesk,
 }
@@ -23,13 +16,13 @@ const icons: Record<string, typeof ShoppingBag> = {
 const markers = { active: LoaderCircle, pass: Check, warn: CircleAlert, block: X }
 
 function caption(step: TraceStep) {
-  if (step.phase === 'start') return step.value
+  if (step.phase === 'start') return serverText(step.value)
   if (step.source === 'model' && step.label === 'Analiza prośby' && step.value === 'Bez dostępu do portfela') {
-    return 'AI nie ma dostępu do portfela'
+    return t('AI nie ma dostępu do portfela', 'AI cannot access your cards')
   }
-  if (step.source === 'model' && step.label === 'Rozpoznano') return 'Cel prośby · ' + step.value
-  if (step.source === 'store' && step.phase === 'step') return 'Oferta · ' + step.label
-  return step.label
+  if (step.source === 'model' && step.label === 'Rozpoznano') return t('Cel prośby · ', 'Your request · ') + serverText(step.value)
+  if (step.source === 'store' && step.phase === 'step') return t('Oferta · ', 'Offer · ') + step.label
+  return serverText(step.label)
 }
 
 // Show only events already received, without estimating a remaining duration.
@@ -53,6 +46,13 @@ type Props = {
   user: Account; paused: boolean; product?: string; trace?: Trace
 }
 export function Welcome({ guest, winter, draft, mode, operation, user, paused, product, trace }: Props) {
+  const heads = {
+    idle: t('Czego szukasz?', 'What are you looking for?'),
+    buy: t('Znajdź najlepszą cenę', 'Find the best price'),
+    transfer: t('Przekaż kartę', 'Send a gift card'),
+    verify: t('Sprawdź ofertę', 'Check an offer'),
+    assist: t('Twoja prośba', 'Your request'),
+  }
   const { phase, submitted, result, error, syncing } = operation
   const trip = routeFor(mode, submitted, result, product)
   const { destination } = trip
@@ -64,24 +64,24 @@ export function Welcome({ guest, winter, draft, mode, operation, user, paused, p
   const hero = winter && destination === 'idle' && !phase && !result && !error
   const searching = phase === 'agent' && mode === 'assist' && submitted?.intent.kind === 'assist'
     && !operation.family.active && !error
-  const heading = guest && submitted?.intent.kind === 'assist' && submitted.intent.inspiration ? 'Pomysły na prezent'
-    : reason === 'CANCELLED' ? 'Anulowano prośbę' : reason === 'PURCHASED' ? 'Zakup gotowy'
-    : reason === 'TRANSFERRED' ? 'Karta przekazana' : heads[destination]
-  const line = error ? 'Nie udało się dokończyć zadania.' : syncing ? 'Odświeżam karty i zamówienia.'
-    : phase === 'confirm' ? 'Sprawdzam zgodę i warunki operacji.'
-    : phase === 'cancel' ? 'Anuluję propozycję.'
-    : phase ? 'Analizuję Twoją prośbę…'
+  const heading = guest && submitted?.intent.kind === 'assist' && submitted.intent.inspiration ? t('Pomysły na prezent', 'Gift ideas')
+    : reason === 'CANCELLED' ? t('Anulowano prośbę', 'Request cancelled') : reason === 'PURCHASED' ? t('Zakup gotowy', 'Purchase complete')
+    : reason === 'TRANSFERRED' ? t('Karta przekazana', 'Card sent') : heads[destination]
+  const line = error ? t('Nie udało się dokończyć zadania.', 'Couldn’t complete your request.') : syncing ? t('Odświeżam karty i zamówienia.', 'Updating your cards and orders.')
+    : phase === 'confirm' ? t('Sprawdzam zgodę i warunki operacji.', 'Checking your approval and the terms.')
+    : phase === 'cancel' ? t('Anuluję propozycję.', 'Cancelling the offer.')
+    : phase ? t('Analizuję Twoją prośbę…', 'Reading your request…')
     : ''
   return (
     <div className="welcome" data-typing={typing} data-searching={searching}>
       <div className="hello">
-        {hero ? <h1 key="winter-title" className="winter-title">Co włożyć{' '}<em>pod choinkę?
+        {hero ? <h1 key="winter-title" className="winter-title">{t('Co włożyć', 'What goes')}{' '}<em>{t('pod choinkę?', 'under the tree?')}
           <svg aria-hidden="true" viewBox="0 0 450 28" fill="none" preserveAspectRatio="none">
             <path d="M5 22Q156 -2 442 13M172 18Q240 10 332 15" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
           </svg>
         </em></h1> : <h1 key={heading}>{heading}</h1>}
         {mode === 'assist' && !guest && !submitted && !phase && !syncing && !error && !result &&
-          <p className="start-hint">Wpisz prezent albo wybierz osobę. Podpowiem, co może jej się spodobać.</p>}
+          <p className="start-hint">{t('Wpisz prezent albo wybierz osobę. Podpowiem, co może jej się spodobać.', 'Enter a gift or choose someone to see ideas they might like.')}</p>}
         {searching ? <SearchProgress entries={trace?.entries} paused={paused} />
           : (phase || error || syncing) && <p key={line} role="status">{line}</p>}
       </div>

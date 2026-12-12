@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { steps } from './logic.ts'
 import type { Account, Stop } from './logic.ts'
 import type { Product } from '../../shared/shop.ts'
@@ -49,14 +50,14 @@ export function shortcuts(products: Product[], interests: Category[]) {
 
 export function suggestion(p: Preferences, user: Account) {
   if (p.actions[0] === 'transfer') return user === 'max'
-    ? 'Przekaż Oli kartę podarunkową za 200 zł…' : 'Przekaż Maxowi moją kartę podarunkową…'
-  if (p.actions[0] === 'verify') return 'Czy oferta biletu na Summer Festival jest wiarygodna?'
+    ? t('Przekaż Oli kartę podarunkową za 200 zł…', 'Send Ola a 200 zł gift card…') : t('Przekaż Maxowi moją kartę podarunkową…', 'Send my gift card to Max…')
+  if (p.actions[0] === 'verify') return t('Czy oferta biletu na Summer Festival jest wiarygodna?', 'Can I trust this Summer Festival ticket offer?')
   const prompts = {
-    headphones: 'Znajdź słuchawki do 400 zł z dostawą w dwa dni…',
-    speaker: 'Znajdź przenośny głośnik do 300 zł…',
-    backpack: 'Znajdź miejski plecak do 240 zł…',
-    reader: 'Porównaj czytniki e-booków do 600 zł…',
-    lamp: 'Szukam lampki na biurko do 150 zł…',
+    headphones: t('Znajdź słuchawki do 400 zł z dostawą w dwa dni…', 'Find headphones under 400 zł with delivery in two days…'),
+    speaker: t('Znajdź przenośny głośnik do 300 zł…', 'Find a portable speaker under 300 zł…'),
+    backpack: t('Znajdź miejski plecak do 240 zł…', 'Find an everyday backpack under 240 zł…'),
+    reader: t('Porównaj czytniki e-booków do 600 zł…', 'Compare e-readers under 600 zł…'),
+    lamp: t('Szukam lampki na biurko do 150 zł…', 'I need a desk lamp under 150 zł…'),
   }
   return prompts[p.interests[0] ?? 'headphones']
 }

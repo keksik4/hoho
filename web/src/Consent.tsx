@@ -1,3 +1,4 @@
+import { serverText, t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CircleAlert, Clock3, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { Deal, Proposal, Snapshot } from '../../shared/shop.ts'
@@ -14,27 +15,27 @@ import type { Operation } from './useOperation.ts'
 
 import { StoreMark } from './StoreMark.tsx'
 
-const day = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeZone: 'Europe/Warsaw' })
-const moment = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
-
 export function Merchant({ name, url }: { name: string; url?: string }) {
   const identity = <><StoreMark name={name} url={url} /><b>{name}</b></>
   return url ? (
     <a className="merchant" href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
-      {identity}<span className="sr-only">, zobacz ofertę w nowej karcie</span>
+      {identity}<span className="sr-only">{t(', zobacz ofertę w nowej karcie', ', view offer in a new tab')}</span>
     </a>
   ) : <span className="merchant">{identity}</span>
 }
 
 export function Terms({ deal }: { deal: Deal }) {
   const unknown = deliveryUnknown(deal)
+  const checkedAt = deal.checkedAt && new Intl.DateTimeFormat(t('pl-PL', 'en-GB'), {
+    dateStyle: 'short', timeStyle: deal.checkedAt.length === 10 ? undefined : 'short', timeZone: 'Europe/Warsaw',
+  }).format(new Date(deal.checkedAt))
   return <div className="deal-terms">
-    <span>{unknown ? 'Dostawa do sprawdzenia' : deal.shippingGrosz > 0
-      ? pln(deal.baseGrosz) + ' + ' + pln(deal.shippingGrosz) : 'Dostawa 0 zł'}
+    <span>{unknown ? t('Dostawa do sprawdzenia', 'Check delivery cost') : deal.shippingGrosz > 0
+      ? pln(deal.baseGrosz) + ' + ' + pln(deal.shippingGrosz) : t('Dostawa 0 zł', 'Free delivery')}
       {!deal.fulfilment && ' · ' + duration(deal.deliveryDays)}</span>
-    {deal.checkedAt && <time dateTime={deal.checkedAt} title="Data odczytu ceny">
-      <span className="sr-only">Sprawdzono </span>
-      {(deal.checkedAt.length === 10 ? day : moment).format(new Date(deal.checkedAt))}
+    {deal.checkedAt && <time dateTime={deal.checkedAt} title={t('Data odczytu ceny', 'Price checked')}>
+      <span className="sr-only">{t('Sprawdzono ', 'Checked ')}</span>
+      {checkedAt}
     </time>}
   </div>
 }
@@ -75,32 +76,37 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
   }, [method])
 
   return (
-    <section className="consent" aria-label="Decyzja" data-testid="decision" data-decision="review"
+    <section className="consent" aria-label={t('Decyzja', 'Decision')} data-testid="decision" data-decision="review"
       data-reason={result?.evidence.reason} ref={section} data-payment={method}>
       <div className="row">
-        <span className="label"><ShieldCheck size={18} /> {buy ? method ? 'Potwierdzenie' : 'Porównanie ofert' : 'Czekam na zgodę'}</span>
-        <span className="time"><Clock3 size={15} />do {time.toLocaleTimeString('pl-PL')}</span>
+        <span className="label"><ShieldCheck size={18} /> {buy ? method ? t('Potwierdzenie', 'Confirmation') : t('Porównanie ofert', 'Compare offers') : t('Czekam na zgodę', 'Awaiting approval')}</span>
+        <span className="time"><Clock3 size={15} />{t('do ', 'until ')}{time.toLocaleTimeString(t('pl-PL', 'en-GB'))}</span>
       </div>
-      <h2 tabIndex={-1}>{buy ? current?.title : 'Potwierdź przekazanie karty'}</h2>
+      <h2 tabIndex={-1}>{buy ? current && serverText(current.title) : t('Potwierdź przekazanie karty', 'Confirm gift card transfer')}</h2>
       {buy && deal && <OfferSafety safety={price?.safety ?? deal.safety} controlAd={operation.focusItem?.controlAd} />}
       {method && deal
         ? <PaymentSummary method={method} deal={deal} credit={chosen} />
         : <>
-      {!buy && result?.giftPlan && <p className="signal">Ola dostanie kartę {result.giftPlan.merchant} i link do {result.giftPlan.title}. Słuchawki pozostaną propozycją.</p>}
+      {!buy && result?.giftPlan && <p className="signal">
+        {t(`Ola dostanie kartę ${result.giftPlan.merchant} i link do ${result.giftPlan.title}. Słuchawki pozostaną propozycją.`,
+          `Ola will receive a ${result.giftPlan.merchant} gift card and a link to ${result.giftPlan.title}. She can decide whether to buy the headphones.`)}
+      </p>}
       {buy && current && <OfferList deals={current.deals} pick={changed ? undefined : deal} />}
-      <p className={buy ? 'sr-only' : 'summary'}>{buy && deal ? 'Wybrano ' + deal.merchant + ' za ' + pln(deal.totalGrosz) : proposal.summary}</p>
-      {buy && deal && deliveryUnknown(deal) && <p className="signal">{shippingNotice}</p>}
+      <p className={buy ? 'sr-only' : 'summary'}>{buy && deal ? t('Wybrano ', 'Selected ') + deal.merchant + t(' za ', ' for ') + pln(deal.totalGrosz) : t(proposal.summary, proposal.summary
+        .replace(' przejmie dostęp do karty.', ' will take ownership of the card.')
+        .replace(' Dołączony pomysł na prezent: ', ' Gift idea · '))}</p>
+      {buy && deal && deliveryUnknown(deal) && <p className="signal">{t(shippingNotice, 'Delivery cost is unknown. The simulation covers the item price only.')}</p>}
       </>}
       {changed && <div role="alert" className="price-change">
         <CircleAlert />
         <div>
-          <strong>{blocked ? 'Oferta zablokowana' : 'Cena się zmieniła'}</strong>
-          {!blocked && deal && price && <p>W propozycji {pln(deal.totalGrosz)}. W sklepie {pln(price.totalGrosz)}.</p>}
-          <p>Potrzebna jest nowa oferta.</p>
+          <strong>{blocked ? t('Oferta zablokowana', 'Offer blocked') : t('Cena się zmieniła', 'Price changed')}</strong>
+          {!blocked && deal && price && <p>{t('W propozycji', 'Proposed price')} {pln(deal.totalGrosz)}. {t('W sklepie', 'Store price')} {pln(price.totalGrosz)}.</p>}
+          <p>{t('Potrzebna jest nowa oferta.', 'Request a new offer.')}</p>
         </div>
       </div>}
       {!method && !changed && <div className="total row">
-        <span>{buy ? (chosen ? 'Do dopłaty' : 'Razem') + ' · limit ' + pln(intent.limitGrosz) : intent.itemId + ' · v' + proposal.version + ' →'}</span>
+        <span>{buy ? (chosen ? t('Do dopłaty', 'Balance due') : t('Razem', 'Total')) + ' · limit ' + pln(intent.limitGrosz) : intent.itemId + ' · v' + proposal.version + ' →'}</span>
         <strong>{buy ? pln(chosen?.dueGrosz ?? deal!.totalGrosz) : names[intent.recipient]}</strong>
       </div>}
       {buy && !method && !changed && <Payment credit={credit} applied={applied} change={setApplied} choose={setMethod} disabled={!!phase || expires} />}
@@ -108,23 +114,23 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
         <Proof items={result?.checks ?? result?.evidence.checks} signals={result?.signals} />
         {guided && buy && !method && !current?.referenceId && !changed && !expires && (
           <button type="button" disabled={!!phase} className="market plain" onClick={() => resolve('market')}>
-            <RefreshCw /> Zmień cenę w symulacji
+            <RefreshCw /> {t('Zmień cenę w symulacji', 'Change simulated price')}
           </button>
         )}
         {method && <button className="plain prev-method" type="button" disabled={!!phase || expires}
-          onClick={() => setMethod(undefined)}><ArrowLeft size={16}/> Zmień metodę</button>}
+          onClick={() => setMethod(undefined)}><ArrowLeft size={16}/> {t('Zmień metodę', 'Change method')}</button>}
       </div>
-      {expires && <p role="status">Czas minął. Poproś o nową propozycję.</p>}
+      {expires && <p role="status">{t('Czas minął. Poproś o nową propozycję.', 'This offer has expired. Request a new one.')}</p>}
       <div className="confirm-actions">
         <button type="button" className="plain" disabled={!!phase} onClick={() => resolve('cancel')}>
-          {phase === 'cancel' ? 'Anuluję…' : 'Anuluj'}
+          {phase === 'cancel' ? t('Anuluję…', 'Cancelling…') : t('Anuluj', 'Cancel')}
         </button>
         {buy && (changed || expires) && operation.submitted && <button type="button" className="small" disabled={!!phase}
           onClick={() => { if (operation.submitted) operation.ask(operation.submitted) }}>
-          <RefreshCw size={17} /> Sprawdź cenę ponownie
+          <RefreshCw size={17} /> {t('Sprawdź cenę ponownie', 'Check price again')}
         </button>}
         {(!buy || method) && !changed && !expires && <button type="button" className="small authorize" disabled={!!phase || expires} onClick={confirm}>
-          {phase === 'confirm' ? 'Zapisuję…' : buy ? 'Potwierdź zakup' : 'Potwierdź przekazanie'}
+          {phase === 'confirm' ? t('Zapisuję…', 'Saving…') : buy ? t('Potwierdź zakup', 'Confirm purchase') : t('Potwierdź przekazanie', 'Confirm transfer')}
         </button>}
       </div>
     </section>

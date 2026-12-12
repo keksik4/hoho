@@ -3,7 +3,8 @@ import { ArrowLeft, ArrowLeftRight, ChevronRight, Drama, Globe2, Landmark, MapPi
 import { eventLimits, type EventQuery, type EventSearchResult } from '../../shared/events.ts'
 import type { EventKind, ResalePass } from '../../shared/resale.ts'
 import { describeError, latestRequest } from './api.ts'
-import { categories, discoverEvents, eventDate, localEvents, type EventGroup } from './eventSearch.ts'
+import { serverText, t } from './i18n.ts'
+import { categories, categoryName, discoverEvents, eventDate, localEvents, type EventGroup } from './eventSearch.ts'
 import { AgentJourney } from './art/AgentJourney.tsx'
 import { GlassActionButton } from './glass/controls.tsx'
 import { resale } from './resaleClient.ts'
@@ -26,6 +27,8 @@ const empty = { event: '', city: '' }
 export function EventSearch({ user, paused, winter, onProgress, onLock }: Props) {
   const [requests] = useState(latestRequest)
   const [query, setQuery] = useState<EventQuery>(empty)
+  // A preset keeps its Polish search term, even when its label is in English.
+  const [preset, setPreset] = useState<EventKind>()
   const [examples, setExamples] = useState(false)
   const [secondary, setSecondary] = useState(false)
   const [events, setEvents] = useState<EventGroup[]>()
@@ -37,7 +40,6 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
   const field = useRef<HTMLInputElement>(null)
   const town = useRef<HTMLInputElement>(null)
   const searched = !!events || !!sources || loading || !!error
-  const heading = passes ? 'Moje bilety' : 'Na co chcesz iść?'
   useEffect(() => requests.cancel, [requests])
 
   function clear() {
@@ -56,20 +58,21 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
     setQuery(next)
   }
 
-  async function search(input: EventQuery, target: 'public' | 'demo' | 'passes') {
+  async function search(input: EventQuery, target: 'public' | 'demo' | 'passes', category = preset) {
     const city = input.city.trim()
     const event = input.event.trim()
     const mine = target === 'passes'
     const demo = target === 'demo'
     clear()
     if (!demo && !mine) {
-      if ((event && event.length < 2) || event.length + (secondary ? ' odsprzedaż'.length : 0) > eventLimits.event) {
-        setError('Wpisz nazwę wydarzenia o długości od 2 do ' + (eventLimits.event - (secondary ? ' odsprzedaż'.length : 0)) + ' znaków.')
+      const limit = eventLimits.event - (secondary ? ' odsprzedaż'.length : 0)
+      if ((event && event.length < 2) || event.length > limit) {
+        setError(t('Wpisz nazwę wydarzenia o długości od 2 do ' + limit + ' znaków.', 'Use 2 to ' + limit + ' characters for the event name.'))
         field.current?.focus()
         return
       }
       if (city.length < 2) {
-        setError('Podaj miasto wydarzenia.')
+        setError(t('Podaj miasto wydarzenia.', 'Enter the city where the event takes place.'))
         town.current?.focus()
         return
       }
@@ -77,51 +80,51 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
     const task = requests.begin()
     if (!mine) setExamples(demo)
     setLoading(true)
-    const label = mine ? 'Odczytuję Twoje bilety' : demo ? 'Szukam w rejestrze' : 'Szukam wydarzeń'
-    const scope = [event, city].filter(Boolean).join(' · ')
-    const steps: TicketProgress['steps'] = scope && !mine ? [{ label: 'Szukasz', value: scope, status: 'pass' }] : []
+    const label = mine ? t('Odczytuję Twoje bilety', 'Loading your tickets') : demo ? t('Szukam w rejestrze', 'Searching the registry') : t('Szukam wydarzeń', 'Finding events')
+    const scope = [category && categories[category] === event ? categoryName(category) : event, city].filter(Boolean).join(' · ')
+    const steps: TicketProgress['steps'] = scope && !mine ? [{ label: t('Szukasz', 'Your search'), value: scope, status: 'pass' }] : []
     onProgress({ busy: true, checks: [], summary: label, steps: [...steps,
-      { label, value: demo || mine ? 'Rejestr testowy' : 'Publiczne strony wydarzeń', status: 'active' }] })
+      { label, value: demo || mine ? t('Rejestr testowy', 'Test registry') : t('Publiczne strony wydarzeń', 'Public event pages'), status: 'active' }] })
     try {
       if (demo || mine) {
         const response = await resale(user, { kind: 'list' }, undefined, task.signal)
         if (!task.current()) return
-        if (response.stage !== 'list') throw new Error('Nie udało się odczytać rejestru.')
+        if (response.stage !== 'list') throw new Error(t('Nie udało się odczytać rejestru.', 'Could not read the registry.'))
         const list = localEvents(response.listings, { event, city })
         if (mine) setPasses(response.passes)
         else setEvents(list)
         const found = mine ? response.passes.length : list.length
-        onProgress({ busy: false, summary: mine ? 'Moje bilety' : 'Wybierz wydarzenie', steps: [...steps,
-          { label: 'Rejestr testowy', value: 'Wyniki · ' + found, status: 'pass' }],
-          checks: [{ source: 'policy', label: mine ? 'Widoczność' : 'Odsprzedaż', status: 'pass',
-            value: mine ? 'Tylko Twoje bilety' : 'Sprawdzenie przed rezerwacją' }] })
+        onProgress({ busy: false, summary: mine ? t('Moje bilety', 'My tickets') : t('Wybierz wydarzenie', 'Choose an event'), steps: [...steps,
+          { label: t('Rejestr testowy', 'Test registry'), value: t('Wyniki · ', 'Results · ') + found, status: 'pass' }],
+          checks: [{ source: 'policy', label: mine ? t('Widoczność', 'Visibility') : t('Odsprzedaż', 'Resale'), status: 'pass',
+            value: mine ? t('Tylko Twoje bilety', 'Only your tickets') : t('Sprawdzenie przed rezerwacją', 'Check before reserving') }] })
       } else {
         const response = await discoverEvents({ event, city }, secondary, task.signal)
         if (!task.current()) return
         setSources(response)
         const count = response.sources.length
-        onProgress({ busy: false, summary: response.saved ? 'Zapisane strony wydarzeń' : count ? 'Znalezione źródła' : 'Brak potwierdzonego źródła',
-          steps: [...steps, { label: response.saved ? 'Zapis z 12.12.2026' : 'Publiczne strony', value: 'Źródła · ' + count, status: count && !response.saved ? 'pass' : 'warn' }],
-          checks: [{ source: 'policy', label: 'Dostępność miejsca', value: 'Do sprawdzenia u wystawcy', status: 'warn' },
-            { source: 'policy', label: 'Płatność', value: 'Bez przekazywania danych płatniczych', status: 'pass' }] })
+        onProgress({ busy: false, summary: response.saved ? t('Zapisane strony wydarzeń', 'Saved event pages') : count ? t('Znalezione źródła', 'Sources found') : t('Brak potwierdzonego źródła', 'No verified source'),
+          steps: [...steps, { label: response.saved ? t('Zapis z 12.12.2026', 'Saved on 12 Dec 2026') : t('Publiczne strony', 'Public pages'), value: t('Źródła · ', 'Sources · ') + count, status: count && !response.saved ? 'pass' : 'warn' }],
+          checks: [{ source: 'policy', label: t('Dostępność miejsca', 'Seat availability'), value: t('Do sprawdzenia u wystawcy', 'Check with the issuer'), status: 'warn' },
+            { source: 'policy', label: t('Płatność', 'Payment'), value: t('Bez przekazywania danych płatniczych', 'No payment details shared'), status: 'pass' }] })
       }
     } catch (reason) {
       if (!task.current()) return
-      const message = describeError(reason)
+      const message = serverText(describeError(reason))
       setError(message)
-      onProgress({ busy: false, checks: [], summary: 'Nie udało się dokończyć wyszukiwania',
+      onProgress({ busy: false, checks: [], summary: t('Nie udało się dokończyć wyszukiwania', 'Search could not be completed'),
         steps: [...steps, { label, value: message, status: 'warn' }] })
     } finally { if (task.current()) setLoading(false) }
   }
 
   function pick(group: EventGroup) {
     setChosen(group)
-    onProgress({ busy: false, summary: 'Wybierz ofertę', checks: [],
+    onProgress({ busy: false, summary: t('Wybierz ofertę', 'Choose an offer'), checks: [],
       steps: [{ label: group.event, value: group.city + ' · ' + eventDate(group.day), status: 'pass' }] })
   }
 
   const showResults = () => void search(query, examples ? 'demo' : 'public')
-  const goBack = () => { clear(); setExamples(false); setQuery(empty); setSecondary(false) }
+  const goBack = () => { clear(); setExamples(false); setPreset(undefined); setQuery(empty); setSecondary(false) }
 
   return <section className="event-finder" data-idle={!searched && !passes && !chosen} data-market={examples}>
     {chosen ? <Resale key={chosen.key} group={chosen} user={user} onProgress={onProgress} onLock={onLock}
@@ -129,76 +132,79 @@ export function EventSearch({ user, paused, winter, onProgress, onLock }: Props)
       onPurchase={pass => setEvents(list => list?.map(g => ({ ...g, offers: g.offers.filter(o => o.ticketId !== pass.ticketId) })).filter(g => g.offers.length))} />
     : <>
       <div className="ticket-tools">
-        {passes || searched || examples ? <button className="plain" type="button" onClick={goBack}><ArrowLeft />Nowe wyszukiwanie</button>
-          : <span><ShieldCheck />Sprawdź bilet u źródła</span>}
-        {!passes && <button className="plain" type="button" onClick={() => void search(empty, 'passes')}><Ticket />Moje bilety</button>}
+        {passes || searched || examples ? <button className="plain" type="button" onClick={goBack}><ArrowLeft />{t('Nowe wyszukiwanie', 'New search')}</button>
+          : <span><ShieldCheck />{t('Sprawdź bilet u źródła', 'Check with the issuer')}</span>}
+        {!passes && <button className="plain" type="button" onClick={() => void search(empty, 'passes')}><Ticket />{t('Moje bilety', 'My tickets')}</button>}
       </div>
       <header className="event-intro">
-        <h1>{passes ? heading : examples ? 'Odsprzedaż próbna' : <>Na co chcesz <em>iść?</em></>}</h1>
-        {examples && !passes && <p>Symulacja · testowy rejestr i płatności</p>}
+        <h1>{passes ? t('Moje bilety', 'My tickets') : examples ? t('Odsprzedaż próbna', 'Resale demo') : <>{t('Na co chcesz', 'What’s your next')} <em>{t('iść?', 'event?')}</em></>}</h1>
+        {examples && !passes && <p>{t('Symulacja · testowy rejestr i płatności', 'Simulation · test registry and payments')}</p>}
       </header>
       {passes ? <div className="ticket-book">
         {passes.map(pass => <Pass key={pass.orderId} pass={pass} />)}
-        {!passes.length && <p className="ticket-hint">Tu znajdziesz bilety kupione w symulacji.</p>}
+        {!passes.length && <p className="ticket-hint">{t('Tu znajdziesz bilety kupione w symulacji.', 'Tickets bought in the simulation will appear here.')}</p>}
       </div> : <>
-        <form className="events-form" role="search" aria-label="Wyszukaj bilety" onSubmit={e => { e.preventDefault(); if (!loading) showResults() }}>
-          <label><Search /><span>Wydarzenie</span>
-            <input ref={field} type="search" value={query.event} maxLength={eventLimits.event - (secondary ? 11 : 0)}
-              autoComplete="off" placeholder="Artysta, festiwal, mecz…" onChange={e => edit({ ...query, event: e.target.value })} />
+        <form className="events-form" role="search" aria-label={t('Wyszukaj bilety', 'Find tickets')} onSubmit={e => { e.preventDefault(); if (!loading) showResults() }}>
+          <label><Search /><span>{t('Wydarzenie', 'Event')}</span>
+            <input ref={field} type="search" value={preset ? categoryName(preset) : query.event} maxLength={eventLimits.event - (secondary ? 11 : 0)}
+              autoComplete="off" placeholder={t('Artysta, festiwal, mecz…', 'Artist, festival, match…')} onChange={e => { setPreset(undefined); edit({ ...query, event: e.target.value }) }} />
           </label>
-          <label><MapPin /><span>Miasto</span>
-            <input ref={town} type="search" value={query.city} maxLength={eventLimits.city} autoComplete="off" placeholder={examples ? 'Dowolne miasto' : 'Wpisz miasto'}
+          <label><MapPin /><span>{t('Miasto', 'City')}</span>
+            <input ref={town} type="search" value={query.city} maxLength={eventLimits.city} autoComplete="off" placeholder={examples ? t('Dowolne miasto', 'Any city') : t('Wpisz miasto', 'Enter city')}
               onChange={e => edit({ ...query, city: e.target.value })} />
           </label>
-          <GlassActionButton pending={loading} pendingLabel="Szukam" icon={<Search />}>Szukaj</GlassActionButton>
+          <GlassActionButton pending={loading} pendingLabel={t('Szukam', 'Searching')} icon={<Search />}>{t('Szukaj', 'Search')}</GlassActionButton>
         </form>
-        <div className="event-options" role="group" aria-label="Rodzaj wydarzenia">
+        <div className="event-options" role="group" aria-label={t('Rodzaj wydarzenia', 'Event type')}>
           {(Object.keys(categories) as EventKind[]).map(kind => {
             const Icon = icons[kind]
-            const selected = query.event === categories[kind]
+            const selected = preset === kind
             return <button key={kind} aria-pressed={selected} type="button" onClick={() => {
               const next = { ...query, event: selected ? '' : categories[kind] }
+              const category = selected ? undefined : kind
+              setPreset(category)
               edit(next)
-              if (examples) void search(next, 'demo')
+              if (examples) void search(next, 'demo', category)
               else if (selected || query.city) field.current?.focus()
               else town.current?.focus()
-            }}><Icon />{categories[kind]}</button>
+            }}><Icon />{categoryName(kind)}</button>
           })}
           {!examples && <button type="button" className="resale-filter" aria-pressed={secondary} onClick={() => { clear(); setSecondary(!secondary) }}>
-            <ArrowLeftRight />Odsprzedaż
+            <ArrowLeftRight />{t('Odsprzedaż', 'Resale')}
           </button>}
         </div>
-        {loading && <p className="ticket-thinking" role="status">{examples ? 'Sprawdzam rejestr' : 'Szukam źródeł wydarzenia'}<i/><i/><i/></p>}
+        {loading && <p className="ticket-thinking" role="status">{examples ? t('Sprawdzam rejestr', 'Checking the registry') : t('Szukam źródeł wydarzenia', 'Finding event sources')}<i/><i/><i/></p>}
         {error && <Issue message={error} />}
-        {sources && <section className="event-results" aria-label="Źródła wydarzeń">
-          <h2>{sources.saved ? 'Zapisane strony wydarzeń' : sources.sources.length ? 'U organizatorów i sprzedawców' : 'Brak potwierdzonych źródeł'}</h2>
+        {sources && <section className="event-results" aria-label={t('Źródła wydarzeń', 'Event sources')}>
+          <h2>{sources.saved ? t('Zapisane strony wydarzeń', 'Saved event pages') : sources.sources.length ? t('U organizatorów i sprzedawców', 'Organisers and sellers') : t('Brak potwierdzonych źródeł', 'No verified sources')}</h2>
           {sources.sources.map(source => <a className="ticket-row" key={source.url} href={source.url}
             target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
             <Globe2 /><span><b>{source.title}</b><small>{new URL(source.url).hostname.replace(/^www\./, '')}</small></span>
-            <span className="row-action"><span>Sprawdź dostępność</span><ChevronRight /></span>
+            <span className="row-action"><span>{t('Sprawdź dostępność', 'Check availability')}</span><ChevronRight /></span>
           </a>)}
-          <p role="status" className="ticket-hint">{sources.message || 'Dostępność i prawo do odsprzedaży potwierdza wystawca.'}</p>
+          <p role="status" className="ticket-hint">{serverText(sources.message) || t('Dostępność i prawo do odsprzedaży potwierdza wystawca.', 'Ask the issuer to confirm availability and resale rights.')}</p>
         </section>}
-        {events && <section className="event-results" aria-label="Wydarzenia w rejestrze">
-          <h2>Wybierz wydarzenie</h2>
-          {!events.length && <div className="ticket-hint" role="status">Brak takich wydarzeń w symulacji.
-            <button type="button" className="plain" onClick={() => {setQuery(empty); void search(empty, 'demo')}}>Pokaż wszystkie</button>
+        {events && <section className="event-results" aria-label={t('Wydarzenia w rejestrze', 'Events in the registry')}>
+          <h2>{t('Wybierz wydarzenie', 'Choose an event')}</h2>
+          {!events.length && <div className="ticket-hint" role="status">{t('Brak takich wydarzeń w symulacji.', 'No matching events in this simulation.')}
+            <button type="button" className="plain" onClick={() => {setPreset(undefined); setQuery(empty); void search(empty, 'demo')}}>{t('Pokaż wszystkie', 'Show all')}</button>
           </div>}
           {events.map(group => <button key={group.key} type="button" className="ticket-row" onClick={() => pick(group)}>
             <span className="event-day"><b>{group.day.slice(-2)}</b>{eventDate(group.day).split(' ').at(-2)}</span>
             <span><b>{group.event}</b><small>{group.city} · {group.venue}</small></span>
-            <span className="venue-count">{eventDate(group.day)}<small>Oferty · {group.offers.length}</small></span>
+            <span className="venue-count">{eventDate(group.day)}<small>{t('Oferty', 'Offers')} · {group.offers.length}</small></span>
             <ChevronRight />
           </button>)}
         </section>}
         <div className="market-switch">
           <button type="button" className="plain" onClick={() => {
             if (examples) return goBack()
+            setPreset(undefined)
             setQuery(empty)
             setSecondary(false)
             void search(empty, 'demo')
           }}>
-            {examples ? <><X />Wróć do publicznych wydarzeń</> : <><Landmark />Pokaż przykłady</>}
+            {examples ? <><X />{t('Wróć do publicznych wydarzeń', 'Back to public events')}</> : <><Landmark />{t('Pokaż przykłady', 'Show examples')}</>}
           </button>
         </div>
       </>}

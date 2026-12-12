@@ -1,3 +1,4 @@
+import { serverText, t } from './i18n.ts'
 import { useState } from 'react'
 import { ImageOff, ZoomIn } from 'lucide-react'
 import type { CatalogItem, CatalogOffer, Deal, Product } from '../../shared/shop.ts'
@@ -24,10 +25,10 @@ function PhotoSources({ product, item, deal }: Props) {
     ?? available[0]
 
   if (!source?.imageUrl) return (
-    <div className="store-photo photo-unavailable" role="status"><ImageOff aria-hidden />Brak zdjęcia w źródle</div>
+    <div className="store-photo photo-unavailable" role="status"><ImageOff aria-hidden />{t('Brak zdjęcia w źródle', 'No photo from this source')}</div>
   )
   const url = source.imageUrl
-  return <Photo key={url} url={url} title={product.title} source={source}
+  return <Photo key={url} url={url} title={serverText(product.title)} source={source}
     failed={() => setUnavailable(list => list.includes(url) ? list : [...list, url])} />
 }
 
@@ -38,15 +39,15 @@ function Photo({ source, url, title, failed }: { source: Source; url: string; ti
 
   return <figure className="store-photo">
     <button className="photo-open" type="button" disabled={!ready} aria-busy={!ready}
-      aria-label={(ready ? 'Powiększ zdjęcie ' : 'Ładowanie zdjęcia ') + title}
+      aria-label={(ready ? t('Powiększ zdjęcie ', 'Enlarge photo of ') : t('Ładowanie zdjęcia ', 'Loading photo of ')) + title}
       onClick={() => setOpen(true)} aria-haspopup="dialog">
       <img src={url} alt={title} decoding="async" referrerPolicy="no-referrer" hidden={!ready}
         onLoad={({ currentTarget: image }) => {
           void image.decode().then(() => setReady(true), () => { if (image.isConnected) failed() })
         }} onError={failed} />
-      {ready ? <ZoomIn aria-hidden /> : <span>Ładowanie zdjęcia…</span>}
+      {ready ? <ZoomIn aria-hidden /> : <span>{t('Ładowanie zdjęcia…', 'Loading photo…')}</span>}
     </button>
-    <figcaption>{ready && <>Zdjęcie · {source.url
+    <figcaption>{ready && <>{t('Zdjęcie · ', 'Photo · ')}{source.url
       ? <a href={source.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{merchant}</a>
       : merchant}</>}</figcaption>
     {open && <Modal title={title} close={() => setOpen(false)}>

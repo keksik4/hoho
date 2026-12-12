@@ -2,11 +2,11 @@ import { christmasRequest } from '../../shared/holiday.ts'
 import type { GiftInterest, CatalogSearch, RequestBody, Snapshot } from '../../shared/shop.ts'
 import { giftProfile } from './giftProfile.ts'
 import type { Stop } from './logic.ts'
-import { duration, pln } from './logic.ts'
+import { promptDuration, pln } from './logic.ts'
 
 export function purchasePrompt(title: string, amount: string, days = '') {
   return 'Znajdź ' + title.toLowerCase() + ' do ' + amount + ' zł z dostawą' +
-    (days ? ' w ' + duration(Number(days)) : '') + '.'
+    (days ? ' w ' + promptDuration(Number(days)) : '') + '.'
 }
 
 export function giftPrompt(itemId: string, value: number, recipient: 'ola' | 'max') {

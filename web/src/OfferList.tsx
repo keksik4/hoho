@@ -1,11 +1,9 @@
+import { t } from './i18n.ts'
 import { CircleCheck, Star } from 'lucide-react'
 import type { Deal } from '../../shared/shop.ts'
 import { pln } from './logic.ts'
 import { StoreMark } from './StoreMark.tsx'
 import './offer-list.css'
-
-const number = new Intl.NumberFormat('pl-PL')
-const date = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeZone: 'Europe/Warsaw' })
 
 function Store({ deal }: { deal: Deal }) {
   const identity = <>
@@ -14,18 +12,20 @@ function Store({ deal }: { deal: Deal }) {
   </>
   return deal.url ? (
     <a className="offer-list-store" href={deal.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
-      {identity}<span className="sr-only">, zobacz ofertę w nowej karcie</span>
+      {identity}<span className="sr-only">{t(', zobacz ofertę w nowej karcie', ', view offer in a new tab')}</span>
     </a>
   ) : <span className="offer-list-store">{identity}</span>
 }
 
 function Rating({ deal }: { deal: Deal }) {
   const { rating, merchant } = deal
-  if (!rating) return <span className="offer-list-rating">Brak ocen</span>
+  const title = t('Ocena produktu w sklepie ', 'Product rating at ') + merchant
+  const number = new Intl.NumberFormat(t('pl-PL', 'en-GB'))
+  if (!rating) return <span className="offer-list-rating">{t('Brak ocen', 'No ratings')}</span>
   return (
-    <span className="offer-list-rating" title={'Ocena produktu w sklepie ' + merchant}>
+    <span className="offer-list-rating" title={title}>
       <Star aria-hidden />
-      <span className="sr-only">Ocena produktu w sklepie {merchant} </span>
+      <span className="sr-only">{title} </span>
       <b>{number.format(rating.score)}/5</b>
       <span>({number.format(rating.count)})</span>
     </span>
@@ -33,8 +33,9 @@ function Rating({ deal }: { deal: Deal }) {
 }
 
 export function OfferList({ deals, pick }: { deals: Deal[]; pick?: Deal }) {
+  const date = new Intl.DateTimeFormat(t('pl-PL', 'en-GB'), { dateStyle: 'medium', timeZone: 'Europe/Warsaw' })
   return (
-    <div className="offer-list" role="group" aria-label="Porównanie cen">
+    <div className="offer-list" role="group" aria-label={t('Porównanie cen', 'Price comparison')}>
       <div className="offer-list-grid">
         {deals.toSorted((a, b) => Number(b.dealId === pick?.dealId) - Number(a.dealId === pick?.dealId)).map(deal => {
           const picked = deal.dealId === pick?.dealId
@@ -46,16 +47,16 @@ export function OfferList({ deals, pick }: { deals: Deal[]; pick?: Deal }) {
               <div className="offer-list-details">
                 <Rating deal={deal} />
                 <span className="offer-list-delivery">
-                  {shipping ? 'Dostawa ' + pln(deal.shippingGrosz) : 'Brak ceny dostawy'}
+                  {shipping ? t('Dostawa ', 'Delivery ') + pln(deal.shippingGrosz) : t('Brak ceny dostawy', 'Delivery unknown')}
                 </span>
                 <span className="offer-list-date">
-                  {checked && <time dateTime={deal.checkedAt} title={'Sprawdzono ' + checked}>
-                    <span className="sr-only">Sprawdzono </span>{checked}
+                  {checked && <time dateTime={deal.checkedAt} title={t('Sprawdzono ', 'Checked ') + checked}>
+                    <span className="sr-only">{t('Sprawdzono ', 'Checked ')}</span>{checked}
                   </time>}
                 </span>
               </div>
               <span className="offer-list-price">
-                {picked && <><CircleCheck aria-hidden /><span className="sr-only">Wybrana oferta </span></>}
+                {picked && <><CircleCheck aria-hidden /><span className="sr-only">{t('Wybrana oferta ', 'Selected offer ')}</span></>}
                 <strong>{pln(deal.totalGrosz)}</strong>
               </span>
             </div>

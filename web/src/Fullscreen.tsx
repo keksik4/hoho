@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useEffect, useState } from 'react'
 import { Maximize, Minimize } from 'lucide-react'
 
@@ -10,7 +11,7 @@ export function Fullscreen({ expanded = false }: { expanded?: boolean } = {}) {
     return () => document.removeEventListener('fullscreenchange', changed)
   }, [])
   if (!document.fullscreenEnabled) return null
-  const label = full ? 'Wyjdź z pełnego ekranu' : 'Pełny ekran'
+  const label = full ? t('Wyjdź z pełnego ekranu', 'Exit full screen') : t('Pełny ekran', 'Full screen')
   async function toggle() {
     setError(false)
     try {
@@ -20,8 +21,8 @@ export function Fullscreen({ expanded = false }: { expanded?: boolean } = {}) {
   }
   return (
     <button type="button" className={expanded ? 'fullscreen-option' : 'icon glass fullscreen'} aria-label={label} aria-pressed={full}
-      onClick={toggle} data-tip={error ? 'Tryb pełnoekranowy jest niedostępny' : label} onBlur={() => setError(false)}>
-      {full ? <Minimize /> : <Maximize />}{expanded && (error ? 'Pełny ekran niedostępny' : label)}
+      onClick={toggle} data-tip={error ? t('Tryb pełnoekranowy jest niedostępny', 'Full screen is unavailable') : label} onBlur={() => setError(false)}>
+      {full ? <Minimize /> : <Maximize />}{expanded && (error ? t('Pełny ekran niedostępny', 'Full screen unavailable') : label)}
     </button>
   )
 }

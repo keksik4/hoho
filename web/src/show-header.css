@@ -69,20 +69,24 @@
   .show-controls .show-inspect span { display: none }
   .show-heading [role=status] { font-size: 13px }
 }
-@media (max-width: 760px) {
+@media (max-width: 879px) {
   .show-bar { grid-template-columns: auto 1fr; gap: 5px 0; padding-block: 6px 11px }
   .show-heading { grid-column: 1/-1; grid-row: 2; line-height: 1 }
   .show-heading strong { font-size: 16px }
   .show-heading [role=status] { line-height: 1.24 }
   .show-header .show-controls button[data-tip]::after { top: calc(100% + 53px) }
-  .show-header .season-toggle[data-tip]::after { top: calc(100% + 57px) }
+  .show-header :is(.season-toggle, .language-toggle)[data-tip]::after { top: calc(100% + 57px) }
 }
 @media (max-width: 460px) {
   .show-controls { gap: 4px }
   .show-controls button { font-size: 14px; padding-inline: 10px; gap: 5px }
   .show-controls .show-pause { min-width: 85px }
 }
-@media (max-width: 375px) {
-  .show-controls .show-pause span, .show-controls .show-stop span { display: none }
-  .show-controls .show-pause, .show-controls .show-stop { min-width: 40px }
+@media (max-width: 429px) {
+  .show-controls .show-stop span { display: none }
+  .show-controls .show-stop { min-width: 40px }
+}
+@media (max-width: 385px) {
+  .show-controls .show-pause span { display: none }
+  .show-controls .show-pause { min-width: 40px }
 }

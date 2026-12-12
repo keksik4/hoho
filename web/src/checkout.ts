@@ -1,10 +1,12 @@
 import type { Deal, GiftPlan, GiftUse, Item, Proposal, Receipt } from '../../shared/shop.ts'
+import { t } from './i18n.ts'
 
 export const externalMethods = ['blik', 'visa', 'mastercard'] as const
 export type ExternalMethod = typeof externalMethods[number]
 export type CheckoutMethod = ExternalMethod | 'gift'
 export const paymentNames = {
-  blik: 'BLIK', visa: 'Visa', mastercard: 'Mastercard', gift: 'Karta podarunkowa',
+  blik: 'BLIK', visa: 'Visa', mastercard: 'Mastercard',
+  get gift() { return t('Karta podarunkowa', 'Gift card') },
 } as const
 
 export type GiftCredit = GiftUse
