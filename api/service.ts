@@ -55,6 +55,7 @@ function ordinaryRequest(message: string, model: Assessment) {
 
 export function shop(registry: Registry, analyze: Analyzer, guards = protections, refresh?: Refresh, discover?: Discover) {
   const traces = new TraceBus();
+  const activeInspirations = new Map<string, number>();
   function audited(actor: Session, action: string, outcome: Outcome): Result {
     const { reason, writes, ...result } = outcome;
     const evidence = registry.record(actor, {
@@ -66,13 +67,22 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
     traces,
     snapshot: (actor: Session) => registry.snapshot(actor, guards.visible),
     async ask(actor: Session, input: RequestBody, signal?: AbortSignal): Promise<Result> {
-      const revision = registry.beginRequest(actor);
+      const options = input.intent.kind === 'assist' ? input.intent : undefined;
+      // Only a form explicitly supplied by the client can join this read-only batch.
+      // Inferred gifts and ordinary requests still supersede earlier requests and pending approvals.
+      const readOnly = options?.inspiration !== undefined;
+      const revision = readOnly ? registry.assertCurrent(actor) : registry.beginRequest(actor);
+      if (readOnly) {
+        const active = activeInspirations.get(actor.digest) ?? 0;
+        if (active >= 8) throw new ClientError(429, 'Trwa osiem wyszukiwań prezentów. Poczekaj na wynik i spróbuj ponownie.');
+        activeInspirations.set(actor.digest, active + 1);
+      }
       const run = traces.start(actor, input.intent.kind);
       try {
+        if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
         run.step('model', 'Analiza prośby', 'Bez dostępu do portfela', 'active');
         const assessment = await analyze(input);
         registry.assertCurrent(actor, revision);
-        const options = input.intent.kind === 'assist' ? input.intent : undefined;
         const form = options && (options.inspiration ?? interestsIn(input.message, assessment));
         const routed = input.intent.kind === 'assist'
           ? routeFreeText(registry, actor, input.message, assessment, options?.inspiration?.limitGrosz) : input.intent;
@@ -83,6 +93,9 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
             ? { kind: 'question' as const, message: 'Podaj opis prezentu albo wybierz inne zainteresowania.' }
             : routed;
         if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
+        if (readOnly && intent.kind !== 'ideas' && intent.kind !== 'search' && intent.kind !== 'question') {
+          throw new ClientError(400, 'W tym formularzu możesz tylko szukać prezentów.');
+        }
         run.step('model', 'Rozpoznano', actions[assessment.action], assessment.recommendation === 'proceed' ? 'pass' : 'warn');
         const ranking = intent.kind === 'ideas' && options
           ? await ideas(registry.prices, registry.snapshot(actor).wallet.items, { ...options, inspiration: intent.form }, refresh)
@@ -138,6 +151,12 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
       } catch (error) {
         run.failed();
         throw error;
+      } finally {
+        if (readOnly) {
+          const remaining = activeInspirations.get(actor.digest)! - 1;
+          if (remaining) activeInspirations.set(actor.digest, remaining);
+          else activeInspirations.delete(actor.digest);
+        }
       }
     },
     resolve(actor: Session, id: string, choice: 'confirm' | 'cancel', method?: Receipt['method'], giftItemId?: string): Result {
@@ -147,6 +166,8 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         const result = registry.transaction(() => {
           registry.assertCurrent(actor);
           const { action, outcome } = resolveProposal(registry, actor, id, choice, guards.consent, method, giftItemId);
+          // A read started before confirmation must not recommend a card just spent or transferred.
+          if (outcome.writes) registry.invalidateRequests(actor);
           return audited(actor, action, outcome);
         });
         run.finish(result);

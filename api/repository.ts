@@ -205,6 +205,7 @@ export class Registry {
     if (!row || (revision !== undefined && row.revision !== revision)) {
       throw new ClientError(409, 'Pojawiła się nowsza prośba lub zmieniło się konto. Odśwież widok.');
     }
+    return Number(row.revision);
   }
 
   beginRequest(actor: Session) {
