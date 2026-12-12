@@ -8,6 +8,7 @@ import { FamilyFigure } from './FamilyFigure.tsx'
 import { FamilyPine } from './FamilyPine.tsx'
 import { genders, giftProfile, petProfile } from './giftProfile.ts'
 import { editableFamily, family, type GiftPerson } from './familyProfiles.ts'
+import { familySession } from './familySession.ts'
 import { clearProductHistory, forgetProducts, recentProducts } from './giftHistory.ts'
 import { familyName, focusName } from './familyLabels.ts'
 import './family-picker.css'
@@ -63,8 +64,7 @@ function describe(person: GiftPerson, demo: boolean) {
 
 const maxSelected = 8
 // Per-tab, per-profile only. No local names are sent to merchants or the model.
-const groups = new Map<string, GiftPerson[]>()
-export function clearGiftProfiles() { groups.clear(); clearProductHistory() }
+export function clearGiftProfiles() { familySession.clear(); clearProductHistory() }
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 'max', paused = false, presentation, touring }: Props) {
@@ -108,7 +108,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   const dialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLDivElement>(null)
   const title = useId()
-  const [people, store] = useState(() => presentation ? cast : editableFamily(groups.get(owner)))
+  const [people, store] = useState(() => presentation ? cast : editableFamily(familySession.get(owner)))
   const [ids, setIds] = useState(() => selected.map(p => p.id))
   const [active, focus] = useState<string>()
   const [edit, setEdit] = useState<GiftPerson>()
@@ -183,7 +183,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   }
   function finish(suggest = false) {
     if (closing) return
-    if (!presentation) groups.set(owner, people)
+    if (!presentation) familySession.set(owner, people)
     if (still || !anchor || !section.current || !chosen.length) return done(chosen, suggest)
     const target = anchor.getBoundingClientRect()
     const sources = [...section.current.querySelectorAll<HTMLElement>('[aria-pressed=true]')]
@@ -230,8 +230,8 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
         <div className="family-edit-head">
           <div className="family-edit-figure"><FamilyFigure person={edit.person} /></div>
           <label>{t('Imię lub pseudonim', 'Name or nickname')}
-            <input value={edit.name} maxLength={24} placeholder={t('np. Ania', 'e.g. Ania')} autoComplete="off" aria-required="true"
-              onChange={e => { warn(''); setEdit({ ...edit, name: e.target.value }) }} />
+            <input value={familyName(edit)} maxLength={24} placeholder={t('np. Ania', 'e.g. Ania')} autoComplete="off" aria-required="true"
+              onChange={e => { warn(''); setEdit({ ...edit, name: e.target.value, customName: true }) }} />
           </label>
         </div>
         <div className="family-attributes">

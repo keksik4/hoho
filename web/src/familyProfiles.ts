@@ -5,6 +5,7 @@ export type GiftPerson = GiftPreferences & {
   id: string
   name: string
   person: PortraitId
+  customName?: true
 }
 
 // Keep the cast and the user's editable profiles independent. The demo uses
@@ -36,9 +37,9 @@ const examples: Record<Exclude<PortraitId, 'add'>, Required<Pick<GiftPreferences
 export function editableFamily(saved?: GiftPerson[]): GiftPerson[] {
   // Only backfill untouched presets. The editor retains an own key when a
   // field is explicitly cleared, so it must not be interpreted as missing.
-  return (saved ?? family).map(p => {
+  return (saved ?? family).map((p: GiftPerson) => {
     const seed = family.find(s => s.id === p.id && s.person === p.person && s.name === p.name)
-    if (!seed || ['age', 'gender', 'description'].some(key => Object.hasOwn(p, key))
+    if (!seed || p.customName || ['age', 'gender', 'description'].some(key => Object.hasOwn(p, key))
       || p.interests.length !== seed.interests.length
       || p.interests.some((topic, i) => topic !== seed.interests[i])) return p
     return { ...p, interests: [...p.interests], ...examples[seed.person] }
