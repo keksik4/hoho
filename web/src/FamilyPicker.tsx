@@ -3,20 +3,17 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type Reac
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, BookOpen, Cat, Check, Cpu, Gamepad2, Heart, House, Music2, PawPrint, Pencil, Plane, Plus, Sparkles, Trash2, Trophy } from 'lucide-react'
 import { giftInterests } from '../../shared/shop.ts'
-import { FamilyPortrait, type PortraitId } from './FamilyPortrait.tsx'
+import { FamilyPortrait } from './FamilyPortrait.tsx'
 import { FamilyFigure } from './FamilyFigure.tsx'
 import { FamilyPine } from './FamilyPine.tsx'
-import { genders, giftProfile, type GiftPreferences } from './giftProfile.ts'
+import { genders, giftProfile, petProfile } from './giftProfile.ts'
+import { editableFamily, family, type GiftPerson } from './familyProfiles.ts'
 import { clearProductHistory, forgetProducts, recentProducts } from './giftHistory.ts'
 import { familyName, focusName } from './familyLabels.ts'
 import './family-picker.css'
 import './family-scene.css'
 
-export type GiftPerson = GiftPreferences & {
-  id: string
-  name: string
-  person: PortraitId
-}
+export type { GiftPerson } from './familyProfiles.ts'
 type Props = {
   selected: GiftPerson[]
   onChange: (people: GiftPerson[]) => void
@@ -34,29 +31,20 @@ function interestLabels() {
     tech: [t('Technologia', 'Tech'), Cpu], pets: [t('Psy', 'Dogs'), PawPrint], cats: [t('Koty', 'Cats'), Cat],
   } as const
 }
-const family: GiftPerson[] = [
-  { id: 'uncle', name: 'Wujek', person: 'uncle', interests: ['travel', 'sport'] },
-  { id: 'grandma', name: 'Babcia', person: 'grandma', interests: ['reading', 'home'] },
-  { id: 'mom', name: 'Mama', person: 'mom', interests: ['home', 'music'] },
-  { id: 'ola', name: 'Ola', person: 'ola', interests: ['music', 'gaming'] },
-  { id: 'dog', name: 'Figa', person: 'dog', interests: ['pets'] },
-  { id: 'cat', name: 'Rudy', person: 'cat', interests: ['cats'] },
-  { id: 'dad', name: 'Tata', person: 'dad', interests: ['tech', 'sport'] },
-  { id: 'aunt', name: 'Ciocia', person: 'aunt', interests: ['travel', 'reading'] },
-  { id: 'grandpa', name: 'Dziadek', person: 'grandpa', interests: ['gaming', 'home'] },
-]
 const empty: GiftPerson = { id: '', name: '', person: 'add', interests: [] }
 // Only this cast is used for automatic presentations. Never show the presenter's
 // own edits or write the sample profile back into their local family.
-const cast: GiftPerson[] = family.map(person => {
+const cast: GiftPerson[] = editableFamily().map(person => {
   if (person.id === 'dad') return { ...person, interests: ['sport', 'music'], description: 'Biega i słucha muzyki' }
   if (person.id === 'mom') return { ...person, interests: ['music'], description: 'Lubi koncerty i festiwale' }
   if (person.id === 'ola') return { ...person, description: 'Uwielbia muzykę i gry' }
   return person
 })
 const plurals = new Intl.PluralRules('pl-PL')
-function genderName(gender: typeof genders[number]) {
-  return t(gender, gender === 'Kobieta' ? 'Female' : gender === 'Mężczyzna' ? 'Male' : 'Other')
+function genderName(gender: typeof genders[number], person: string) {
+  if (gender === 'Inna') return t('Inna', 'Other')
+  if (gender === 'Kobieta') return t(petProfile(person) ? 'Samica' : 'Kobieta', 'Female')
+  return t(petProfile(person) ? 'Samiec' : 'Mężczyzna', 'Male')
 }
 
 function describe(person: GiftPerson, demo: boolean) {
@@ -69,7 +57,7 @@ function describe(person: GiftPerson, demo: boolean) {
   }
   const topics = (demo && description ? t(description, demoText[person.id] ?? description) : description)
     || interests.map(t => tags[t][0]).join(' · ') || t('Różne pomysły', 'A mix of ideas')
-  return [years, gender && genderName(gender), topics].filter(Boolean).join(' · ')
+  return [years, gender && genderName(gender, person.person), topics].filter(Boolean).join(' · ')
 }
 
 const maxSelected = 8
@@ -118,7 +106,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   const dialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLDivElement>(null)
   const title = useId()
-  const [people, store] = useState(() => presentation ? cast : groups.get(owner) ?? family)
+  const [people, store] = useState(() => presentation ? cast : editableFamily(groups.get(owner)))
   const [ids, setIds] = useState(() => selected.map(p => p.id))
   const [active, focus] = useState<string>()
   const [edit, setEdit] = useState<GiftPerson>()
@@ -224,7 +212,9 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
           <h2 id={title} tabIndex={-1}>{edit
             ? edit.id ? t('Edytuj profil', 'Edit profile') : t('Dodaj osobę', 'Add person')
             : <>{t('Dla kogo szukasz', 'Who is the')} <em>{t('prezentu?', 'gift for?')}</em></>}</h2>
-          <p>{presentation ? t('Pokaz · wybór osoby i jej zainteresowań', 'Demo · choosing a person and their interests')
+          <p>{presentation ? t('Dobierz prezent do zainteresowań bliskiej osoby.', 'Find a gift based on their interests.')
+            : edit && petProfile(edit.person) ? t('Imię, wiek i płeć zwierzaka zostają w tej karcie.',
+              'Your pet’s name, age and sex stay in this tab.')
             : edit ? t('Wystarczy imię. Do wyszukiwarki z profilu trafiają tylko tematy, grupa wiekowa i płeć.',
               'Just a name is enough. Only interests, age group and gender are shared for search.')
             : t('Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.', 'Choose one or more people to see gift ideas for each of them.')}</p>
@@ -247,13 +237,13 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
                 setEdit({ ...edit, age: event.target.value ? event.target.valueAsNumber : undefined })
               }} />
           </label>
-          <label>{t('Płeć', 'Gender')}
+          <label>{t('Płeć', petProfile(edit.person) ? 'Sex' : 'Gender')}
             <select value={edit.gender ?? ''} autoComplete="off" onChange={event => {
               warn('')
               setEdit({ ...edit, gender: genders.find(value => value === event.target.value) })
             }}>
               <option value="">{t('Nie podano', 'Not specified')}</option>
-              {genders.map(value => <option key={value} value={value}>{genderName(value)}</option>)}
+              {genders.map(value => <option key={value} value={value}>{genderName(value, edit.person)}</option>)}
             </select>
           </label>
         </div>

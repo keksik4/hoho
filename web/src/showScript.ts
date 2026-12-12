@@ -53,6 +53,9 @@ export async function playShow({ story, root, signal, paused, caption, message, 
     await click('.show-query .action', 'Szukam', 650)
     if (story === 'verify') {
       await click(show('check-seller'), 'Sprawdzam ofertę od Leo', 450)
+      // On phones the open timeline may push the verdict below the fold.
+      // Bring the decision into view before allowing time to read it.
+      await pointer.move(await until(show('watch')))
       await click(show('watch'), 'Odrzucam ofertę od Leo', 2200)
       const amount = await until(show('budget'))
       if (!(amount instanceof HTMLInputElement)) throw new Error('Brakuje pola wyszukiwania.')

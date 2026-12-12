@@ -7,11 +7,16 @@ export type GiftPreferences = {
   description?: string
   age?: number
   gender?: typeof genders[number]
+  person?: string
 }
+
+export const petProfile = (person?: string) => person === 'dog' || person === 'cat'
 
 // Only these coarse, optional fields may leave the editor. Do not spread the
 // input profile into the payload: it can also contain private notes and names.
-export function audience({ age, gender }: GiftPreferences): Pick<Inspiration, 'ageGroup' | 'gender'> {
+export function audience({ age, gender, person }: GiftPreferences): Pick<Inspiration, 'ageGroup' | 'gender'> {
+  // Pet ages and sexes are local details, not human product filters.
+  if (petProfile(person)) return {}
   const result: Pick<Inspiration, 'ageGroup' | 'gender'> = {}
   if (age !== undefined && Number.isSafeInteger(age) && age >= 0 && age <= 120) {
     result.ageGroup = age < 13 ? 'child' : age < 18 ? 'teen' : age < 65 ? 'adult' : 'senior'

@@ -4,6 +4,7 @@ import { ImageOff, ZoomIn } from 'lucide-react'
 import type { CatalogItem, CatalogOffer, Deal, Product } from '../../shared/shop.ts'
 import { catalogPhoto } from './productImages.ts'
 import { Modal } from './ui.tsx'
+import './product-photo.css'
 
 type Props = { product: Pick<Product, 'id' | 'title' | 'deals'>; item?: CatalogItem; deal?: Deal }
 type Source = Deal | Pick<CatalogOffer, 'store' | 'url' | 'imageUrl'>
@@ -38,20 +39,22 @@ function Photo({ source, url, title, failed }: { source: Source; url: string; ti
   const merchant = 'merchant' in source ? source.merchant : source.store
 
   return <figure className="store-photo">
-    <button className="photo-open" type="button" disabled={!ready} aria-busy={!ready}
-      aria-label={(ready ? t('Powiększ zdjęcie ', 'Enlarge photo of ') : t('Ładowanie zdjęcia ', 'Loading photo of ')) + title}
-      onClick={() => setOpen(true)} aria-haspopup="dialog">
-      <img src={url} alt={title} decoding="async" referrerPolicy="no-referrer" hidden={!ready}
-        onLoad={({ currentTarget: image }) => {
-          void image.decode().then(() => setReady(true), () => { if (image.isConnected) failed() })
-        }} onError={failed} />
-      {ready ? <ZoomIn aria-hidden /> : <span>{t('Ładowanie zdjęcia…', 'Loading photo…')}</span>}
-    </button>
+    <div className="photo-space">
+      <button className="photo-open" type="button" disabled={!ready} aria-busy={!ready}
+        aria-label={(ready ? t('Powiększ zdjęcie ', 'Enlarge photo of ') : t('Ładowanie zdjęcia ', 'Loading photo of ')) + title}
+        onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <img src={url} alt={title} decoding="async" referrerPolicy="no-referrer" hidden={!ready}
+          onLoad={({ currentTarget: image }) => {
+            void image.decode().then(() => setReady(true), () => { if (image.isConnected) failed() })
+          }} onError={failed} />
+        {ready ? <ZoomIn aria-hidden /> : <span>{t('Ładowanie zdjęcia…', 'Loading photo…')}</span>}
+      </button>
+    </div>
     <figcaption>{ready && <>{t('Zdjęcie · ', 'Photo · ')}{source.url
       ? <a href={source.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{merchant}</a>
       : merchant}</>}</figcaption>
     {open && <Modal title={title} close={() => setOpen(false)}>
-      <img src={url} alt={title} referrerPolicy="no-referrer" onError={failed} />
+      <img className="photo-full" src={url} alt={title} referrerPolicy="no-referrer" onError={failed} />
     </Modal>}
   </figure>
 }
