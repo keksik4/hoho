@@ -149,8 +149,8 @@ function capacity(people: Set<Person>, excluded?: Candidate) {
   return owners.size;
 }
 
-function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item[], focus?: string[][]) {
-  const slots = profiles.length === 1 ? 3 : profiles.length <= 3 ? 2 : 1;
+function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item[], focus?: string[][], singleLimit = 3) {
+  const slots = profiles.length === 1 ? singleLimit : profiles.length <= 3 ? 2 : 1;
   const people: Person[] = profiles.map((interests, personIndex) => ({
     personIndex, interests, picks: [],
     pool: candidates.filter(c => interests.some(tag => suits(tag, c.item))),
@@ -244,7 +244,7 @@ export async function ideas(book: PriceBook, cards: Item[], options: Options, re
     return offers === candidate.item.offers ? candidate
       : { ...candidate, first: offers[0]!, item: { ...candidate.item, offers } };
   });
-  const people = assign(profiles, personalized, cards, focus);
+  const people = assign(profiles, personalized, cards, focus, form.mode === 'ideas' ? 30 : 3);
   const items = people.flatMap(({ personIndex, picks }) => picks.map(pick => ({
     ...pick.candidate.item,
     suggestion: { personIndex, reason: reason(pick), ...(pick.gift ? { gift: pick.gift } : {}) },
@@ -270,7 +270,7 @@ export async function ideas(book: PriceBook, cards: Item[], options: Options, re
     explanation: items.length
       ? 'Pomysły do ' + money(limitGrosz) + ' na osobę. Wybierz prezent, żeby sprawdzić szczegóły.'
       : 'Brak pasujących prezentów do ' + money(limitGrosz) + ' na osobę. Zmień zainteresowania lub filtry sklepów.',
-    signals, catalog: { total: items.length, limitGrosz, items, sources },
+    signals, catalog: { total: items.length, limitGrosz, items, sources, ...(form.mode === 'ideas' ? { ideas: true } : {}) },
     checks: [
       check('registry', 'Źródła', 'Sprawdzone sklepy · ' + sources.length, sources.length ? 'pass' : 'warn'),
       check('registry', 'Ceny', refreshed ? 'Odczyty ze stron sklepów · ' + refreshed : 'Zapisane odczyty z datą',

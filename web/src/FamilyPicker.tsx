@@ -19,6 +19,7 @@ export type GiftPerson = GiftPreferences & {
 }
 type Props = {
   selected: GiftPerson[]
+  touring?: boolean
   onChange: (people: GiftPerson[]) => void
   onSuggest?: (people: GiftPerson[]) => void
   disabled?: boolean
@@ -78,7 +79,7 @@ const groups = new Map<string, GiftPerson[]>()
 export function clearGiftProfiles() { groups.clear(); clearProductHistory() }
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 'max', paused = false, presentation }: Props) {
+export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 'max', paused = false, presentation, touring }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const [opened, open] = useState(false)
   const [closing, close] = useState(false)
@@ -103,13 +104,14 @@ export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 
       <Plus aria-hidden />
     </button>
     {opened && !disabled && createPortal(
-      <FamilyScreen key={owner} owner={owner} selected={selected} closing={closing} presentation={presentation}
+      <FamilyScreen key={owner} owner={owner} selected={selected} closing={closing} presentation={presentation} touring={touring}
         paused={paused} done={done} beginClose={() => close(true)} anchor={button.current} />,
       presentation?.host ?? document.body)}
   </>
 }
 
-function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anchor, presentation }: {
+function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anchor, presentation, touring }: {
+  touring?: boolean
   selected: GiftPerson[]; owner: 'max' | 'ola'; paused: boolean; closing: boolean; beginClose: () => void
   done: (people?: GiftPerson[], suggest?: boolean) => void; anchor: HTMLButtonElement | null
   presentation?: Props['presentation']
@@ -215,6 +217,7 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
   const mainCast = people.slice(0, family.length)
   const custom = people.slice(family.length)
   return <dialog className="family-dialog" ref={dialog} aria-labelledby={title} data-still={still} data-exit={closing}
+    data-tip-step={touring && !edit && !presentation ? (ids.length ? 'confirm' : 'pick') : undefined}
     data-presentation={!!presentation} onCancel={e => { e.preventDefault(); if (!presentation) back() }}>
     <div className="family-inner">
       <header className="family-header">
@@ -227,6 +230,8 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
           <p>{presentation ? t('Pokaz · wybór osoby i jej zainteresowań', 'Demo · choosing a person and their interests')
             : edit ? t('Wystarczy imię. Do wyszukiwarki z profilu trafiają tylko tematy, grupa wiekowa i płeć.',
               'Just a name is enough. Only interests, age group and gender are shared for search.')
+            : touring ? ids.length ? t('Kliknij „Wybieram”, by wpisać produkt i ustawić limit.', 'Tap “Select” to enter a product and set a budget.')
+              : t('Wybierz tatę lub inną osobę. Profil możesz edytować.', 'Pick Dad or someone else. You can edit their profile.')
             : t('Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.', 'Choose one or more people to see gift ideas for each of them.')}</p>
         </div>
         <span className="family-total" aria-live="polite"><Heart aria-hidden fill={ids.length ? 'currentColor' : 'none'} />{ids.length} / {maxSelected}</span>

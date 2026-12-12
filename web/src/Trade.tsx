@@ -1,6 +1,7 @@
 import { serverText, t } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Backpack, BookOpen, ChevronDown, CornerDownLeft, Headphones, LampDesk, ListFilter, LockKeyhole, Minus, Package, PencilLine, Plus, Search, Speaker, X } from 'lucide-react'
+import { ArrowRight, Backpack, BookOpen, ChevronDown, CornerDownLeft, Headphones, LampDesk, ListFilter, LockKeyhole, Minus, Package, Plus, Search, Speaker, X } from 'lucide-react'
+import { GiftGuide, type Guide } from './GiftGuide.tsx'
 import type { Item, Offer, Product, RequestBody, Snapshot } from '../../shared/shop.ts'
 import { GlassActionButton } from './glass/controls.tsx'
 import { budget, duration, names, pln } from './logic.ts'
@@ -28,6 +29,7 @@ import { Verify } from './Verify.tsx'
 
 
 type Props = {
+  guide?: Guide
   selected: GiftPerson[]
   setSelected: (people: GiftPerson[]) => void
   paused: boolean
@@ -137,9 +139,10 @@ export function Trade(props: Props) {
   const own = step === 'assist'
   const buy = step === 'buy'
   const personal = own && selected.length > 0
-  const byProduct = personal && giftProduct !== undefined
-  const named = byProduct && mentionsRecipient(giftProduct, selected)
-  const inspiration = personal ? giftRequests(selected, budget(personalLimit), giftProduct) : undefined
+  const requested = giftProduct?.trim()
+  const byProduct = personal && !!requested
+  const named = byProduct && mentionsRecipient(requested, selected)
+  const inspiration = personal ? giftRequests(selected, budget(personalLimit), requested || undefined) : undefined
   const { family } = operation
   const invalid = (personal ? !inspiration : !message.trim()) || refresh || (buy && (!product || !limit)) ||
     (step === 'transfer' && !editingGift && !gift)
@@ -170,18 +173,14 @@ export function Trade(props: Props) {
     setEdited(text)
   }
 
-  function changePeople(people: GiftPerson[]) {
+  function changePeople(people: GiftPerson[], ideas = false) {
     if (!people.length) setGiftProduct(undefined)
+    else if (ideas) setGiftProduct('')
+    else if (!personal) setGiftProduct(props.draft.trim())
     setSelected(people)
     clear()
     // Leave the previous product draft intact for the return to a regular search.
     props.onDraft(props.draft)
-  }
-
-  function toggleGiftProduct() {
-    clear()
-    setGiftProduct(byProduct ? undefined : '')
-    if (!byProduct) requestAnimationFrame(() => giftField.current?.focus({ preventScroll: true }))
   }
 
   function editRequest() {
@@ -215,7 +214,7 @@ export function Trade(props: Props) {
     if (personal && inspiration) {
       if (byProduct || inspiration.length > 1) {
         family.start(inspiration)
-        if (byProduct) rememberProduct(wallet.user, selected.map(person => person.id), giftProduct)
+        if (byProduct) rememberProduct(wallet.user, selected.map(person => person.id), requested)
         return
       }
       body = inspiration[0]!
@@ -239,6 +238,11 @@ export function Trade(props: Props) {
   const loading = operation.syncing ? t('Odczytuję stan…', 'Checking account…') : own ? t('Analizuję prośbę…', 'Reading your request…') : buy ? t('Porównuję ceny…', 'Comparing prices…') : t('Sprawdzam dostęp…', 'Checking access…')
   const choose = (p: Product) => {
     setProductId(p.id)
+    if (p.id === 'backpack') {
+      change(t('Plecak do 200 zł', 'Backpack under 200 PLN'))
+      composer.current?.focus()
+      return
+    }
     if (p.id === 'headphones') {
       clear()
       props.preview()
@@ -248,8 +252,20 @@ export function Trade(props: Props) {
     composer.current?.focus()
   }
 
+  const guide = own && props.guide?.active ? props.guide : undefined
+  const guideStep = phase || error || refresh || named ? undefined
+    : result?.proposal?.intent.kind === 'buy' ? 'payment'
+    : result?.catalog?.items.length ? 'compare'
+    : result ? undefined : personal ? byProduct ? 'search' : 'product' : message.trim() ? 'search' : 'person'
+  useEffect(() => {
+    if (guide && purchased) guide.close()
+  }, [guide, purchased])
   return (
     <div className="trade" ref={origin}>
+      {guide && guideStep && <GiftGuide step={guideStep} close={guide.close} fill={() => {
+        clear()
+        setGiftProduct(t('Plecak', 'Backpack'))
+      }} />}
       {personal && family.active ? (
         <GiftDashboard people={selected} operation={operation} cards={wallet.items} edit={editRequest} prepare={prepare} />
       ) : result?.proposal ? (
@@ -390,17 +406,17 @@ export function Trade(props: Props) {
                     <span>{familyName(person)}</span><X aria-hidden />
                   </button>)}
                 </div>
-                {byProduct && <div className="gift-product-field">
-                  <label htmlFor="gift-product">{t('Jaki produkt?', 'Which product?')}</label>
-                  <input id="gift-product" ref={giftField} value={giftProduct} maxLength={2000}
+                <div className="gift-product-field">
+                  <label htmlFor="gift-product">{t('Produkt (opcjonalnie)', 'Product (optional)')}</label>
+                  <input id="gift-product" ref={giftField} value={giftProduct ?? ''} maxLength={2000}
                     autoComplete="off" disabled={!!phase} aria-invalid={named}
                     aria-describedby={named ? 'gift-product-hint' : undefined}
-                    placeholder={t('Np. słuchawki bezprzewodowe', 'Try wireless headphones')}
+                    placeholder={t('Np. plecak albo zostaw puste', 'Try a backpack or leave blank')}
                     onChange={event => { clear(); setGiftProduct(event.target.value) }} />
                   {named && <p className="hint" role="alert" id="gift-product-hint">
                     {t('Wpisz sam produkt, bez imienia wybranej osoby.', 'Enter just the product, without the recipient’s name.')}
                   </p>}
-                </div>}
+                </div>
                 <Budget value={personalLimit} perPerson change={value => { clear(); setPersonalLimit(value) }} />
               </div> : <label className="composer">
                 {!own && <span>{fieldLabel}</span>}
@@ -416,9 +432,11 @@ export function Trade(props: Props) {
                   }} />
               </label>}
               {own && <div className="who-line">
-                {personal ? <button type="button" className="plain gift-mode" disabled={!!phase} onClick={toggleGiftProduct}>
-                  {byProduct ? <><CornerDownLeft aria-hidden />{t('Wróć do pomysłów', 'Back to ideas')}</> : <><PencilLine aria-hidden />{t('Wpisz produkt', 'Enter product')}</>}
-                </button> : <div className="search-options">
+                {personal ? byProduct ? <button type="button" className="plain gift-mode" disabled={!!phase} onClick={() => {
+                  clear(); setGiftProduct('')
+                }}>
+                  <CornerDownLeft aria-hidden />{t('Wróć do pomysłów', 'Back to ideas')}
+                </button> : <span className="private">{t('Bez produktu dobiorę prezent', 'Leave blank for gift ideas')}</span> : <div className="search-options">
                   {stats && <button type="button" className="filter-button" aria-label={t('Filtry ofert', 'Offer filters')} aria-haspopup="dialog"
                     data-filtered={used || !!stores.length} onClick={() => setFilters(true)}>
                     <ListFilter />{t('Filtry', 'Filters')}{used || !!stores.length ? ' · ' + (Number(used) + stores.length) : ''}
@@ -429,8 +447,8 @@ export function Trade(props: Props) {
                   {!personal && <span className="who-avatars" aria-hidden="true">
                     {(['grandma', 'dad', 'ola'] as const).map(person => <span key={person}><FamilyPortrait person={person} /></span>)}
                   </span>}
-                  <FamilyPicker selected={selected} onChange={changePeople}
-                    onSuggest={people => { setGiftProduct(undefined); changePeople(people) }} disabled={!!phase}
+                  <FamilyPicker selected={selected} onChange={changePeople} touring={!!guide}
+                    onSuggest={people => changePeople(people, true)} disabled={!!phase}
                     owner={wallet.user} paused={props.paused} />
                 </div>
               </div>}

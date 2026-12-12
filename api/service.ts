@@ -180,7 +180,6 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
             } catch (error) {
               onlineNotice = error instanceof ClientError ? error.message : 'Nie udało się odczytać sklepów. Spróbuj ponownie.';
             }
-            if (onlineNotice) run.step('registry', 'Wynik wyszukiwania', onlineNotice, 'warn');
           }
         }
         if (!ranking && !readOnly && !signal?.aborted && intent.kind === 'browse' && scope && !scope.conflict && discover &&
@@ -192,6 +191,8 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
             (!stores?.length || stores.includes(item.store)) &&
             (!limitGrosz || (item.priceGrosz !== undefined && item.priceGrosz <= limitGrosz)));
         }
+        // A department feed may still have verified prices after a full-text lookup missed.
+        if (onlineNotice && !references.length) run.step('registry', 'Wynik wyszukiwania', onlineNotice, 'warn');
         if (ranking?.catalog?.items.length) {
           run.step('policy', 'Kontrola ofert', 'Sprawdzam adresy sklepów, ceny i opinie', 'active');
         }

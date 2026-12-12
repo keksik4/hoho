@@ -40,6 +40,32 @@ async function find(message: string, interest?: GiftInterest, options: Options =
   return { ...enriched, ...catalog, first: catalog.items[0] };
 }
 
+test('skate size, wheels and series are different constraints, including decimal sizes', async () => {
+  const category = 'skates';
+  const all = await find('Rolki', undefined, { category, terms: ['Rolki'] });
+  assert.ok(all.total >= 30);
+  const exact = await find('Rolki K2 Fit 90 rozmiar 43,5', undefined, { category, terms: ['K2', 'Fit 90'] });
+  assert.equal(exact.total, 1);
+  assert.match(exact.first!.title, /F\.I\.T 90/);
+  for (const request of ['K2 Fit 90 rozmiar 43', 'K2 Fit 90 kółka 90 mm', 'Rolki do drukarki', 'Łożyska do rolek']) {
+    assert.equal((await find(request, undefined, { category })).total, 0, request);
+  }
+  const kids = await find('Rolki dziecięce rozmiar 33', 'sport', { category, profile: { ageGroup: 'child', limitGrosz: 100_000 } });
+  assert.ok(kids.total >= 2);
+  assert.ok(kids.items.every(i => i.features.includes('Dla dzieci') && i.features.some(f => f.includes('29-34'))));
+  assert.match(kids.first!.suggestion!.reason, /regulowany rozmiar/);
+});
+
+test('skate recommendations include the published courier rate before applying a spending limit', async () => {
+  const category = 'skates';
+  const message = 'Rolki męskie ATTABO Cyclone Alu 80 mm';
+  const exact = await find(message, 'sport', { category, limit: 12_998 });
+  assert.equal(exact.total, 1);
+  assert.match(exact.first!.suggestion!.reason, /szyną/);
+  assert.equal(simulatedTotal(exact.first!.offers[0]!), 12_998);
+  assert.equal((await find(message, 'sport', { category, limit: 12_997 })).total, 0);
+});
+
 test('preferences distinguish four uses for the same product using published attributes', async () => {
   const cases: [GiftInterest, RegExp, RegExp][] = [
     ['travel', /WH-CH720N/, /35 h z ANC/],

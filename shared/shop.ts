@@ -78,6 +78,7 @@ export type Inspiration = {
   focus?: string[][] | undefined;
 };
 export type CatalogSearch = {
+  ideas?: boolean;
   total: number;
   limitGrosz?: number;
   maxDeliveryDays?: number;

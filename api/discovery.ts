@@ -227,11 +227,11 @@ function listedProducts(section: Section, page: Page) {
     }
   }
   const candidates = [...rows.values()];
-  if (candidates.length <= 2 || section.store === 'Empik') return candidates.slice(0, 2);
+  if (candidates.length <= 2 || section.store === 'Empik') return candidates.slice(0, 4);
   // Pick a low listed price and a different top result. The public requests are
   // identical regardless of a customer's budget, other inputs or wallet.
   const lowest = candidates.reduce((a, b) => a.listed! <= b.listed! ? a : b);
-  return [lowest, candidates.find(p => p !== lowest)!];
+  return [lowest, ...candidates.filter(p => p !== lowest).slice(0, 3)];
 }
 
 function verified(section: Section, listing: Listing, page: Page): Reference | undefined {

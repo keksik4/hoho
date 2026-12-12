@@ -93,15 +93,15 @@ test('tańsza część pasująca do urządzenia nie jest tym urządzeniem', asyn
   }
 });
 
-test('kategorie i niedozwolone ścieżki nie zużywają limitu dwóch kart na sklep', async () => {
+test('kategorie, duplikaty i niedozwolone ścieżki nie zużywają limitu czterech kart na sklep', async () => {
   const links = [site + '/category/agd', site + '/listing/gofrownice', link(0) + '?tracking=1',
-    link(1), link(1), link(2), link(3)];
+    link(1), link(1), link(2), link(3), link(4), link(5)];
   const visited: string[] = [];
   const find = webProducts(async () => links.map(url => ({ url, title: 'Gofrownica' })), async url => {
     visited.push(url);
     return card(url, 'Gofrownica Philips', url === link(1) ? 25_001 : 25_000);
   });
   const result = await find('gofrownica', new PriceBook(), { stores: ['Komputronik'], limitGrosz: 25_000 });
-  assert.deepEqual(visited, [link(1), link(2)]);
+  assert.deepEqual(visited, [link(1), link(2), link(3), link(4)]);
   assert.deepEqual(result?.catalog?.items.flatMap(p => p.offers.map(o => o.url)), [link(2)]);
 });

@@ -77,6 +77,20 @@ function evidence(item: CatalogItem, text: string, interest: GiftInterest): Fit 
     const type = features.find(f => /^(?:Do biegania|Treningowe|Buty do koszykówki)/i.test(f));
     if (type) return { strength: 3, reason: 'Obuwie sportowe · ' + type.toLowerCase() };
   }
+  if (category === 'skates' && (interest === 'sport' || interest === 'travel')) {
+    if (features.includes('Dla dzieci') && features.includes('Regulowane')) {
+      return { strength: 3, reason: 'Dla dziecka · regulowany rozmiar' };
+    }
+    if (interest === 'travel' && /Urban\/Street/.test(text)) {
+      return { strength: 3, reason: 'Na miejskie trasy · model do jazdy ulicznej' };
+    }
+    if (features.includes('Fitness') && features.includes('Szyna aluminiowa')) {
+      return { strength: 3, reason: 'Do treningu · rolki fitness z aluminiową szyną' };
+    }
+    if (features.includes('Fitness') || features.includes('Rekreacyjne')) {
+      return { strength: 2, reason: 'Do jazdy rekreacyjnej · model sportowy' };
+    }
+  }
   if (category === 'bike') {
     if (interest === 'sport' && /\bMTB\b/.test(text)) return { strength: 3, reason: 'Na górskie trasy · rower MTB' };
     if (interest === 'travel' && /trekkingow/i.test(text)) return { strength: 3, reason: 'Na wycieczki · rower trekkingowy' };
@@ -91,8 +105,9 @@ function evidence(item: CatalogItem, text: string, interest: GiftInterest): Fit 
     const graphics = features.find(f => /^GeForce RTX/.test(f));
     if (graphics) return { strength: 3, reason: 'Do gier · karta graficzna ' + graphics };
   }
-  if (category === 'toaster' && interest === 'home' && /ruszt do (?:podgrzewania )?bułek/i.test(text)) {
-    return { strength: 2, reason: 'Na domowe śniadanie · ruszt do bułek' };
+  if (category === 'toaster' && interest === 'home') {
+    if (/ruszt do (?:podgrzewania )?bułek/i.test(text)) return { strength: 3, reason: 'Na domowe śniadanie · ruszt do bułek' };
+    if (features.includes('Wyjmowana tacka na okruchy')) return { strength: 2, reason: 'Łatwiejsze sprzątanie · wyjmowana tacka na okruchy' };
   }
   return undefined;
 }
@@ -103,7 +118,7 @@ function compatible(item: CatalogItem, text: string, { ageGroup, gender }: Inspi
   const junior = /dzieci|najmłodsz|junior|młodzież/i.test(text);
   if (ageGroup === 'child' && !junior) return false;
   if (ageGroup && ageGroup !== 'child' && junior && !(ageGroup === 'teen' && /młodzież/i.test(text))) return false;
-  if (item.category === 'shoes' || item.category === 'bike') {
+  if (item.category === 'shoes' || item.category === 'bike' || item.category === 'skates') {
     if (gender === 'female' && /męsk|chłopc/i.test(text)) return false;
     if (gender === 'male' && /damsk|dziewcz/i.test(text)) return false;
   }

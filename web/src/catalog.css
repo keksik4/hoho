@@ -7,6 +7,19 @@
   color: var(--ink);
   text-align: left;
 }
+.catalog-selection, .catalog-selection > span, .catalog-selection button {
+  display: flex; align-items: center; gap: 5px;
+}
+.catalog-selection { justify-content: space-between; font-size: 13px; font-weight: 680; color: var(--pine, #075641) }
+.catalog-selection svg { width: 17px; height: 17px; flex-shrink: 0 }
+.catalog-selection button { color: inherit; background: transparent; padding: 3px 0; min-height: 36px; font: inherit }
+.catalog-selection .catalog-expand { color: var(--blue); padding: 5px 10px; background: var(--pale); border-radius: 12px }
+.catalog-selection button:hover { text-decoration: underline }
+.catalog-selection small { color: var(--body); font-size: 12px; font-weight: 530 }
+@container products (width < 300px) {
+  .catalog-selection { font-size: 12px }
+  .catalog-selection .catalog-expand { padding-inline: 5px }
+}
 .catalog-strip, .catalog-offers {
   list-style: none;
   padding: 0;

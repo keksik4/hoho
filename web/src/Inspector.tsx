@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Check, ChevronDown, CircleAlert, EyeOff, Footprints, Gift, ListChecks, LoaderCircle, RotateCcw, ShieldCheck, ShieldX, Store, Ticket, X } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, EyeOff, Workflow, Gift, ListChecks, LoaderCircle, RotateCcw, ShieldCheck, ShieldX, Store, Ticket, X, ScanLine, ArrowUpRight } from 'lucide-react'
 import type { CatalogItem, Item, Offer, Product, Snapshot } from '../../shared/shop.ts'
 import type { OfferSafety } from '../../shared/safety.ts'
 import type { Mode } from './logic.ts'
@@ -11,6 +11,7 @@ import { inspectorText, testScope } from './inspectorText.ts'
 import type { Operation } from './useOperation.ts'
 import type { Trace } from './useTrace.ts'
 import { StorePreview, TestScope } from './StorePreview.tsx'
+import { StoreMark } from './StoreMark.tsx'
 import { still } from './glass/controls.tsx'
 import './inspector.css'
 import './inspector-mobile.css'
@@ -199,6 +200,28 @@ function currentItem({ result, family, focusItem }: Operation) {
   return previewItem(result, family.active && !result?.catalog ? undefined : focusItem)
 }
 
+function SourceSummary({ result }: Pick<Operation, 'result'>) {
+  const rows = new Map<string, number>()
+  const add = (name: string, count: number) => {
+    // Several marketplace sellers under one storefront are one source.
+    const shop = name.split(' / ')[0]!
+    rows.set(shop, (rows.get(shop) ?? 0) + count)
+  }
+  if (result?.catalog?.sources?.length) for (const { store, count } of result.catalog.sources) add(store, count)
+  else if (result?.references?.length) for (const { store } of result.references) add(store, 1)
+  else if (result?.product?.deals) for (const { merchant } of result.product.deals) add(merchant, 1)
+  if (!rows.size) return null
+  const shops = [...rows].sort((a, b) => b[1] - a[1])
+  return <details className="inspector-stores">
+    <summary>
+      <span>{shops.slice(0, 4).map(([name]) => <StoreMark key={name} name={name} />)}</span>
+      <b>{t('Źródła', 'Sources')} · {shops.length}</b><ChevronDown aria-hidden />
+    </summary>
+    <p>{t('Oferty przed filtrem ceny', 'Offers before the price filter')}</p>
+    {shops.map(([shop, n]) => <div key={shop}><StoreMark name={shop} /><span>{shop}</span><b>{n}</b></div>)}
+  </details>
+}
+
 function Sources({ step, operation, offer, gift, paused, trace, storeIndex, showLatest }: Props & { storeIndex?: number }) {
   const { result, phase, family, error } = operation
   const [localIndex, setIndex] = useState(0)
@@ -215,6 +238,7 @@ function Sources({ step, operation, offer, gift, paused, trace, storeIndex, show
   return <>
     {item && storeIndex === undefined && <StorePreview item={item} showLatest={showLatest} paused={paused || reading} onOfferChange={setIndex} />}
     <Heading left />
+    <SourceSummary result={result} />
     {listing && <div className="listing-checks">
       <ListingChecks item={item} index={index} reading={setReading} />
     </div>}
@@ -273,8 +297,14 @@ function LocalProgress({ side, negotiating, negotiation, tickets, paused }: Prop
 
 const titles = () => ({ sources: t('Bezpieczeństwo', 'Safety checks'), decision: t('Kroki asystenta', 'Assistant steps') })
 function Heading({ left = false }: { left?: boolean }) {
-  const Icon = left ? ShieldCheck : Footprints
-  return <h2><Icon aria-hidden />{titles()[left ? 'sources' : 'decision']}</h2>
+  const Icon = left ? ScanLine : Workflow
+  return <>
+    <h2><Icon aria-hidden />{titles()[left ? 'sources' : 'decision']}</h2>
+    {left && <a className="monitor-framework" href="https://e2e.com/docs" target="_blank" rel="noopener noreferrer">
+      <img src="/marks/e2e.svg" width="21" height="21" alt="" /><b>e2e</b>
+      <span>{t('Framework testowy', 'Testing framework')}</span><ArrowUpRight aria-hidden />
+    </a>}
+  </>
 }
 
 function Panel(props: Props & { id?: string; storeIndex?: number }) {
@@ -317,7 +347,7 @@ function MobileInspector(props: Props) {
   const steps = busy ? t('W toku', 'In progress') : count ? t('Kroki · ', 'Steps · ') + count : t('Czekam', 'Waiting')
 
   function toggle(side: MobilePane, label: string, detail: string) {
-    const Icon = side === 'store' ? Store : side === 'sources' ? ShieldCheck : Footprints
+    const Icon = side === 'store' ? Store : side === 'sources' ? ScanLine : Workflow
     const open = selected === side
     return <button type="button" aria-controls={id + side} aria-expanded={open}
       onClick={() => pick(open ? 'closed' : side)}>
