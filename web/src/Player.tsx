@@ -1,14 +1,154 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Captions, Headphones, Pause, Play, RotateCcw, ShieldCheck, Volume2, VolumeX } from 'lucide-react'
 import type { DialogueLine } from '../../shared/shop.ts'
+import recorded from '../public/dialogue/manifest.json'
+import { Fan, Guide } from './art/People.tsx'
 import { caption, isDialogue } from './dialogue.ts'
 import { Modal } from './ui.tsx'
 import './player.css'
 
 const speakers = { fan: 'Fanka', guide: 'Przewodnik' }
 type Playback = 'start' | 'playing' | 'paused' | 'finished' | 'failed'
+type Guided = { paused: boolean; onDone: () => void }
+type PlayerProps = { autoplay?: boolean; onQuestion?: () => void; guided?: Guided }
 
-export function Player({ autoplay = false, onQuestion }: { autoplay?: boolean; onQuestion?: () => void }) {
+export function Player({ autoplay = false, onQuestion, guided }: PlayerProps) {
+  return guided ? <GuidedPlayer {...guided} onQuestion={onQuestion} />
+    : <ManualPlayer autoplay={autoplay} onQuestion={onQuestion} />
+}
+
+// Keep a copy of the exact subtitles in the show bundle. Playback doesn't
+// depend on a second network request, even if the recording is unavailable.
+const clips = recorded.lines.map((line, i, lines) => {
+  const start = lines.slice(0, i).reduce((sum, item) => sum + item.durationMs, 0)
+  const speaker: DialogueLine['speaker'] = line.speaker === 'fan' ? 'fan' : 'guide'
+  return { ...line, speaker, start, end: start + line.durationMs }
+})
+const duration = clips.at(-1)!.end
+const question = clips.find(clip => clip.id === 'fan-2')
+const questionTime = question ? question.start + (question.cues[1]?.atMs ?? 0) : duration
+
+const Voice = memo(function Voice({ person, active }: { person: DialogueLine['speaker']; active: boolean }) {
+  return <span className="radio-voice" data-voice={person} data-active={active}>
+    <span className="radio-face" aria-hidden="true">
+      {person === 'fan' ? <svg viewBox="-88 -282 177 177"><Fan ola /></svg>
+        : <svg viewBox="-106 -137 202 202"><Guide /></svg>}
+    </span>
+    <span>{speakers[person]}</span>
+    <span className="radio-meter" aria-hidden="true"><i /><i /><i /></span>
+  </span>
+})
+
+function GuidedPlayer({ paused, onDone, onQuestion }: Guided & Pick<PlayerProps, 'onQuestion'>) {
+  const audio = useRef<HTMLAudioElement>(null)
+  const clock = useRef(0)
+  const sent = useRef({ question: false, done: false })
+  const [time, setTime] = useState(0)
+  const [silent, setSilent] = useState(false)
+  const [hidden, setHidden] = useState(document.hidden)
+  const clip = clips.findLast(entry => entry.start <= time)!
+  const cue = caption(clip, time - clip.start)
+  const finished = time >= duration
+  const playing = !paused && !hidden && !finished
+
+  useLayoutEffect(() => {
+    const player = audio.current!
+    const visibility = () => {
+      if (document.hidden) player.pause()
+      setHidden(document.hidden)
+    }
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      document.removeEventListener('visibilitychange', visibility)
+      player.pause()
+      player.removeAttribute('src')
+      player.load()
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!playing) return
+    const player = audio.current!
+    let frame = 0
+    let stopped = false
+    let last = performance.now()
+    const useSubtitles = () => {
+      if (stopped || document.hidden) return
+      player.pause()
+      setSilent(true)
+    }
+    function tick() {
+      if (stopped || document.hidden) return
+      const now = performance.now()
+      const before = clock.current
+      // Only a failed or stalled clip switches to wall time. Both clocks
+      // resume from the last rendered position, never counting time paused.
+      const sample = silent ? before + now - last : player.ended ? clip.end : clip.start + player.currentTime * 1000
+      if (sample > before) {
+        clock.current = Math.min(sample, silent ? duration : clip.end)
+        last = now
+      } else if (!silent && now - last > 1600) {
+        clock.current = Math.min(before + now - last, duration)
+        useSubtitles()
+      }
+      const ms = clock.current
+      if (ms >= clip.end || Math.floor(ms / 100) !== Math.floor(before / 100)
+        || clip.cues.some(({ atMs }) => before < clip.start + atMs && ms >= clip.start + atMs)) setTime(ms)
+      if (ms < clip.end) frame = requestAnimationFrame(tick)
+    }
+    if (!silent) {
+      player.addEventListener('error', useSubtitles)
+      if (player.getAttribute('src') !== clip.audio) player.src = clip.audio
+      try { void player.play().catch(useSubtitles) } catch { useSubtitles() }
+    }
+    frame = requestAnimationFrame(tick)
+    return () => {
+      stopped = true
+      cancelAnimationFrame(frame)
+      player.removeEventListener('error', useSubtitles)
+      player.pause()
+    }
+  }, [clip, playing, silent])
+
+  useEffect(() => {
+    if (paused || hidden || document.hidden) return
+    if (time >= questionTime && !sent.current.question && onQuestion) {
+      sent.current.question = true
+      onQuestion()
+    }
+    if (finished && !sent.current.done) {
+      sent.current.done = true
+      onDone()
+    }
+  }, [time, paused, hidden, finished, onQuestion, onDone])
+
+  return <section className="radio guided-radio" aria-label="Rozmowa demonstracyjna" data-speaker={clip.speaker}
+    data-playing={playing} data-silent={silent} data-finished={finished}>
+    <audio ref={audio} preload="none" />
+    <div className="radio-duet">
+      <Voice person="fan" active={clip.speaker === 'fan'} />
+      <Voice person="guide" active={clip.speaker === 'guide'} />
+    </div>
+    <div role="status" aria-atomic="true" className="radio-lines">
+      <div key={cue.de} className="captions">
+        <span className="sr-only">{speakers[clip.speaker]}</span>
+        <p lang="de">{cue.de}</p>
+        <p lang="pl">{cue.pl}</p>
+      </div>
+    </div>
+    <div className="radio-foot">
+      <span>{silent ? 'Napisy' : 'DE / PL'}</span>
+      <span className="radio-progress" role="progressbar" aria-label="Postęp rozmowy" aria-valuenow={Math.round(100 * time / duration)}>
+        {clips.map(line => <span key={line.id} style={{ flex: line.durationMs }}>
+          <i style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, (time - line.start) / line.durationMs)) + ')' }} />
+        </span>)}
+      </span>
+      <span className="radio-credit">Głosy <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a></span>
+    </div>
+  </section>
+}
+
+function ManualPlayer({ autoplay, onQuestion }: Omit<PlayerProps, 'guided'>) {
   const started = useRef(false)
   const questionSent = useRef(false)
   const [lines, setLines] = useState<DialogueLine[]>([])

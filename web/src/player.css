@@ -114,3 +114,105 @@
   .radio .portrait { display: none }
   .radio-bar .icon { width: 38px }
 }
+
+/* The show header owns playback. Its conversation fits in the same slot
+   as the ordinary radio and keeps both participants in view. */
+.app[data-example=verify] .support .radio.guided-radio {
+  container: conversation / inline-size;
+  padding: clamp(10px,1.8svh,17px) clamp(13px,1.4vw,21px);
+  gap: clamp(6px,1.25svh,11px);
+  align-content: center;
+  background: linear-gradient(117deg,#135745,#083e33 72%,#0b4337);
+  animation: fade .3s ease-out;
+}
+.radio-duet, .radio-voice, .radio-foot, .radio-meter, .radio-progress { display: flex; align-items: center }
+.radio-duet { justify-content: space-between; gap: 5px }
+.radio-voice {
+  --speaker: var(--gold);
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 660;
+  color: #c9ddd2;
+  transition: color .22s;
+}
+.radio-voice[data-voice=guide] { --speaker: #adfad7; flex-direction: row-reverse }
+.radio-voice[data-active=true] { color: var(--speaker) }
+.radio-face {
+  display: grid;
+  width: 33px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d7e6d9;
+  opacity: .8;
+  transition: opacity .32s, background .32s, box-shadow .32s;
+  overflow: hidden;
+  pointer-events: none;
+}
+.radio-voice[data-active=true] .radio-face {
+  background: var(--speaker);
+  box-shadow: 0 0 0 2px var(--record), 0 0 0 3px var(--speaker);
+  opacity: 1;
+}
+.radio-face svg { display: block; width: 100%; height: auto }
+.radio-face :is(.delighted,.unsure,.wave) { display: none }
+.radio-face .guide { animation: none }
+.radio-face .guide rect { fill: #ae3448 }
+.radio-face [stroke="#597fff"] { stroke: #ae3448 }
+.radio-meter { gap: 3px; height: 18px; opacity: 0; pointer-events: none }
+.radio-meter i { width: 3px; height: 14px; border-radius: 5px; background: currentColor }
+.radio-meter i:nth-child(2) { height: 18px }
+.radio-meter i:nth-child(3) { height: 11px }
+.guided-radio[data-playing=true] [data-active=true] .radio-meter { opacity: 1 }
+.guided-radio[data-silent=true] .radio-meter i { width: 4px; height: 4px; --meter: radio-typing }
+.guided-radio[data-playing=true] [data-active=true] .radio-meter i {
+  animation: var(--meter,voice-level) .47s var(--offset,0s) ease-in-out infinite alternate;
+}
+.guided-radio .radio-meter i:nth-child(2) { --offset: -.3s }
+.guided-radio .radio-meter i:nth-child(3) { --offset: -.14s }
+.guided-radio .radio-lines { min-height: 86px; display: grid; align-items: center; padding-block: 1px }
+.app[data-example=verify] .guided-radio .captions { font-size: 17px; line-height: 1.24; animation: caption-rise .24s var(--ease) }
+.app[data-example=verify] .guided-radio .captions [lang=de] { font-size: 15px; color: #d2e7d8; margin-bottom: 4px }
+.radio-foot { color: #c7dfd1; font-size: 12px; line-height: 1.2; gap: 11px }
+.radio-foot > span:first-child { white-space: nowrap; font-weight: 660 }
+.radio-progress { flex: 1; gap: 4px }
+.radio-progress span { background: #83b9a565; height: 4px; border-radius: 4px; overflow: hidden }
+.radio-progress i {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  background: #ffda84;
+  transition: transform .1s linear;
+}
+.guided-radio[data-playing=false] * { animation-play-state: paused; transition: none }
+.app[data-example=verify] .guided-radio[data-playing=false] .captions { animation: none }
+.guided-radio a:focus-visible { outline-color: var(--gold) }
+@keyframes voice-level { from { transform: scaleY(.26) } to { transform: scaleY(1.05) } }
+@keyframes radio-typing { from { transform: translateY(2px) } to { transform: translateY(-3px) } }
+@keyframes caption-rise { from { opacity: .45; transform: translateY(3px) } }
+@media (max-height: 690px), (max-width: 600px) {
+  .app[data-example=verify] .support .radio.guided-radio { padding: 10px 14px; gap: 6px }
+  .radio-face { width: 29px }
+  .app[data-example=verify] .guided-radio .captions { font-size: 16px; line-height: 1.2 }
+  .app[data-example=verify] .guided-radio .captions [lang=de] { margin-bottom: 3px }
+  .guided-radio .radio-lines { min-height: 80px }
+}
+@container conversation (max-width: 330px) {
+  .radio-face { width: 27px }
+  .radio-voice { gap: 6px; font-size: 14px }
+  .radio-meter { gap: 2px }
+  .radio-foot { gap: 8px }
+  .app[data-example=verify] .guided-radio .captions { font-size: 15px; line-height: 1.2 }
+  .app[data-example=verify] .guided-radio .captions [lang=de] { font-size: 14px }
+}
+@container conversation (max-width: 295px) {
+  .guided-radio .radio-lines { min-height: 98px }
+}
+@container conversation (max-width: 238px) {
+  .radio-voice { gap: 5px; font-size: 13px }
+  .radio-face { width: 24px }
+  .radio-voice[data-active=false] .radio-meter { display: none }
+  .radio-foot > span:first-child { display: none }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio.guided-radio *, .radio.guided-radio { animation: none !important; transition: none !important }
+}
