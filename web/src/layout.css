@@ -90,7 +90,6 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .task-title h2, .consent h2 { font-size: 29px }
   .consent, .verification { gap: 10px }
   .consent .total { padding-block: 6px }
-  .consent .slide { --d: 39px }
   .deal { padding: 9px 10px; gap: 3px }
   .outcome { gap: 7px; padding: 13px; font-size: 16px }
   .outcome ul { font-size: 15px }

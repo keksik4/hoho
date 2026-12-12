@@ -31,8 +31,6 @@
 [data-season=winter] :is(.payment-options button, .payment-summary dl, .use-credit, .payment-record, .catalog-idea, .neutral, .busy) { background: #fffcf8 }
 [data-season=winter] .payment-options button:hover { border-color: #b31f3d9c; background: #fff2ef; box-shadow: 0 3px 8px #68203116 }
 [data-season=winter] .consent .signal { color: var(--pine); border: 0; padding-left: 0 }
-[data-season=winter] .slide { background: #efe6dc; border-color: #e6d9cd; box-shadow: none }
-[data-season=winter] .slide-thumb { color: var(--pine); box-shadow: 0 1px 5px #4f201b26 }
 [data-season=winter] .catalog-meter span { background: var(--cranberry) }
 [data-season=winter] .catalog-meter { background: #ebded2 }
 [data-season=winter] .catalog-description li::marker { color: var(--pine) }

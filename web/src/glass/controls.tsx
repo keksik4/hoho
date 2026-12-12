@@ -1,9 +1,8 @@
-// Adapted from Liquid Glass UI: glass-tabs, glass-action-button and
-// glass-slide-to-confirm, by Bilal Abdullah Gürşen (MIT, public/NOTICE.txt).
+// Adapted from Liquid Glass UI: glass-tabs and glass-action-button, by Bilal Abdullah Gürşen (MIT, public/NOTICE.txt).
 // Shared state belongs to the API consumer. CSS replaces the WebGL renderer.
-import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties, PointerEvent, ReactNode } from 'react'
-import { ArrowRight, Check, ChevronsRight, LoaderCircle } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { ArrowRight, Check, LoaderCircle } from 'lucide-react'
 import { stepSpring } from './spring.ts'
 import './glass.css'
 
@@ -82,64 +81,5 @@ export function GlassActionButton({ children, pendingLabel, successLabel, pendin
       </span>
       <span role="status" className="sr-only">{pending ? pendingLabel : success ? successLabel : ''}</span>
     </button>
-  )
-}
-
-// Only a full, deliberate drag can confirm. No velocity shortcut. A separate
-// labelled button below this track gives the same choice to a single tap.
-export function GlassSlideToConfirm({ onConfirm, disabled, label }: {
-  onConfirm: () => void; disabled: boolean; label: string
-}) {
-  const track = useRef<HTMLDivElement>(null)
-  const thumb = useRef<HTMLSpanElement>(null)
-  const [value, setValue] = useState(0)
-  const grip = useRef<{ finger: number; start: number; travel: number } | null>(null)
-  function down(event: PointerEvent<HTMLSpanElement>) {
-    if (disabled || grip.current || event.button !== 0 || !event.isPrimary) return
-    const travel = track.current!.clientWidth - thumb.current!.offsetWidth - 8
-    if (travel <= 0) return
-    grip.current = { finger: event.pointerId, start: event.clientX, travel }
-    event.currentTarget.setPointerCapture(event.pointerId)
-    setValue(0)
-  }
-  function position(event: PointerEvent) {
-    const drag = grip.current
-    if (!drag || drag.finger !== event.pointerId) return
-    return Math.max(0, Math.min(1, (event.clientX - drag.start) / drag.travel))
-  }
-  function letGo(event: PointerEvent) {
-    const way = position(event)
-    if (way === undefined) return
-    grip.current = null
-    setValue(0)
-    if (way >= .96 && event.type === 'pointerup' && !disabled) onConfirm()
-  }
-  return (
-    <div className="slide" ref={track} data-held={!!grip.current} data-end={value >= .96}
-      style={{ '--travel': value } as CSSProperties}>
-      <span aria-hidden className="slide-ink" />
-      <span className="slide-label" aria-hidden>{value >= .96 ? 'Puść, by zatwierdzić' : label}</span>
-      <span className="slide-thumb" ref={thumb} role="slider" aria-label={label} aria-valuenow={Math.round(value * 100)}
-        aria-valuetext={value >= .96 ? 'Naciśnij Enter, by potwierdzić' : 'Przesuń do końca lub użyj klawisza End'}
-        aria-valuemin={0} aria-valuemax={100} aria-disabled={disabled} tabIndex={disabled ? -1 : 0}
-        onPointerDown={down} onPointerUp={letGo} onPointerCancel={letGo} onLostPointerCapture={letGo}
-        onPointerMove={event => {
-          const next = position(event)
-          if (next !== undefined && !disabled) setValue(next)
-        }}
-        onKeyDown={event => {
-          if (disabled || grip.current || event.repeat) return
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            if (value >= .96) onConfirm()
-          } else if (['Home', 'End', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft'].includes(event.key)) {
-            event.preventDefault()
-            const up = event.key === 'ArrowRight' || event.key === 'ArrowUp'
-            setValue(event.key === 'Home' ? 0 : event.key === 'End' ? 1 : Math.max(0, Math.min(1, value + (up ? .1 : -.1))))
-          }
-        }} onBlur={() => { grip.current = null; setValue(0) }}>
-        {value >= .96 ? <Check /> : <ChevronsRight />}
-      </span>
-    </div>
   )
 }

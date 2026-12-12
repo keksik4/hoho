@@ -267,7 +267,7 @@ export function App() {
   const photo = featured ? <ProductPhoto product={featured} item={operation.focusItem} deal={deal} /> : undefined
   const dashboard = !!operation.family.active
   const guest = people[operation.family.slots.length ? operation.family.person : operation.focusItem?.suggestion?.personIndex ?? 0]
-  const inlineWallet = !!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer'
+  const inlineWallet = !receipt && (!!example || purchasing || mode === 'transfer' || operation.result?.evidence.action === 'transfer')
   const awaitingIdea = !example && mode === 'assist' && !operation.result && !operation.error && !previewing
   const view = purchasing || showModels ? 'product' : dashboard ? 'results' : awaitingIdea && !operation.family.slots.length ? 'front'
     : !example && (operation.result?.catalog || operation.result?.references?.length) ? 'results' : 'task'

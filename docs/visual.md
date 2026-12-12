@@ -13,7 +13,7 @@
 
 | Źródło | Wykorzystanie | Licencja |
 | --- | --- | --- |
-| [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) · Bilal Abdullah Gürşen | [`stepSpring`](../web/src/glass/spring.ts) porusza wskaźnik nawigacji. [Adaptacje w React i CSS](../web/src/glass/controls.tsx) obejmują [Tabs](https://liquidglass.onemorethink.dev/docs/tabs), [Action Button](https://liquidglass.onemorethink.dev/docs/action-button) i [Slide to Confirm](https://liquidglass.onemorethink.dev/docs/slide-to-confirm). | MIT |
+| [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) · Bilal Abdullah Gürşen | [`stepSpring`](../web/src/glass/spring.ts) porusza wskaźnik nawigacji. [Adaptacje w React i CSS](../web/src/glass/controls.tsx) obejmują [Tabs](https://liquidglass.onemorethink.dev/docs/tabs) i [Action Button](https://liquidglass.onemorethink.dev/docs/action-button). | MIT |
 | [Three.js](https://github.com/mrdoob/three.js) | Wyświetlanie słuchawek i choinki w WebGL 2, wczytywanie modelu choinki przez GLTFLoader | MIT |
 | [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) i [DM Sans](https://github.com/googlefonts/dm-fonts) | Nagłówki oraz tekst interfejsu. Oba kroje ładowane lokalnie przez Fontsource. | SIL OFL 1.1 |
 | [Lucide](https://lucide.dev/) · Lucide Icons and Contributors | Ikony interfejsu z `lucide-react`, w tym ikony z Feather autorstwa Cole’a Bemisa | ISC oraz MIT dla ikon z Feather |
