@@ -55,11 +55,12 @@ export async function playShow({ story, root, signal, paused, caption, message, 
       await click(show('official'), 'Odrzucam ofertę. Sprawdzę u organizatora.', 1900)
       await click(show('reserve'), 'Wybieram bezpłatną wejściówkę', 2500)
     } else {
+      if (story === 'buy') await click(show('idea'), 'Przeglądam propozycje dla taty', 2700)
       await click(show('choose'), story === 'buy' ? 'Sprawdzam cenę i warunki' : 'Szukam ofert z drugiej ręki', 3100)
       if (story === 'buy') {
         await click('.consent .use-credit input:not(:checked)', 'Wybieram kartę podarunkową', 2600)
         await click('.consent .use-credit:has(:checked) + .small', 'Sprawdzam, ile zostanie na karcie')
-        await click('.consent[data-payment="gift"] .authorize', 'Potwierdzam zakup testowy', 2900)
+        await click('.consent[data-payment="gift"] .authorize', 'Potwierdzam zakup', 2900)
       } else {
         await click(show('olx'), 'Otwieram ogłoszenie OLX', 2100)
         await click(show('negotiate'), 'Zaczynam negocjacje', 1700)
@@ -67,11 +68,11 @@ export async function playShow({ story, root, signal, paused, caption, message, 
         await click(show('offer-280'), 'Odpowiadam w granicach limitu', 1700)
         await click(show('blocked'), 'Blokuję dopłatę poza serwisem', 3600)
         await click(show('replacement'), 'Wybieram nowy sprzęt w Media Expert', 3600)
-        await click(show('visa'), 'Wybieram testową kartę Visa')
+        await click(show('visa'), 'Wybieram kartę Visa')
       }
     }
     if (story !== 'buy') await click(show('authorize'), story === 'transfer'
-      ? 'Potwierdzam zakup testowy' : 'Potwierdzam rezerwację testową', 2650)
+      ? 'Potwierdzam zakup' : 'Potwierdzam rezerwację testową', 2650)
     const receipt = await until(show('completed'))
     caption(story === 'verify' ? 'Wejściówka zarezerwowana' : 'Zamówienie zapisane')
     await pointer.move(receipt)

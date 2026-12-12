@@ -29,8 +29,8 @@ test('koszt dostawy, dolna granica cen i kwoty po użyciu karty pozostają rozr�
   translations([
     ['Sprawdzono 1 ofertę', '1 offer checked'],
     ['Sprawdzono 2 oferty · od 129,99 zł', '2 offers checked · from 129,99 zł'],
-    ['Sprawdzono 15 ofert · od 1\u00a0299\u00a0zł · dostawa do sprawdzenia', '15 offers checked · from 1\u00a0299\u00a0zł · check delivery costs'],
-    ['199 zł · dostawa do sprawdzenia', '199 zł · check delivery costs'],
+    ['Sprawdzono 15 ofert · od 1\u00a0299\u00a0zł · dostawa do sprawdzenia', '15 offers checked · from 1\u00a0299\u00a0zł · check shipping'],
+    ['199 zł · dostawa do sprawdzenia', '199 zł · check shipping'],
     ['219 zł · dostawa 12,99 zł', '219 zł · delivery 12,99 zł'],
     ['429 zł · darmowa dostawa', '429 zł · free delivery'],
     ['189\u00a0zł z 200\u00a0zł', '189\u00a0zł of 200\u00a0zł'],

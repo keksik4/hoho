@@ -1,6 +1,7 @@
+import { language, t } from './i18n.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SyntheticEvent } from 'react'
-import { Pause, Play, Square } from 'lucide-react'
+import { Pause, Play, House } from 'lucide-react'
 import type { GiftPerson } from './FamilyPicker.tsx'
 import type { Negotiation as Thread } from '../../shared/negotiation.ts'
 import type { ShowAction, ShowResult } from '../../shared/show.ts'
@@ -18,7 +19,7 @@ import { Snow } from './Season.tsx'
 import { ShowHeader } from './ShowHeader.tsx'
 import { quoteForGift, replacementPurchase, findTicket, finishShow, headphoneConsent, headphoneReceipt, searchRequest, showItem, ticketDecision, ticketRequest } from './showPlan.ts'
 import { playShow } from './showScript.ts'
-import { ShowCheckout, ShowComplete, ShowListing, ShowPhoto, ShowReplacement, ShowSearch, ShowTickets } from './ShowViews.tsx'
+import { ShowCheckout, ShowComplete, ShowIdeas, ShowListing, ShowPhoto, ShowReplacement, ShowSearch, ShowTickets } from './ShowViews.tsx'
 import { Busy, Issue } from './ui.tsx'
 import { useOperation } from './useOperation.ts'
 import { useTrace } from './useTrace.ts'
@@ -40,7 +41,7 @@ function useIsolatedSession() {
       const state = await showApi.reset(signal)
       signal.throwIfAborted()
       if (state.wallet.user !== 'max' || state.events.length || state.receipts?.length) {
-        throw new Error('Nie udało się potwierdzić nowej sesji pokazowej.')
+        throw new Error(t('Nie udało się potwierdzić nowej sesji pokazowej.', 'Could not start a fresh session.'))
       }
       setSnapshot(state)
       await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))
@@ -48,7 +49,7 @@ function useIsolatedSession() {
     const timer = window.setTimeout(async () => {
       try {
         if (navigator.locks) await navigator.locks.request('shohop:show', { ifAvailable: true }, lock => {
-          if (!lock) throw new Error('Pokaz trwa już w innej karcie. Zakończ go, zanim rozpoczniesz następny.')
+          if (!lock) throw new Error(t('Pokaz trwa już w innej karcie. Zakończ go, zanim rozpoczniesz następny.', 'Another tab is using this session. Return there first.'))
           return open()
         })
         else await open()
@@ -72,10 +73,11 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const [inside, setInside] = useState(story !== 'buy')
   const [paused, setPaused] = useState(false)
   const [hidden, setHidden] = useState(document.hidden)
-  const [caption, setCaption] = useState('Przygotowuję sesję testową')
+  const [caption, setCaption] = useState('Przygotowuję wyszukiwanie')
   const [draft, setDraft] = useState('')
   const [person, setPerson] = useState<GiftPerson>()
   const [item, select] = useState<CatalogItem>()
+  const [picked, setPicked] = useState(false)
   const [offer, selectOffer] = useState<Offer>()
   const [negotiating, negotiate] = useState(false)
   const [progress, setProgress] = useState<NegotiationProgress>()
@@ -95,7 +97,13 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const { phase, result } = operation
   const listing = showItem(story, result)
   const intent = snapshot && searchRequest(story, snapshot)
-  const message = story === 'verify' ? snapshot?.offers.find(o => o.id === 'suspect')?.event : intent?.message
+  // Keep the text being typed stable if the viewer changes language mid-search.
+  // The equivalent Polish request is used to search the local stores.
+  const [queryLanguage] = useState(language)
+  const message = story === 'verify' ? snapshot?.offers.find(o => o.id === 'suspect')?.event
+    : !intent || queryLanguage === 'pl' ? intent?.message
+    : story === 'buy' ? 'Suggest a gift for a runner who loves music. Up to 200 zł including delivery.'
+      : 'Find her a JBL Flip 7 speaker for music and compare prices.'
   const proposal = result?.proposal
   const allowed = !!(result && proposal && item && snapshot && headphoneConsent(result, item, snapshot))
   const ticketReady = !!(result && offer && ticketDecision(result, offer))
@@ -104,8 +112,8 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
   const done = !!purchased || finish?.stage === 'completed'
   const mismatch = !!result && (story === 'verify' ? !ticketReady
     : result.proposal ? !allowed : result.receipt ? !purchased : !listing)
-  const failure = error || operation.error || (snapshot && !message ? 'Brakuje danych do tego pokazu.' :
-    mismatch ? (result?.decision === 'deny' ? result.explanation : 'Odpowiedź nie spełnia warunków pokazu. Przerywam bez ponawiania.') : '')
+  const failure = error || operation.error || (snapshot && !message ? t('Brakuje danych do tego pokazu.', 'The offer details are missing.') :
+    mismatch ? (result?.decision === 'deny' ? result.explanation : t('Odpowiedź nie spełnia warunków pokazu. Przerywam bez ponawiania.', 'The result does not match the request. No further actions will be taken.')) : '')
   const frozen = paused || hidden || !!failure
   useLayoutEffect(() => { isPaused.current = frozen }, [frozen])
   useEffect(() => {
@@ -128,7 +136,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
       void playShow({ story, root, message, signal: controller.signal, paused: () => isPaused.current,
         caption: setCaption, type: setDraft }).catch(reason => {
         if (!controller.signal.aborted) fail(reason instanceof DOMException
-          ? 'Widok się zmienił. Zatrzymuję pokaz bez kolejnego kliknięcia.' : describeError(reason))
+          ? t('Widok się zmienił. Zatrzymuję pokaz bez kolejnego kliknięcia.', 'The view changed. No further actions will be taken.') : describeError(reason))
       })
     }, 0)
     return () => { clearTimeout(timer); controller.abort(); request.current = null }
@@ -206,27 +214,27 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
     setBlocked(thread)
   }
   const last = trace.entries.at(-1)
-  const task = operation.syncing ? 'Odczytuję zapis z rejestru'
-    : phase === 'confirm' ? 'Zapisuję zamówienie testowe'
-    : last?.source === 'model' && last.status === 'active' ? 'Claude analizuje prośbę'
-    : last?.source === 'store' ? 'Porównuję publiczne oferty'
-    : story === 'verify' ? 'Sprawdzam ofertę w rejestrze' : 'Szukam ofert'
-  const status = failure ? 'Pokaz zatrzymany' : phase ? task : negotiating && progress?.busy
-    ? 'Czekam na odpowiedź sprzedawcy' : caption
+  const task = operation.syncing ? t('Odczytuję zapis z rejestru', 'Reading the registry')
+    : phase === 'confirm' ? t('Zapisuję zamówienie', 'Saving the order')
+    : last?.source === 'model' && last.status === 'active' ? t('Claude analizuje prośbę', 'Claude is analysing the request')
+    : last?.source === 'store' ? t('Porównuję publiczne oferty', 'Comparing public offers')
+    : story === 'verify' ? t('Sprawdzam ofertę w rejestrze', 'Checking the registry') : t('Szukam ofert', 'Searching offers')
+  const status = failure ? t('Pokaz zatrzymany', 'Action paused') : phase ? task : negotiating && progress?.busy
+    ? t('Czekam na odpowiedź sprzedawcy', 'Waiting for the seller') : caption
   const step = story === 'verify' ? 'verify' : proposal || receipt ? 'buy' : 'assist'
   const negotiated: NegotiationProgress | undefined = blocked && progress ? {
     ...progress, summary: done ? 'Zamówienie zapisane' : 'Nowa oferta · Media Expert',
     checks: [...progress.checks.filter(c => c.label !== 'Płatność'), { source: 'policy', label: 'Płatność',
-      value: done ? 'Visa · testowa' : 'Osobna zgoda na zakup', status: done ? 'pass' : 'warn' }],
+      value: done ? 'Visa' : 'Osobna zgoda na zakup', status: done ? 'pass' : 'warn' }],
     steps: [...progress.steps, { label: 'Zamówienie', value: done ? 'Zapisano' : 'Do potwierdzenia', status: done ? 'pass' : 'warn' }],
   } : progress
   const monitor = { active: inside, paused: frozen, step, operation, trace, offer,
     product: result?.product, negotiating: negotiating || !!blocked, negotiation: negotiated }
-  const delivery = { frozen, winter, guest: person, exit: onExit }
+  const delivery = { frozen, winter, guest: person }
 
   function content(state: Snapshot) {
     if (failure) return <div className="show-failure"><Issue message={failure} />
-      <button type="button" className="small show-exit" onClick={onExit}>Zakończ pokaz</button></div>
+      <button type="button" className="small show-exit" onClick={onExit}>Menu</button></div>
     if (receipt && purchased) return <ShowComplete proof={{ receipt }} item={item} {...delivery} />
     if (finish?.stage === 'completed') return <ShowComplete proof={{ order: finish }} item={item} ticket={offer} {...delivery} />
     if (blocked && item && alternative && !replacement) return <ShowReplacement item={item} risk={alternative}
@@ -254,14 +262,16 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
         operation.resolve(decision, method, id)
       } }} guided={false} story />
     </section>
+    if (story === 'buy' && listing && result?.catalog && !picked) return <ShowIdeas items={result.catalog.items}
+      selected={listing} pick={() => { if (!frozen) setPicked(true) }} />
     const visible = listing ?? item
     if (visible) return <ShowListing item={visible} choose={choose} pending={!!phase || pending} forNegotiation={story === 'transfer'} />
     return root && <ShowSearch story={story} draft={draft} pending={!!phase} feedback={task} search={search}
       winter={winter} frozen={frozen} person={person} choose={chooseRecipient} host={root}
       controls={<span className="cast-controls">
-        <button type="button" aria-label={paused ? 'Wznów pokaz' : 'Pauza'} onClick={() => setPaused(v => !v)}>
+        <button type="button" aria-label={paused ? t('Wznów pokaz', 'Resume') : t('Pauza', 'Pause')} onClick={() => setPaused(v => !v)}>
           {paused ? <Play /> : <Pause />}</button>
-        <button type="button" aria-label="Stop" onClick={onExit}><Square /></button>
+        <button type="button" aria-label="Menu" onClick={onExit}><House /></button>
       </span>} />
   }
 
@@ -276,7 +286,7 @@ export default function GuidedShow({ story, winter, onSeason, onExit }: Props) {
         {snapshot && <Inspector {...monitor} snapshot={snapshot} step={step} side="sources" />}
         <div ref={setRoot} className="user-view" onClickCapture={scripted} onBeforeInputCapture={scripted}
           onPointerDownCapture={scripted} onSubmitCapture={scripted}>
-          {snapshot ? content(snapshot) : failure ? <Issue message={failure} /> : <Busy>Otwieram sesję testową…</Busy>}
+          {snapshot ? content(snapshot) : failure ? <Issue message={failure} /> : <Busy>{t('Otwieram sesję testową…', 'Loading your profile…')}</Busy>}
         </div>
         {snapshot && <Inspector {...monitor} snapshot={snapshot} step={step} side="decision" />}
       </div>

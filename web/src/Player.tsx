@@ -157,7 +157,7 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
     }
   }, [time, paused, hidden, finished, onQuestion, onDone, onCue, cueIndex])
 
-  return <section className="radio guided-radio" aria-label={t('Rozmowa demonstracyjna', 'Demo conversation')} data-speaker={clip.speaker}
+  return <section className="radio guided-radio" aria-label={t('Rozmowa o bilecie', 'Ticket conversation')} data-speaker={clip.speaker}
     data-playing={playing} data-silent={silent} data-finished={finished}>
     <audio ref={audio} preload="none" />
     <div className="radio-duet">
@@ -177,7 +177,8 @@ function GuidedPlayer({ paused, onDone, onQuestion, onCue }: Guided & Pick<Playe
           <i style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, (time - line.start) / line.durationMs)) + ')' }} />
         </span>)}
       </span>
-      <span className="radio-credit">{t('Głosy', 'Voices')} <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a></span>
+      <span className="radio-credit"><a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer"
+        aria-label={t('Głosy syntetyczne ElevenLabs', 'Synthetic voices by ElevenLabs')}>ElevenLabs</a></span>
     </div>
   </section>
 }

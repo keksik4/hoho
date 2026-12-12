@@ -1,0 +1,133 @@
+.ticket-watch {
+  display: grid;
+  width: min(100%,1080px);
+  margin: auto;
+  grid-template-columns: minmax(0,1.1fr) minmax(0,1fr);
+  align-items: center;
+  gap: clamp(24px,6cqi,86px);
+}
+.watch-content, .watch-form {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: clamp(12px,2.5svh,23px);
+  min-width: 0;
+}
+.watch-content { animation: watch-up .46s var(--ease) backwards }
+.watch-art {
+  container-type: inline-size;
+  aspect-ratio: 520/294;
+  position: relative;
+  min-width: 0;
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 15px 14px #18352f26);
+  pointer-events: none;
+  user-select: none;
+  animation: watch-stamp .75s var(--spring) backwards;
+}
+.watch-art > svg { width: 100%; height: auto; display: block }
+.watch-print {
+  position: absolute;
+  inset: 12% 35% 20% 7.3%;
+  display: grid;
+  align-content: space-between;
+  gap: 1cqi;
+  color: #fffaf0;
+  line-height: 1.05;
+}
+.watch-print span { display: flex; align-items: center; gap: 1.6cqi; font-size: 4.2cqi; font-weight: 580 }
+.watch-print span:first-child { color: #ffe19a }
+.watch-print span svg { width: 4.8cqi; height: 4.8cqi }
+.watch-print strong { font: 745 11.6cqi/.91 var(--display); letter-spacing: -.05em; text-wrap: balance }
+.watch-frequency, .watch-safe { display: flex; align-items: center; gap: 9px; color: var(--body) }
+.watch-frequency { font-size: clamp(16px,1.7cqi,20px) }
+.watch-frequency svg, .watch-safe svg { flex: none; width: 1.2em; height: 1.2em; color: var(--evergreen) }
+.watch-safe { font-size: 15px; font-weight: 610; color: var(--evergreen) }
+.watch-form { gap: 10px }
+.watch-form label { font-weight: 650; font-size: 16px }
+.watch-amount {
+  border-radius: 17px;
+  background: white;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border: 1px solid var(--rule);
+  font-size: clamp(24px,3.3cqi,36px);
+  line-height: 1.35;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.watch-amount:focus-within { outline: 2px solid var(--evergreen); outline-offset: 1px }
+.watch-amount input {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  appearance: none;
+  padding: 0;
+  caret-color: var(--blue);
+}
+.watch-amount span { color: var(--body); font-size: .73em }
+.watch-form .show-cta { margin-top: 6px }
+.watch-form .show-cta:disabled { background: var(--mist); color: var(--evergreen); opacity: 1 }
+.watch-form[aria-busy=true] .show-cta:disabled { background: var(--evergreen); color: white }
+.watch-success { display: grid; place-items: center; background: var(--evergreen); color: white; border-radius: 50%; width: 51px; height: 51px }
+.watch-success svg { width: 28px; height: 28px; stroke-width: 3 }
+.ticket-watch[data-active=true] h1 { color: var(--evergreen) }
+.watch-settings { display: grid; margin: 0 }
+.watch-settings > div {
+  padding: 13px 0;
+  border-block-start: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.watch-settings dt { color: var(--body) }
+.watch-settings dd { margin: 0; font-size: 1.1em; font-weight: 700; text-align: right }
+.watch-settings time { font-size: .92em; text-wrap: balance; font-variant-numeric: tabular-nums }
+.watch-art .watch-bell { transform-origin: 440px 102px; animation: watch-ring 4s ease-in-out infinite }
+.watch-clapper { transform-origin: 440px 129px; animation: watch-ring 4s .085s ease-in-out infinite }
+.watch-ripple, .watch-stars { animation: watch-glow 4s ease-out infinite }
+.watch-note { animation: watch-float 4s ease-in-out infinite }
+.ticket-watch[data-active=true] .watch-bell, .ticket-watch[data-active=true] .watch-clapper { animation-name: watch-ring-on }
+.ticket-watch[data-active=true] .watch-art { animation: watch-on .6s var(--ease) }
+.watch-tick { stroke-dasharray: 1; animation: watch-check .45s .2s ease-out backwards }
+
+@keyframes watch-up { from { opacity: 0; transform: translateY(14px) } }
+@keyframes watch-stamp { from { transform: translateX(-6%) scale(.91) rotate(-12deg); opacity: 0 } }
+@keyframes watch-ring { 0%,35%,100% { transform: none } 10% { transform: rotate(-12deg) } 20% { transform: rotate(9deg) } 28% { transform: rotate(-3deg) } }
+@keyframes watch-ring-on { 0%,38%,100% { transform: none } 6%,20% { transform: rotate(-19deg) } 13%,27% { transform: rotate(18deg) } 32% { transform: rotate(-6deg) } }
+@keyframes watch-glow { 0%,38%,100% { opacity: .35 } 15%,28% { opacity: 1 } }
+@keyframes watch-float { 50% { transform: translateY(-7px) } }
+@keyframes watch-on { 35% { transform: translateY(-6%) rotate(1deg) } }
+@keyframes watch-check { from { stroke-dashoffset: 1 } }
+@container view (max-width: 675px) {
+  .ticket-watch { width: min(100%,450px); grid-template-columns: minmax(0,1fr); gap: 22px }
+  .watch-art { width: min(96%,46svh); justify-self: center }
+  .watch-content { gap: 12px }
+  .watch-form { gap: 8px }
+  .watch-safe { font-size: 14px; justify-content: center }
+  .watch-success { display: none }
+  .watch-settings { font-size: 15px }
+  .watch-settings dd { flex: none; max-width: 53% }
+  .watch-settings time { display: block; line-height: 1.23 }
+}
+@media (max-height: 680px) {
+  .watch-content { gap: 10px }
+  .watch-form { gap: 5px }
+  .watch-amount { padding: 5px 13px; font-size: 25px }
+  .watch-settings > div { padding: 8px 0 }
+  @container view (max-width: 675px) {
+    .watch-art { width: min(95%,38svh) }
+    .ticket-watch { gap: 15px }
+    .guided-show .user-view .ticket-watch h1 { font-size: 27px }
+    .watch-frequency, .watch-form label { font-size: 15px }
+  }
+}
+.paused .ticket-watch, .paused .ticket-watch * { animation-play-state: paused !important }
+@media (prefers-reduced-motion: reduce) {
+  .ticket-watch, .ticket-watch * { animation: none !important; transition: none !important }
+}

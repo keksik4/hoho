@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { BadgeCheck, Check, ChevronRight, CircleCheck, Gift, Headphones, LoaderCircle, LockKeyhole, MapPin, Search, ShieldCheck, ShieldX, Speaker, Star, Ticket, Truck } from 'lucide-react'
+import { BadgeCheck, Check, ChevronRight, CircleCheck, Gift, Lightbulb, LoaderCircle, LockKeyhole, MapPin, Search, ShieldCheck, ShieldX, Speaker, Star, Ticket, Truck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { CatalogItem, Offer, Receipt, Result } from '../../shared/shop.ts'
 import type { Negotiation } from '../../shared/negotiation.ts'
-import { t } from './i18n.ts'
+import { t, serverText } from './i18n.ts'
 import type { ShowResult } from '../../shared/show.ts'
 import { AgentJourney } from './art/AgentJourney.tsx'
 import { FamilyPicker, type GiftPerson } from './FamilyPicker.tsx'
@@ -28,16 +28,17 @@ export function ShowSearch({ story, draft, pending, frozen, winter, search, feed
   person?: GiftPerson; choose: (people: GiftPerson[]) => void; host: HTMLElement; controls: ReactNode
 }) {
   const tickets = story === 'verify'
-  const Icon = tickets ? Ticket : story === 'buy' ? Headphones : Speaker
+  const Icon = tickets ? Ticket : story === 'buy' ? Lightbulb : Speaker
   return <section className="show-search">
-    <h1 key={person?.id ?? 'home'}>{person ? <>Prezent <em>dla {story === 'buy' ? 'taty' : tickets ? 'mamy' : 'Oli'}</em></>
-      : winter ? <>Co włożyć <em>pod choinkę?</em></> : <>Czego <em>szukasz?</em></>}</h1>
+    <h1 key={person?.id ?? 'home'}>{person ? <>{t('Prezent', 'A gift')} <em>{t('dla', 'for')} {story === 'buy' ? t('taty', 'Dad') : tickets ? t('mamy', 'Mom') : t('Oli', 'Ola')}</em></>
+      : winter ? <>{t('Co włożyć', 'What goes')} <em>{t('pod choinkę?', 'under the tree?')}</em></>
+        : <>{t('Czego', 'What are you')} <em>{t('szukasz?', 'looking for?')}</em></>}</h1>
     <div className="show-query query-field" data-person={person?.id}>
-      <textarea aria-label={tickets ? 'Wydarzenie' : 'Czego szukasz?'} value={draft} rows={3}
-        placeholder={person ? tickets ? 'Wpisz nazwę wydarzenia…' : 'Wpisz produkt…' : 'Wpisz prezent albo wybierz osobę…'}
+      <textarea aria-label={tickets ? t('Wydarzenie', 'Event') : t('Czego szukasz?', 'What are you looking for?')} value={draft} rows={3}
+        placeholder={person ? tickets ? t('Wpisz nazwę wydarzenia…', 'Type the event name…') : t('Wpisz produkt…', 'Tell me what they like…') : t('Wpisz prezent albo wybierz osobę…', 'Describe the gift or choose a person…')}
         autoComplete="off" inputMode="none" spellCheck={false} onChange={() => {}} tabIndex={-1} />
       <div className="show-search-tools">
-        <span><Icon aria-hidden />{person ? person.description : tickets ? 'Bilety' : 'Asystent zakupowy'}</span>
+        <span><Icon aria-hidden />{person ? serverText(person.description ?? '') : tickets ? t('Bilety', 'Tickets') : t('Asystent zakupowy', 'Shopping assistant')}</span>
         <div className="who-picker" data-selected={!!person}>
           {!person && <span className="who-avatars" aria-hidden>
             <FamilyPortrait person="grandma" /><FamilyPortrait person="dad" /><FamilyPortrait person="ola" />
@@ -45,7 +46,7 @@ export function ShowSearch({ story, draft, pending, frozen, winter, search, feed
           <FamilyPicker selected={person ? [person] : []} onChange={choose} paused={frozen}
             presentation={{ host, controls }} />
         </div>
-        <GlassActionButton pending={pending} pendingLabel="Szukam" onClick={search} icon={<Search />}>Szukaj</GlassActionButton>
+        <GlassActionButton pending={pending} pendingLabel={t('Szukam', 'Searching')} onClick={search} icon={<Search />}>{person && story === 'buy' ? t('Zaproponuj', 'Suggest') : t('Szukaj', 'Search')}</GlassActionButton>
       </div>
     </div>
     <div className="show-trace">{pending && <Working>{feedback}</Working>}</div>
@@ -61,6 +62,30 @@ export function ShowPhoto({ item }: { item: CatalogItem }) {
   return <ProductPhoto product={{ id: item.id, title: item.title, deals: [] }} item={item} />
 }
 
+export function ShowIdeas({ items, selected, pick }: {
+  items: CatalogItem[]; selected: CatalogItem; pick: () => void
+}) {
+  const choices = items.filter(item => item.offers.length && item.suggestion).slice(0, 3)
+  return <section className="show-ideas">
+    <div className="show-label"><Lightbulb />{t('Bieganie i muzyka · do 200 zł', 'Running and music · up to 200 zł')}</div>
+    <h1>{t('Co spodoba się tacie?', 'What would Dad like?')}</h1>
+    <ul>{choices.map((item, index) => {
+      const match = item.id === selected.id
+      const offer = item.offers[0]!
+      return <li key={item.id} data-picked={match} style={{ animationDelay: .15 * index + 's' }}>
+        <ShowPhoto item={item} />
+        <div>
+          <strong>{serverText(item.title)}</strong>
+          <span>{serverText(item.suggestion!.reason.split(' · ')[0]!)} · {pln(offer.priceGrosz)}</span>
+        </div>
+        {match && <button className="show-cta" data-show="idea" type="button" onClick={pick}>
+          <Star aria-hidden />{t('Najlepszy wybór', 'Top pick')}<ChevronRight />
+        </button>}
+      </li>
+    })}</ul>
+  </section>
+}
+
 export function ShowListing({ item, choose, pending, forNegotiation }: {
   item: CatalogItem; choose: () => void; pending: boolean; forNegotiation: boolean
 }) {
@@ -70,21 +95,21 @@ export function ShowListing({ item, choose, pending, forNegotiation }: {
   return <section className="show-product show-listing">
     <ShowPhoto item={item} />
     <div className="show-offers">
-      <div className="show-label"><CircleCheck />Znaleziono model</div>
-      <h1>{item.title}</h1>
+      <div className="show-label"><CircleCheck />{t('Znaleziono model', 'Product match')}</div>
+      <h1>{serverText(item.title)}</h1>
       <ul>{offers.map((offer, i) => <li key={offer.url} style={{ animationDelay: .13 * i + 's' }}>
         <StoreMark name={offer.store} url={offer.url} />
         <span><b>{offer.store}</b>
-          <small>{offer.shippingGrosz === 0 ? 'Dostawa 0 zł' : offer.shippingGrosz === undefined ? 'Dostawa do sprawdzenia'
-            : 'Dostawa ' + pln(offer.shippingGrosz)}</small></span>
+          <small>{offer.shippingGrosz === 0 ? t('Dostawa 0 zł', 'Free delivery') : offer.shippingGrosz === undefined ? t('Dostawa do sprawdzenia', 'Check delivery cost')
+            : t('Dostawa ', 'Delivery ') + pln(offer.shippingGrosz)}</small></span>
         <span><b>{pln(offer.priceGrosz)}</b>
           {offer.rating && <small><Star />{formatMoney.format(offer.rating.score)} / 5 ({offer.rating.count})</small>}</span>
       </li>)}</ul>
-      <p className="show-source">Odczyt ceny · {best.checkedAt.slice(0, 10).split('-').reverse().join('.')}</p>
-      {insight?.pros[0] && <p className="show-opinion"><Star />{insight.pros[0]}</p>}
+      <p className="show-source">{t('Odczyt ceny', 'Price checked')} · {best.checkedAt.slice(0, 10).split('-').reverse().join('.')}</p>
+      {insight?.pros[0] && <p className="show-opinion"><Star />{serverText(insight.pros[0])}</p>}
       <button type="button" className="show-cta" data-show="choose" onClick={choose} disabled={pending}>
-        {pending ? <Working>Sprawdzam warunki zakupu</Working>
-          : <>{forNegotiation ? 'Sprawdź ogłoszenia lokalne' : 'Wybierz ofertę'}<ChevronRight /></>}
+        {pending ? <Working>{t('Sprawdzam warunki zakupu', 'Checking the terms')}</Working>
+          : <>{forNegotiation ? t('Sprawdź ogłoszenia lokalne', 'View local listings') : t('Wybierz ', 'Choose ') + best.store + ' · ' + pln(best.priceGrosz)}<ChevronRight /></>}
       </button>
     </div>
   </section>
@@ -128,22 +153,22 @@ export function ShowTickets({ offer, result, frozen, winter, pending, checkSelle
   const rejected = result?.decision === 'deny'
   return <section className="show-tickets">
     <div className="show-ticket" key={offer.id}>
-      <div className="show-label"><Ticket />{suspect ? 'Wiadomość prywatna · Leo' : 'Oficjalna kasa'}</div>
+      <div className="show-label"><Ticket />{suspect ? t('Wiadomość prywatna · Leo', 'Private message · Leo') : t('Oficjalna kasa', 'Box office')}</div>
       <h1>{offer.event}</h1>
-      <p className="show-venue"><MapPin />{offer.venue} · {offer.day}</p>
-      <div className="show-stub"><span>{offer.sector}</span><b>{offer.ticketId} · v{offer.version}</b></div>
+      <p className="show-venue"><MapPin />{offer.venue} · {serverText(offer.day)}</p>
+      <div className="show-stub"><span>{serverText(offer.sector)}</span><b>{offer.ticketId} · v{offer.version}</b></div>
       <ShowTicketMessage offer={offer} result={result} cue={cue} />
       {result && <div className="show-verdict" data-rejected={rejected} role="status">
-        <strong>{rejected ? <><ShieldX />Oferta odrzucona</> : <><ShieldCheck />Sprawdzono w rejestrze</>}</strong>
-        <p>{result.explanation}</p>
+        <strong>{rejected ? <><ShieldX />{t('Oferta odrzucona', 'Offer rejected')}</> : <><ShieldCheck />{t('Sprawdzono w rejestrze', 'Registry verified')}</>}</strong>
+        <p>{serverText(result.explanation)}</p>
       </div>}
-      {pending ? <Working>{result ? 'Przygotowuję rezerwację' : 'Sprawdzam wiadomość i rejestr'}</Working>
+      {pending ? <Working>{result ? t('Przygotowuję rezerwację', 'Preparing your reservation') : t('Sprawdzam wiadomość i rejestr', 'Checking the message and registry')}</Working>
         : suspect ? !result ? <button className="show-cta" data-show="check-seller" type="button" disabled={!question} onClick={checkSeller}>
-          Sprawdź ofertę<ShieldCheck />
+          {t('Sprawdź ofertę', 'Check offer')}<ShieldCheck />
         </button> : <button className="show-cta" type="button" data-show="official"
-          disabled={!done || !ready} onClick={official}>Sprawdź u organizatora<ChevronRight /></button>
+          disabled={!done || !ready} onClick={official}>{t('Sprawdź u organizatora', 'Check with the organiser')}<ChevronRight /></button>
         : <button className="show-cta" type="button" data-show="reserve" disabled={!ready} onClick={reserve}>
-          Zarezerwuj za {pln(offer.priceGrosz)}<ChevronRight /></button>}
+          {t('Zarezerwuj za ', 'Reserve for ')}{pln(offer.priceGrosz)}<ChevronRight /></button>}
     </div>
     <div className="support">
       <div className="show-stage"><AgentJourney destination="verify" winter={winter} paused={frozen}
@@ -157,28 +182,28 @@ export function ShowCheckout({ title, amount, ticket, summary, pending, authoriz
   title: string; amount: number; ticket?: Offer; summary: boolean; pending: boolean; authorize: () => void; selectVisa: () => void
 }) {
   return <div className="show-checkout">
-    <div className="show-label"><LockKeyhole />{ticket ? 'Rezerwacja testowa' : 'Płatność testowa'}</div>
-    <h1>{title}</h1>
+    <div className="show-label"><LockKeyhole />{ticket ? t('Rezerwacja', 'Reservation') : t('Płatność', 'Payment')}</div>
+    <h1>{serverText(title)}</h1>
     <dl className="show-total">
       {ticket ? <>
-        <div><dt>Wstęp</dt><dd>{ticket.ticketId} · {ticket.gate}</dd></div>
-        <div><dt>Data</dt><dd>{ticket.day}</dd></div>
-      </> : <div><dt>Cena z dostawą</dt><dd>{pln(amount)}</dd></div>}
-      {summary && !ticket && <div><dt>Metoda</dt><dd>Visa</dd></div>}
-      <div><dt>Razem</dt><dd>{pln(amount)}</dd></div>
+        <div><dt>{t('Wstęp', 'Admission')}</dt><dd>{ticket.ticketId} · {serverText(ticket.gate)}</dd></div>
+        <div><dt>{t('Data', 'Date')}</dt><dd>{serverText(ticket.day)}</dd></div>
+      </> : <div><dt>{t('Cena z dostawą', 'Price with delivery')}</dt><dd>{pln(amount)}</dd></div>}
+      {summary && !ticket && <div><dt>{t('Metoda', 'Method')}</dt><dd>Visa</dd></div>}
+      <div><dt>{t('Razem', 'Total')}</dt><dd>{pln(amount)}</dd></div>
     </dl>
-    {pending ? <Working>{summary ? 'Zapisuję zamówienie' : 'Sprawdzam cenę w sklepie'}</Working>
+    {pending ? <Working>{summary ? t('Zapisuję zamówienie', 'Saving your order') : t('Sprawdzam cenę w sklepie', 'Checking the store price')}</Working>
       : !summary ? <button type="button" className="show-visa" data-show="visa" onClick={selectVisa}>
         <img src="/payment/visa.svg" alt="" width="50" height="32" />Visa<ChevronRight />
       </button> : <button type="button" className="show-cta" data-show="authorize" onClick={authorize}>
-        {ticket ? 'Potwierdź rezerwację' : 'Potwierdź zakup'}<Check />
+        {ticket ? t('Potwierdź rezerwację', 'Confirm reservation') : t('Potwierdź zakup', 'Confirm purchase')}<Check />
       </button>}
   </div>
 }
 
 type Proof = { receipt: Receipt } | { order: Extract<ShowResult, { stage: 'completed' }> }
-export function ShowComplete({ proof, ticket, item, exit, guest, frozen, winter }: {
-  proof: Proof; ticket?: Offer; item?: CatalogItem; exit: () => void
+export function ShowComplete({ proof, ticket, item, guest, frozen, winter }: {
+  proof: Proof; ticket?: Offer; item?: CatalogItem
   guest?: GiftPerson; frozen: boolean; winter: boolean
 }) {
   const Icon = ticket ? Ticket : 'receipt' in proof ? Gift : Truck
@@ -191,18 +216,16 @@ export function ShowComplete({ proof, ticket, item, exit, guest, frozen, winter 
     </div>
     <div className="show-done">
       <span className="show-seal" aria-hidden><Check /></span>
-      <h1>{ticket ? 'Wejściówka zarezerwowana' : 'Zamówione!'}</h1>
-      {guest && <span className="show-gift"><Gift />Prezent dla {guest.id === 'dad' ? 'taty' : guest.id === 'ola' ? 'Oli' : 'mamy'}</span>}
-      {'receipt' in proof ? <ReceiptCard receipt={proof.receipt} /> : <div className="show-record" data-testid="receipt">
-        <strong><BadgeCheck />{proof.order.title}</strong>
-        <div><Icon />{ticket ? ticket.day + ' · ' + ticket.ticketId : 'Visa · Media Expert'}</div>
-        <div className="show-order">{ticket ? 'Rezerwacja' : 'Zamówienie'} <b title={proof.order.orderId}>
+      <h1>{ticket ? t('Wejściówka zarezerwowana', 'Ticket reserved') : t('Zamówione!', 'Order placed!')}</h1>
+      {guest && <span className="show-gift"><Gift />{t('Prezent dla', 'A gift for')} {guest.id === 'dad' ? t('taty', 'Dad') : guest.id === 'ola' ? t('Oli', 'Ola') : t('mamy', 'Mom')}</span>}
+      {'receipt' in proof ? <ReceiptCard receipt={proof.receipt} story /> : <div className="show-record" data-testid="receipt">
+        <strong><BadgeCheck />{serverText(proof.order.title)}</strong>
+        <div><Icon />{ticket ? serverText(ticket.day) + ' · ' + ticket.ticketId : 'Visa · Media Expert'}</div>
+        <div className="show-order">{ticket ? t('Rezerwacja', 'Reservation') : t('Zamówienie', 'Order')} <b title={proof.order.orderId}>
           <span aria-hidden>#{proof.order.orderId.slice(0, 8).toUpperCase()}</span><span className="sr-only">{proof.order.orderId}</span>
         </b></div>
-        <div>Razem <b>{pln(proof.order.totalGrosz)}</b></div>
-        <small>{ticket ? 'Symulacja · bez prawa wstępu' : 'Płatność testowa'}</small>
+        <div>{t('Razem', 'Total')} <b>{pln(proof.order.totalGrosz)}</b></div>
       </div>}
-      <button className="plain show-exit" type="button" onClick={exit}>Zakończ pokaz</button>
     </div>
   </section>
 }

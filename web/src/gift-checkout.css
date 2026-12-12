@@ -1,0 +1,109 @@
+.gift-checkout {
+  width: min(100%, 790px);
+  margin-inline: auto;
+  container: gift-checkout / inline-size;
+  --gc-pine: var(--evergreen, var(--pine, var(--blue)));
+}
+.guided-show section.gift-checkout > h1 {
+  margin: 0 auto clamp(22px, 5cqi, 42px);
+  max-width: 24ch;
+  font-size: clamp(29px, 6.5cqi, 49px);
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.06;
+}
+.gift-checkout h1 span { display: inline-block; max-width: 100% }
+.gift-checkout h1 strong { color: var(--gc-pine); font-weight: inherit; white-space: nowrap }
+.gc-layout {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(23px, 6cqi, 48px);
+}
+.gc-art {
+  position: relative;
+  width: 95%;
+  margin-inline: auto;
+  transform: rotate(-5deg);
+}
+.gc-card {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 320 / 190;
+  border-radius: 6.3% / 10.6%;
+  overflow: clip;
+  color: #fff;
+  background: linear-gradient(126deg, #363745 0%, #171a22 50%, #302937);
+  box-shadow: 0 16px 22px -12px #37141d47, 0 5px 7px -5px #31162355, inset 0 1px #ffffff47;
+  container-type: inline-size;
+}
+.gc-card::before {
+  content: '';
+  position: absolute;
+  width: 98%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  inset: -15% 34%;
+  box-shadow: 0 0 0 1px #ffffff10, 0 0 0 6px #ffffff05, 0 0 0 12px #ffffff05, 0 0 0 18px #ffffff04;
+}
+.gc-ribbon, .gc-shine { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.gc-bow { filter: drop-shadow(0 3px 4px #5423025e); transform-origin: 246px 62px }
+.gc-mark, .gc-card strong, .gc-number { position: absolute; left: 7%; white-space: nowrap }
+.gc-mark { top: 10%; font-size: 7cqi; font-weight: 850; line-height: 1; letter-spacing: -.055em }
+.gc-mark span { color: #ffde28 }
+.gc-card strong { bottom: 30%; font: 745 14.5cqi/1 var(--display); letter-spacing: -.045em }
+.gc-number { bottom: 10%; color: #eeeae0; font-size: max(11px, 4.35cqi); font-weight: 520 }
+.gc-shine { background: linear-gradient(111deg, transparent 20%, #fff2 47%, #fff3 50%, transparent 64%); transform: translateX(100%) }
+.gc-accepted {
+  position: absolute;
+  bottom: -7px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: white;
+  border: 3px solid var(--paper);
+  background: var(--gc-pine);
+  border-radius: 50%;
+  transform: scale(0);
+}
+.gc-accepted svg { width: 21px; stroke-width: 3 }
+.gift-checkout[data-applied=true] .gc-art { transform: rotate(0) scale(.96) }
+.gift-checkout[data-applied=true] .gc-accepted { transform: scale(1) }
+.gc-product { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px }
+.gc-product strong { font: 725 clamp(18px, 3.8cqi, 27px)/1.15 var(--display); letter-spacing: -.035em }
+.gc-product span { color: var(--body); font-size: 14px; font-weight: 580 }
+.gc-bill dl { display: grid; gap: 8px; margin: 14px 0 18px; font-size: clamp(14px, 2.85cqi, 18px) }
+.gc-bill dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
+.gc-bill dd { margin: 0; font-weight: 675; font-variant-numeric: tabular-nums; white-space: nowrap }
+.gc-credit, .gc-due dd { color: var(--gc-pine) }
+.gc-due {
+  padding-top: 10px;
+  border-top: 1px solid var(--rule, #29192526);
+  font-weight: 650;
+}
+.gc-due dd { font: 740 clamp(27px, 5.25cqi, 39px)/1 var(--display); letter-spacing: -.05em }
+@container gift-checkout (max-width: 484px) {
+  .guided-show section.gift-checkout > h1 { margin-bottom: 18px; font-size: clamp(24px, 7.5cqi, 30px) }
+  .gc-layout { grid-template-columns: minmax(0, 1fr); gap: 23px }
+  .gc-art { width: min(77%, 270px, 42svh); transform: rotate(-3deg) }
+  .gc-bill :is(.show-cta, .show-visa) { min-height: 48px; padding-block: 8px }
+  .gc-bill { width: min(100%, 360px); margin-inline: auto }
+  .gc-bill dl { margin: 9px 0 12px; gap: 5px; font-size: 15px }
+  .gc-due { padding-top: 7px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gc-art { transition: transform .66s var(--spring) }
+  .gift-checkout { animation: gc-arrive .43s var(--ease) backwards }
+  .gc-card { animation: gc-unfold .75s var(--spring) backwards }
+  .gc-bow { animation: gc-tie .69s .18s var(--spring) backwards }
+  .gc-shine { animation: gc-reflection 1.04s .43s var(--ease) backwards }
+  .gc-bill button { animation: gc-arrive .42s .13s var(--ease) backwards }
+  .gift-checkout[data-applied=true] .gc-accepted { animation: gc-select .48s .15s var(--spring) backwards }
+}
+@keyframes gc-arrive { from { opacity: 0; transform: translateY(8px) } }
+@keyframes gc-unfold { from { transform: perspective(600px) rotateY(-26deg) rotate(6deg) scale(.89) } }
+@keyframes gc-tie { from { transform: scale(.58) rotate(-17deg) } }
+@keyframes gc-reflection { from { transform: translateX(-100%) } }
+@keyframes gc-select { from { transform: scale(.2); opacity: 0 } }
