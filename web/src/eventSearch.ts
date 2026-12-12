@@ -53,6 +53,7 @@ export function validEvents(x: unknown): x is EventSearchResult {
     || !('sources' in x) || !Array.isArray(x.sources) || x.sources.length > eventLimits.sources) return false
   if (!x.sources.every(s => s && typeof s === 'object' && typeof s.title === 'string'
     && !!s.title.trim() && s.title.length <= eventLimits.title && isEventUrl(s.url) && eventTiming(s.title) !== 'past')) return false
+  if ('saved' in x && typeof x.saved !== 'boolean') return false
   if (!('status' in x)) return true
   if (!x.sources.length) return x.status === 'invalid' || x.status === 'missing' || x.status === 'unavailable'
   return x.status === (x.sources.some(s => eventTiming(s.title) === 'dated') ? 'dated' : 'undated')
@@ -109,5 +110,5 @@ export async function discoverEvents(query: EventQuery, secondary: boolean, sign
   return fallback.length ? {
     saved: true, sources: fallback, status: 'dated',
     message: 'Zapis z 12.12.2026. Aktualną dostępność sprawdź u wystawcy.',
-  } : { ...response, saved: false }
+  } : { ...response, saved: response.saved === true }
 }
