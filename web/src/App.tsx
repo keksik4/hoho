@@ -11,7 +11,7 @@ import { WalletPanel } from './WalletPanel.tsx'
 import { Unwrap } from './art/Unwrap.tsx'
 import { Busy, Issue, Modal } from './ui.tsx'
 import { Wallet } from './Wallet.tsx'
-import type { GiftPerson } from './FamilyPicker.tsx'
+import { clearGiftProfiles, type GiftPerson } from './FamilyPicker.tsx'
 import { FamilyGuest } from './FamilyGuest.tsx'
 import { Trade } from './Trade.tsx'
 import { AgentJourney } from './art/AgentJourney.tsx'
@@ -153,6 +153,7 @@ export function App() {
       setPrefs(readPreferences(next.wallet.user))
       if (action === 'ola') setUnwrap(next.wallet.items.find(t => t.kind === 'gift' && t.giftPlan?.recipient === 'ola')?.id)
       if (action === 'reset') {
+        clearGiftProfiles()
         setInside(false)
         navigate(undefined)
       }
@@ -421,7 +422,7 @@ export function App() {
       </Modal>}
       {reset && (
         <Modal title="Przywrócić stan początkowy?" close={() => setReset(false)}>
-          <p>Wrócisz do konta Maxa z początkowymi kartami. Zmiany kart, historia i zamówienia obu osób znikną.</p>
+          <p>Wrócisz do Maxa z początkowymi kartami. Usuniesz własne profile bliskich, historię i zamówienia obu kont.</p>
           <div className="actions">
             <button type="button" className="plain" onClick={() => setReset(false)}>Anuluj</button>
             <button type="button" className="small" onClick={() => void load('reset')}>Przywróć stan początkowy</button>

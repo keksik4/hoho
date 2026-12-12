@@ -398,7 +398,7 @@ export function Trade(props: Props) {
                   {!personal && <span className="who-avatars" aria-hidden="true">
                     {(['grandma', 'dad', 'ola'] as const).map(person => <span key={person}><FamilyPortrait person={person} /></span>)}
                   </span>}
-                  <FamilyPicker selected={selected} onChange={changePeople} disabled={!!phase}
+                  <FamilyPicker selected={selected} onChange={changePeople} onSuggest={changePeople} disabled={!!phase}
                     owner={wallet.user} paused={props.paused} />
                 </div>
               </div>}

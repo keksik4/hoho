@@ -56,8 +56,8 @@ export function Verify({ offer, snapshot, operation, select, onOriginalChange }:
               <span><MapPin aria-hidden />{offer.sector} · Brama {offer.gate} · v{offer.version}</span>
             </div>
             <div className="composer ticket-message">
-              <label htmlFor="offer-message"><PencilLine aria-hidden /> Treść oferty</label>
-              <textarea id="offer-message" maxLength={2000} aria-label="Treść oferty" value={text} onChange={e => {
+              <label htmlFor="offer-message"><PencilLine aria-hidden /> Treść oferty <small id="sample-only">Tylko fikcyjne dane</small></label>
+              <textarea id="offer-message" maxLength={2000} aria-label="Treść oferty" aria-describedby="sample-only" value={text} onChange={e => {
                 clear()
                 onOriginalChange?.(e.target.value === offer.text)
                 setEdited(e.target.value)
