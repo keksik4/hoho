@@ -223,3 +223,10 @@
   .who-line .filter-button[data-filtered=true] { border-color: currentColor }
   .app .prompt .catalog-item { font-size: 10.5px }
 }
+
+.app[data-view=negotiation] .user-view .desk { display: block }
+.app[data-view=negotiation] .user-view .support { display: none }
+.app[data-view=negotiation] .user-view .surface { border: 0; padding: 0; box-shadow: none }
+.app[data-view=negotiation] main { margin-top: clamp(14px, 3svh, 36px) }
+.examples .example-gift { justify-self: center; color: var(--blue); font-size: 15px }
+.examples .example-gift svg:last-child { width: 14px; fill: currentColor }
