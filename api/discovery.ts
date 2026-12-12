@@ -1,6 +1,6 @@
 import type { Reference } from '../shared/shop.ts';
 import { price } from './public-prices.ts';
-import { requestedStores } from './search.ts';
+import { outsideCatalog, requestedStores } from './search.ts';
 
 type Options = { stores?: string[] | undefined; limitGrosz?: number | undefined; terms?: string[] | undefined };
 export type Discover = (input: string, options?: Options) => Promise<Reference[]>;
@@ -99,15 +99,31 @@ const interests = [
     '(?:ozdob[ay]|dekoracj[ae]) (?:swiateczn[a-z]+|na choinke)', 'ozdob[a-z]+|dekorac[a-z]+|swiateczn[a-z]+'),
 ];
 
+function matchingSections(request: string) {
+  const product = request.replace(/\b(?:pod|na) choinke\b/g, ' ');
+  const explicit = sections.filter(t => t.query.test(product));
+  return explicit.length ? explicit : interests.filter(t => t.query.test(request));
+}
+
+// Even if the department is unavailable, an explicit request must not be
+// silently replaced by general gift recommendations for the same interest.
+export function specificRequest(request: string, terms: string[]) {
+  return outsideCatalog(request) || matchingSections(request).length > 0 ||
+    terms.some(term => {
+      const key = words(term);
+      return key && (' ' + request + ' ').includes(' ' + key + ' ');
+    });
+}
+
 function choose(text: string, { stores, limitGrosz }: Options) {
   if (typeof text !== 'string' || text.length > 2000 ||
       (limitGrosz !== undefined && (!Number.isSafeInteger(limitGrosz) || limitGrosz <= 0 || limitGrosz > 10_000_000))) return;
   const { request, stores: named } = requestedStores(text);
-  if (/\b(?:uzywan[a-z]*|odnowion[a-z]*|refurbished|used|z drugiej reki|nie chce|nie szukam)\b/.test(request) ||
+  if (outsideCatalog(request) ||
+      /\b(?:uzywan[a-z]*|odnowion[a-z]*|refurbished|used|z drugiej reki|nie chce|nie szukam)\b/.test(request) ||
+      /\b(?:projektor\w* (?:do )?(?:gwiazd|galaktyk|nocn)|ladowar\w* (?:do )?(?:akumulator|samochod|rower))/.test(request) ||
       /\b(?:aparat[a-z]* (?:ortodont|sluchow)|pilk[aei] (?:do )?(?:reczn|tenis|golf)|parasol[a-z]* ogrodow|dla (?:psa|kota)\b)/.test(request)) return;
-  const product = request.replace(/\b(?:pod|na) choinke\b/g, ' ');
-  const matched = sections.filter(t => t.query.test(product));
-  const options = matched.length ? matched : interests.filter(t => t.query.test(request));
+  const options = matchingSections(request);
   const [section] = options;
   if (!section || options.length !== 1 || (stores?.length && !stores.includes(section.store)) ||
       (named.size && !named.has(section.store))) return;

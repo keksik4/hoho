@@ -31,19 +31,44 @@ for (const [form, store] of Object.entries({
   'empiku': 'Empik', 'decathlonie': 'Decathlon', 'decathlonu': 'Decathlon', 'rtv euro': 'RTV EURO AGD',
 })) aliases.set(form, store);
 const names = [...aliases.keys()].sort((a, b) => b.length - a.length).join('|');
-const storePattern = new RegExp('\\b(w|we|na|z|ze|od|sklep|sklepie|sklepach|i|lub|albo) (' + names + ')(?= |$)', 'g');
+const storePattern = new RegExp('\\b(w|we|na|z|ze|od|sklep|sklepie|sklepach|i|lub|albo|tylko|wylacznie|jedynie) (' + names + ')(?= |$)', 'g');
 
 export function requestedStores(input: string) {
   const stores = new Set<string>();
-  const source = normalize(input);
+  const source = normalize(input.replace(/\b18\s*\+(?!\d)/g, ' dla dorosłych '));
   let end = -1;
   const request = source.replace(storePattern, (text, prefix: string, name: string, offset: number) => {
     if (/^(?:i|lub|albo)$/.test(prefix) && offset !== end) return text;
+    if (/^(?:tylko|wylacznie|jedynie)$/.test(prefix) && /^(?:jbl|4f|thule|nike|ikea)$/.test(name)) return text;
     stores.add(aliases.get(name)!);
     end = offset + text.length + 1;
     return ' ';
   }).replace(/ +/g, ' ').trim();
   return { request, stores };
+}
+
+// [] in the public form means "all shops". A conflicting text restriction
+// must instead produce an empty result, before prices are refreshed.
+export function storeScope(input: string, selected?: string[]) {
+  const { request, stores: named } = requestedStores(input);
+  const stores = named.size ? [...named].filter(store => !selected?.length || selected.includes(store)) : selected;
+  return { request, stores, conflict: named.size > 0 && !stores?.length };
+}
+
+export function storeConflict(limitGrosz: number): Match {
+  return {
+    reason: 'NO_MATCH', decision: 'review', writes: 0, signals: [],
+    explanation: 'Sklep z wiadomości jest poza wybranymi filtrami. Zmień filtr sklepu lub treść prośby.',
+    catalog: { items: [], total: 0, sources: [], limitGrosz },
+  };
+}
+
+// A named accessory is not a request for the device it fits. These product
+// families do not have a dedicated catalog category or verified public section.
+export function outsideCatalog(request: string) {
+  return /\b(?:wspornik|uchwyt|etui|pokrowiec|pokrowc|oslona|podstawk|zasilacz|pilot|kabel|kabl|futeral|czesci|filtr)\w* (?:\w+ ){0,2}(?:do|na|pod) /.test(request)
+    || /\b(?:regal|polk|zakladk|podpork)\w* (?:\w+ ){0,3}ksiazk|\bksiazkow\w* (?:regal|polk)/.test(request)
+    || /\b(?:bilet|wejsciowk|karnet|voucher|winyl)\w*\b|\bplyt\w* (?:cd|dvd|lp)\b/.test(request);
 }
 
 // Only interpret a standalone number as a model when it follows a catalog series, e.g. "Flip 7".
@@ -57,6 +82,7 @@ const anc = /\banc\b|\bredukcj\w* (?:szum|halas)/;
 const petNeeds = [
   /\b(?:pilk|pilek|pilecz|balls?\b)/, /\bmysz(?:k|ek|y|\b)/, /\bwed(?:k|ek)/,
   /\bsmycz/, /\b(?:przysmak|smaczk|smakolyk|przekask)/, /\bdrapak/, /\blegowisk/, /\bkuwet/, /\bkarm[aye]\b/,
+  /\bobroz/, /\bszel(?:k|ek)/, /\bkaganiec|\bkaganc/, /\bmis(?:k|ek)/, /\btransporter/, /\bmaskotk/,
 ];
 const toy = /\b(?:zabaw|toys?\b)/;
 const species = {
@@ -79,8 +105,21 @@ export function petType(item: CatalogItem) {
 }
 const withoutAnc = /\bbez (?:aktywnej )?(?:anc\b|redukcj\w* (?:szum|halas))/;
 
+// An explicit feature must be supported by the product title or its published
+// attributes. A broad category from the classifier alone is insufficient.
+const requirements: Partial<Record<SearchIntent['category'], RegExp[]>> = {
+  lamp: [/\bsoln/, /\blawow/, /\bsolarn/, /\bczolow/, /\bnocn/],
+  mug: [/\btermiczn/, /\bceramic|\bceramik/, /\bporcelan/],
+  book: [/\bkucharsk|\bkulinarn/, /\bkryminal/, /\bromans/, /\bkomiks/, /\bbiografi/],
+  boardgame: [/\bdorosl|\bod 18 lat\b/, /\bkarcian/, /\bkooperacyjn/],
+};
+const custom = [/\bgrawer/, /\bpersonaliz/, /\bna zamowienie\b/];
+
 // The model may suggest a category and literal keywords. It cannot supply prices, IDs or URLs.
 function predicate(request: string, { category, terms }: SearchIntent) {
+  if (outsideCatalog(request)) return () => false;
+  const required = [...custom, ...(requirements[category] ?? [])].filter(pattern => pattern.test(request));
+  const adultBike = category === 'bike' && /\bdorosl/.test(request);
   const brand = brands.filter(name => has(request, name));
   const mentioned = titles.filter(p => p.category === category && has(request, p.title));
   const named = /\b(?:marki|marka|firmy|producenta) (\w+)/.exec(request)?.[1];
@@ -102,6 +141,8 @@ function predicate(request: string, { category, terms }: SearchIntent) {
     const title = normalize(item.title);
     if (mentioned.length && !mentioned.some(p => has(title, p.title))) return false;
     const desc = normalize([item.title, ...item.features].join(' '));
+    if (!required.every(pattern => pattern.test(desc))) return false;
+    if (adultBike && !/\b(?:dorosl|mesk|damsk)/.test(desc)) return false;
     if (named && !brand.length && !has(normalize(item.brand), named)) return false;
     if (brand.length && !brand.some(b => b === normalize(item.brand) || has(title, b))) return false;
     if (color.length && !color.some(c => (' ' + desc).includes(' ' + c))) return false;
