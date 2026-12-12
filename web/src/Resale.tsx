@@ -16,7 +16,7 @@ type Props = {
   group: EventGroup
   onBack: () => void
   onLock: (locked: boolean) => void
-  onProgress: (progress: TicketProgress) => void
+  report: (read: () => TicketProgress) => void
   onPurchase: (pass: ResalePass) => void
 }
 
@@ -57,14 +57,14 @@ function verdict(result: Decision) {
   }
 }
 
-export function Resale({ user, group, onBack, onLock, onProgress, onPurchase }: Props) {
-  const labels = {
+export function Resale({ user, group, onBack, onLock, report, onPurchase }: Props) {
+  const labels = () => ({
     verify: t('Sprawdzam bilet', 'Checking ticket'), prepare: t('Rezerwuję miejsce', 'Reserving your seat'),
     cancel: t('Zwalniam rezerwację', 'Releasing your seat'), confirm: t('Przenoszę bilet', 'Transferring ticket'),
-  }
+  })
   const [selected, setSelected] = useState<ResaleListing>()
   const [result, setResult] = useState<Decision>()
-  const [pending, setPending] = useState<keyof typeof labels>()
+  const [pending, setPending] = useState<keyof ReturnType<typeof labels>>()
   const [error, setError] = useState('')
   const [uncertain, setUncertain] = useState(false)
   const active = useRef<AbortController | null>(null)
@@ -85,14 +85,14 @@ export function Resale({ user, group, onBack, onLock, onProgress, onPurchase }: 
     setResult(undefined)
     setSelected(undefined)
     onLock(false)
-    onProgress({ busy: false, summary: t('Wybierz ofertę', 'Choose an offer'), checks: [], steps: steps().slice(0,1) })
+    report(() => ({ busy: false, summary: t('Wybierz ofertę', 'Choose an offer'), checks: [], steps: steps().slice(0,1) }))
   }
   function expired() {
     if (active.current || !consent) return
     setResult(undefined)
-    setError(t('Rezerwacja wygasła. Sprawdź ofertę ponownie.', 'Your reservation expired. Check the listing again.'))
+    setError('Rezerwacja wygasła. Sprawdź ofertę ponownie.')
     onLock(false)
-    onProgress({ busy: false, summary: t('Rezerwacja wygasła', 'Reservation expired'), checks: [], steps: [...steps(), { label: t('Czas minął', 'Time’s up'), value: t('Brak zakupu', 'No purchase'), status: 'warn' }] })
+    report(() => ({ busy: false, summary: t('Rezerwacja wygasła', 'Reservation expired'), checks: [], steps: [...steps(), { label: t('Czas minął', 'Time’s up'), value: t('Brak zakupu', 'No purchase'), status: 'warn' }] }))
   }
 
   async function run(action: Exclude<ResaleAction, { kind: 'list' }>, offer: ResaleListing) {
@@ -104,39 +104,44 @@ export function Resale({ user, group, onBack, onLock, onProgress, onPurchase }: 
     setPending(action.kind)
     setSelected(offer)
     onLock(true)
-    const previous = steps().slice(0,1)
-    previous.push({ label: t('Ogłoszenie', 'Listing'), value: offer.ticketId + ' · ' + pln(offer.priceGrosz), status: 'pass' })
-    if (action.kind !== 'verify') previous.push({ label: t('Weryfikacja', 'Verification'), value: t('Bilet i sprzedawca zgodni', 'Ticket and seller match'), status: 'pass' })
-    if (action.kind === 'confirm' || action.kind === 'cancel') previous.push({ label: t('Rezerwacja', 'Reservation'), value: t('Miejsce zablokowane', 'Seat held'), status: 'pass' })
-    const current = labels[action.kind]
-    onProgress({ busy: true, checks: progressChecks(result), summary: current, steps: [...previous, { label: current, value: t('Rejestr testowy', 'Test registry'), status: 'active' }] })
+    function previous() {
+      const log = steps().slice(0, 1)
+      log.push({ label: t('Ogłoszenie', 'Listing'), value: offer.ticketId + ' · ' + pln(offer.priceGrosz), status: 'pass' })
+      if (action.kind !== 'verify') log.push({ label: t('Weryfikacja', 'Verification'), value: t('Bilet i sprzedawca zgodni', 'Ticket and seller match'), status: 'pass' })
+      if (action.kind === 'confirm' || action.kind === 'cancel') log.push({ label: t('Rezerwacja', 'Reservation'), value: t('Miejsce zablokowane', 'Seat held'), status: 'pass' })
+      return log
+    }
+    const current = () => labels()[action.kind]
+    report(() => ({ busy: true, checks: progressChecks(result), summary: current(), steps: [...previous(), { label: current(), value: t('Rejestr testowy', 'Test registry'), status: 'active' }] }))
     try {
       const response = await resale(user, action, offer, controller.signal)
       if (controller.signal.aborted) return
-      if (response.stage === 'list') throw new Error(t('Nie udało się potwierdzić operacji.', 'Could not confirm the action.'))
+      if (response.stage === 'list') throw new Error('Nie udało się potwierdzić operacji.')
       if (response.stage === 'cancelled') {
         idle()
-        onProgress({ busy: false, checks: [], summary: t('Rezerwacja anulowana', 'Reservation cancelled'), steps: [...previous, { label: t('Anulowano', 'Cancelled'), value: t('Bez zakupu', 'No purchase'), status: 'pass' }] })
+        report(() => ({ busy: false, checks: [], summary: t('Rezerwacja anulowana', 'Reservation cancelled'), steps: [...previous(), { label: t('Anulowano', 'Cancelled'), value: t('Bez zakupu', 'No purchase'), status: 'pass' }] }))
         return
       }
       setResult(response)
       onLock(response.stage === 'consent')
       if (response.stage === 'purchased') onPurchase(response.pass)
       const block = response.stage === 'blocked'
-      const summary = verdict(response)
-      const value = block ? serverText(response.summary) : response.stage === 'consent' ? t('Czekam na Twoją zgodę', 'Waiting for your approval') :
-        response.stage === 'purchased' ? response.pass.ticketId + ' · v' + response.pass.version : t('Rejestr testowy', 'Test registry')
-      onProgress({ busy: false, checks: progressChecks(response), summary, steps: [...previous,
-        { label: summary, value, status: block ? 'block' : response.stage === 'consent' ? 'warn' : 'pass' }] })
+      report(() => {
+        const summary = verdict(response)
+        const value = block ? serverText(response.summary) : response.stage === 'consent' ? t('Czekam na Twoją zgodę', 'Waiting for your approval') :
+          response.stage === 'purchased' ? response.pass.ticketId + ' · v' + response.pass.version : t('Rejestr testowy', 'Test registry')
+        return { busy: false, checks: progressChecks(response), summary, steps: [...previous(),
+          { label: summary, value, status: block ? 'block' : response.stage === 'consent' ? 'warn' : 'pass' }] }
+      })
     } catch (reason) {
       if (controller.signal.aborted) return
       const unknown = action.kind === 'confirm'
-      const message = unknown ? t('Nie udało się potwierdzić zakupu. Sprawdź Moje bilety przed ponowną próbą.', 'Could not confirm your purchase. Check My tickets before trying again.') : serverText(describeError(reason))
+      const message = unknown ? 'Nie udało się potwierdzić zakupu. Sprawdź Moje bilety przed ponowną próbą.' : describeError(reason)
       setUncertain(unknown)
       onLock(false)
       setError(message)
       setResult(undefined)
-      onProgress({ busy: false, summary: t('Brak potwierdzenia', 'No confirmation'), checks: [], steps: [...previous, { label: current, value: message, status: 'warn' }] })
+      report(() => ({ busy: false, summary: t('Brak potwierdzenia', 'No confirmation'), checks: [], steps: [...previous(), { label: current(), value: serverText(message), status: 'warn' }] }))
     } finally {
       if (!controller.signal.aborted) {
         setPending(undefined)
@@ -168,8 +173,8 @@ export function Resale({ user, group, onBack, onLock, onProgress, onPurchase }: 
     </div> : <div className="resale-summary" aria-live="polite">
       {!pass && <div className="selected-seat"><Ticket aria-hidden /><span>{selected.seller} · {serverText(selected.sector)}<small>{selected.ticketId} · v{selected.version}</small></span>
         <strong>{pln(selected.priceGrosz)}</strong></div>}
-      {pending && !result && <p className="ticket-thinking" role="status">{labels[pending]}<i/><i/><i/></p>}
-      {error && <Issue message={error} />}
+      {pending && !result && <p className="ticket-thinking" role="status">{labels()[pending]}<i/><i/><i/></p>}
+      {error && <Issue message={serverText(error)} />}
       {result && <div className="resale-result" data-stage={result.stage} key={result.stage}>
         <h2>{result.stage === 'blocked' ? <ShieldX /> : <BadgeCheck />}{title}</h2>
         {result.stage === 'blocked' && <p>{serverText(result.summary)}</p>}

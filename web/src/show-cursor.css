@@ -20,24 +20,24 @@
   will-change: transform;
 }
 .show-cursor > svg {
-  width: 34px;
-  height: 42px;
+  width: 30px;
+  height: 37px;
   transform-origin: 4px 3px;
   fill: currentColor;
   stroke: white;
-  stroke-width: 2.8px;
+  stroke-width: 2.5px;
   stroke-linejoin: round;
   filter: drop-shadow(0 1px 1.5px rgb(46 15 24 / .55)) drop-shadow(1px 5px 5px rgb(67 13 32 / .26));
 }
 .show-cursor-focus, .show-cursor-ring {
   opacity: 0;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor, 0 0 18px 8px var(--cursor-glow);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px currentColor, 0 0 11px 5px var(--cursor-glow);
   background: rgb(255 230 195 / .12);
 }
 .show-cursor-ring {
-  width: 52px;
-  height: 52px;
-  margin: -26px;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
   border-radius: 50%;
   box-shadow: 0 0 0 2px currentColor, 0 0 0 4px #fff, 0 0 12px 4px var(--cursor-glow);
 }

@@ -13,7 +13,6 @@ function Marketplace({ name }: { name: MarketAd['channel'] }) {
   return <span className="sm-market">
     {name === 'OLX' ? <b className="sm-olx">OLX</b> :
       <span className="sm-allegro"><StoreMark name="Allegro" /><b>Allegro Lokalnie</b></span>}
-    <span className="sm-simulation">{t('Symulacja', 'Simulation')}</span>
   </span>
 }
 

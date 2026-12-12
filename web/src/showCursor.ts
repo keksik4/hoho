@@ -4,6 +4,8 @@ type Point = { x: number; y: number }
 
 const stopped = () => new DOMException('Pokaz zatrzymany.', 'AbortError')
 const ease = (t: number) => t * t * (3 - 2 * t)
+// A quick initial reach with a short, controlled deceleration near the target.
+const travel = (t: number) => t * t * (6 + t * (-8 + 3 * t))
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 // Only scroll the ancestors that clip the destination. Native smooth scrolling
@@ -135,7 +137,7 @@ export function createShowCursor(root: HTMLElement, signal: AbortSignal, paused:
       if (layer.parentElement !== host) host.append(layer)
     }
     const steps = planScroll(target, point)
-    if (steps.length) await animate(reduced.matches ? 0 : 360, t => {
+    if (steps.length) await animate(reduced.matches ? 0 : 280, t => {
       measure(target)
       for (const { node, left, top, dx, dy } of steps) {
         node.scrollTo({ left: left + dx * ease(t), top: top + dy * ease(t), behavior: 'instant' })
@@ -143,17 +145,17 @@ export function createShowCursor(root: HTMLElement, signal: AbortSignal, paused:
     })
     const to = measure(target).point
     const distance = Math.hypot(to.x - from.x, to.y - from.y)
-    const duration = reduced.matches ? 230 : distance < 8 ? 90 : clamp(380 + distance * .62, 480, 1050)
+    const duration = reduced.matches ? 170 : distance < 8 ? 55 : clamp(228 + Math.sqrt(distance) * 13, 300, 720)
     await animate(duration, t => {
       const end = measure(target).point
       if (layer.parentElement !== host) host.append(layer)
-      const p = reduced.matches ? 1 : ease(t)
+      const p = reduced.matches ? 1 : travel(t)
       const dx = end.x - from.x, dy = end.y - from.y
-      const bend = 4 * p * (1 - p) * Math.min(.17, 84 / Math.max(distance, 1))
+      const bend = 4 * p * (1 - p) * (1.3 - p * .75) * Math.min(.115, 64 / Math.max(distance, 1))
       paint({
         x: clamp(from.x + dx * p + dy * bend, 2, innerWidth - 2),
         y: clamp(from.y + dy * p - dx * bend, 2, innerHeight - 2),
-      }, 0, bend * 40 * Math.sign(dx))
+      }, 0, bend * 56 * Math.sign(dx))
     })
   }
 
@@ -175,7 +177,7 @@ export function createShowCursor(root: HTMLElement, signal: AbortSignal, paused:
     await move(target)
     highlight.style.borderRadius = getComputedStyle(target).borderRadius
     try {
-      await animate(reduced.matches ? 230 : 350, t => {
+      await animate(reduced.matches ? 155 : 245, t => {
         const { point, box } = checkHit(target)
         const pulse = Math.sin(Math.PI * t)
         Object.assign(highlight.style, {
@@ -198,6 +200,12 @@ export function createShowCursor(root: HTMLElement, signal: AbortSignal, paused:
     checkHit(target)
     if (doc.activeElement !== target) target.focus({ preventScroll: true })
     const ends = Array.from(new Intl.Segmenter('pl').segment(text), s => s.index + s.segment.length)
+    let weight = 0
+    const beats = ends.map((end, i) => {
+      const character = text.charAt(end - 1)
+      weight += /[.!?,]/.test(character) ? 2.45 : /\s/.test(character) ? 1.4 : .85 + (i * 7 % 11) * .029
+      return weight
+    })
     let count = -1, restore = false
     // Let keyboard users tab between the controls. Return to the field only
     // after they activate one and the presentation is running again.
@@ -207,7 +215,7 @@ export function createShowCursor(root: HTMLElement, signal: AbortSignal, paused:
     }
     doc.addEventListener('click', control, true)
     try {
-      await animate(reduced.matches ? 1350 : clamp(ends.length * 38, 2800, 4000), t => {
+      await animate(reduced.matches ? 640 : clamp(ends.length * 34, text.length < 6 ? 485 : 1450, 3350), t => {
         const { point } = measure(target, true)
         if (!editable()) throw stopped()
         const active = doc.activeElement
@@ -223,7 +231,8 @@ export function createShowCursor(root: HTMLElement, signal: AbortSignal, paused:
         }
         restore = false
         paint(point)
-        const next = Math.floor(t * ends.length)
+        let next = Math.max(0, count)
+        while (next < beats.length && beats[next]! <= t * weight) next++
         if (next !== count && (next > 0 || !text)) {
           count = next
           onChange(text.slice(0, ends[next - 1] ?? 0))

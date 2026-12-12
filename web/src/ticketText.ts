@@ -19,6 +19,11 @@ const labels = new Map<string, string>([
   ['Balkon B', 'Balcony B'],
 
   ['Wyszukiwarka wydarzeń jest teraz niedostępna. Spróbuj ponownie później.', 'Event search is unavailable. Try again later.'],
+  ['Podaj miasto wydarzenia.', 'Enter the city where the event takes place.'],
+  ['Nie udało się odczytać rejestru.', 'Could not read the registry.'],
+  ['Nie udało się potwierdzić operacji.', 'Could not confirm the action.'],
+  ['Rezerwacja wygasła. Sprawdź ofertę ponownie.', 'Your reservation expired. Check the listing again.'],
+  ['Nie udało się potwierdzić zakupu. Sprawdź Moje bilety przed ponowną próbą.', 'Could not confirm your purchase. Check My tickets before trying again.'],
   ['Podaj tylko nazwę wydarzenia i miasto. Pomiń linki, kody i dane osobowe.', 'Enter just the event name and city. Leave out links, codes and personal details.'],
   ['Brak pasujących źródeł. Sprawdź nazwę wydarzenia i miasto lub dopisz rok.', 'No matching sources. Check the event name and city or add the year.'],
   ['Sprawdź datę i miejsce w podanych źródłach. Informacje o wydarzeniu nie potwierdzają autentyczności biletu.', 'Check the date and venue at these sources. Event listings cannot verify a ticket.'],
@@ -97,6 +102,8 @@ function statusLabel(text: string) {
 }
 
 export function ticketEnglish(text: string): string | undefined {
+  const length = /^Wpisz nazwę wydarzenia o długości od 2 do (\d+) znaków\.$/.exec(text)
+  if (length) return 'Use 2 to ' + length[1] + ' characters for the event name.'
   const blocked = '. Zakup wstrzymany.'
   if (text.endsWith(blocked)) {
     const reason = statusLabel(text.slice(0, -blocked.length))

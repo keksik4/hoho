@@ -10,7 +10,7 @@ import { isResult } from '../src/api.ts'
 import { guidedStep } from '../src/negotiationState.ts'
 import { guidedHeadphoneQuote } from '../src/presentation.ts'
 import {
-  agreedPurchase, findTicket, headphoneConsent, headphoneReceipt, isShowResult, replacementPurchase, searchRequest, showItem,
+  agreedPurchase, findTicket, headphoneConsent, headphoneReceipt, isShowResult, quoteForGift, replacementPurchase, searchRequest, showItem,
   ticketDecision, ticketRequest,
 } from '../src/showPlan.ts'
 
@@ -88,20 +88,88 @@ function plan(shippingGrosz = 0, fulfilment: Deal['fulfilment'] = 'shipping') {
   return { item, quote, deal, product, gift, offer, receipt, paid, after }
 }
 
-test('trzy pokazy zaczynają od konkretnych próśb, bez uszczuplania karty i bez przelewu', t => {
+test('pokazy wychodzą od anonimowych próśb o pomysł, produkt albo weryfikację, bez obciążenia karty', t => {
   const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('Wybór sceny nie może wysłać prośby'))
   const before = structuredClone(state)
   assert.deepEqual(searchRequest('buy', state), {
-    message: 'Biega i lubi muzykę. Znajdź dla niego czarne słuchawki JBL Tune 730BT w Media Expert do 200 zł z dostawą.',
-    intent: { kind: 'assist', stores: ['Media Expert'] },
+    message: 'Zaproponuj prezent dla biegacza, który lubi muzykę. Do 200 zł z dostawą.',
+    intent: { kind: 'assist', inspiration: { mode: 'ideas', interests: ['sport', 'music'], limitGrosz: 20_000 } },
   })
   assert.deepEqual(searchRequest('transfer', state), {
-    message: 'Znajdź dla niej głośnik JBL Flip 7 do słuchania muzyki i porównaj ceny.', intent: { kind: 'assist' },
+    message: 'Znajdź dla niej głośnik JBL Flip 7 do słuchania muzyki i porównaj ceny.',
+    intent: { kind: 'assist', inspiration: { mode: 'product', interests: ['music'], limitGrosz: 43_000 } },
   })
   assert.deepEqual(searchRequest('verify', state), ticketRequest(suspect))
   assert.equal(searchRequest('verify', { ...state, offers: [official] }), undefined)
   assert.deepEqual(state, before)
   assert.equal(fetch.mock.callCount(), 0)
+})
+
+function recommended() {
+  const { gift } = plan()
+  const alternative: CatalogOffer = { ...listing, store: 'x-kom', url: 'https://www.x-kom.pl/730bt' }
+  const item: CatalogItem = {
+    ...headphones, id: 'jbl-tune-730bt', offers: [listing, alternative],
+    suggestion: { personIndex: 0, reason: 'Do słuchania muzyki w drodze', gift },
+  }
+  return { item, gift, alternative, catalog: { total: 2, limitGrosz: 20_000, items: [item, speaker] } }
+}
+
+test('pokaz zachowuje wszystkie źródła z rekomendacji i zawęża tylko zakup do oferty Media Expert', () => {
+  const { item, catalog } = recommended()
+  const { quote, offer, paid, after } = plan()
+  const before = structuredClone(catalog)
+  const result = { ...search, catalog }
+  assert.ok(isResult(result))
+  assert.equal(showItem('buy', result), item)
+  assert.deepEqual(quoteForGift(catalog)?.intent, { kind: 'buy', productId: 'jbl-tune-730bt.1', limitGrosz: 20_000 })
+  assert.ok(headphoneConsent(offer, item, state))
+  assert.ok(headphoneReceipt(paid, quote, item, after))
+  assert.deepEqual(catalog, before)
+})
+
+test('nie wybiera innego sklepu, wariantu ani karty, jeśli brak jednoznacznej rekomendacji za 189 zł z dostawą', () => {
+  const { item, gift, alternative, catalog } = recommended()
+  const { quote, offer, paid, after } = plan()
+  const suggestion = item.suggestion!
+  for (const change of [
+    { id: 'jbl-tune-730bt.2' }, { id: 'jbl-tune-730bt.1' }, { title: 'JBL Tune 730BT białe' },
+    { offers: [alternative] }, { offers: [alternative, listing] }, { offers: [listing, { ...listing }] },
+    { offers: [{ ...listing, shippingGrosz: 1 }, alternative] },
+    { offers: [{ ...listing, priceGrosz: 18_899 }, alternative] },
+    { offers: [{ ...listing, url: alternative.url }, alternative] },
+    { offers: [{ ...listing, safety: blocked }, alternative] },
+    { offers: [{ ...listing, safety: undefined }, alternative] },
+    { suggestion: undefined }, { suggestion: { ...suggestion, reason: ' ' } },
+    { suggestion: { ...suggestion, personIndex: 1 } }, { suggestion: { ...suggestion, gift: undefined } },
+    { suggestion: { ...suggestion, gift: { ...gift, itemId: 'G050' } } },
+    { suggestion: { ...suggestion, gift: { ...gift, remainingGrosz: 0 } } },
+  ] satisfies Partial<CatalogItem>[]) {
+    const changed = { ...item, ...change }
+    const answer = { ...catalog, items: [changed] }
+    assert.equal(quoteForGift(answer), undefined)
+    assert.equal(showItem('buy', { ...search, catalog: answer }), undefined)
+    assert.ok(!headphoneConsent(offer, changed, state))
+    assert.ok(!headphoneReceipt(paid, quote, changed, after))
+  }
+  assert.equal(quoteForGift({ ...catalog, items: [item, headphones] }), undefined)
+  assert.equal(quoteForGift({ ...catalog, limitGrosz: 19_900 }), undefined)
+  assert.equal(quoteForGift({ ...catalog, limitGrosz: 20_001 }), undefined)
+  const stale = { ...item, suggestion: { ...suggestion, gift: { ...gift, version: gift.version - 1 } } }
+  assert.ok(!headphoneConsent(offer, stale, state))
+  assert.ok(!headphoneReceipt(paid, quote, stale, after))
+})
+
+test('spójna podmiana wersji lub terminu na wszystkich kopiach nie zmienia zatwierdzanych warunków', () => {
+  const { item } = recommended()
+  const { quote, offer, deal, product, paid, after } = plan()
+  for (const delta of [{ version: deal.version + 1 }, { deliveryDays: 3 }, { dealId: 'jbl-tune-730bt.2:Media Expert' }]) {
+    const changedDeal = { ...deal, ...delta }
+    const changedProduct = { ...product, ...delta, deals: [changedDeal] }
+    const proposal = { ...quote, version: changedDeal.version, deal: changedDeal }
+    assert.ok(!headphoneConsent({ ...offer, product: changedProduct, proposal }, item, state))
+    assert.ok(!headphoneReceipt({ ...paid, product: changedProduct }, proposal, item, after))
+  }
 })
 
 test('dopasowanie jest tylko odczytem katalogu. Produkty nie mogą przechodzić między pokazami', () => {

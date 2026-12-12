@@ -1,4 +1,7 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { InspectorInvite } from './SafetyLine.tsx'
+import { language, subscribeLanguage, t } from './i18n.ts'
+import { LanguageToggle } from './LanguageToggle.tsx'
+import { useSyncExternalStore, lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, Ellipsis, Snowflake, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, Ticket, WalletCards } from 'lucide-react'
 import type { Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
@@ -37,22 +40,22 @@ import type { NegotiationProgress } from './negotiationState.ts'
 
 const EventSearch = lazy(() => import('./EventSearch.tsx').then(module => ({ default: module.EventSearch })))
 const GuidedShow = lazy(() => import('./GuidedShow.tsx'))
-const examples = [
-  { value: 'buy', label: 'Test zakupu Sony', icon: <Headphones /> },
-  { value: 'transfer', label: 'Test przekazania karty', icon: <Gift /> },
-  { value: 'verify', label: 'Test oferty biletu', icon: <Ticket /> },
-] as const
-const modes = [
-  { value: 'assist', label: 'Asystent', icon: <MessageCircle /> },
-  { value: 'transfer', label: 'Podaruj', icon: <ArrowLeftRight /> },
-  { value: 'verify', label: 'Bilety', icon: <ScanLine /> },
-] as const
-
 function currentExample() {
   return steps.find((name, i) => location.hash === '#example-' + (i + 1) || location.hash === '#' + name)
 }
 
 export function App() {
+  useSyncExternalStore(subscribeLanguage, language)
+  const examples = [
+    { value: 'buy', label: t('Test zakupu Sony', 'Sony purchase'), icon: <Headphones /> },
+    { value: 'transfer', label: t('Test przekazania karty', 'Card transfer'), icon: <Gift /> },
+    { value: 'verify', label: t('Test oferty biletu', 'Ticket offer'), icon: <Ticket /> },
+  ] as const
+  const modes = [
+    { value: 'assist', label: t('Asystent', 'Assistant'), icon: <MessageCircle /> },
+    { value: 'transfer', label: t('Podaruj', 'Send a gift'), icon: <ArrowLeftRight /> },
+    { value: 'verify', label: t('Bilety', 'Tickets'), icon: <ScanLine /> },
+  ] as const
   const [example, setExample] = useState<Stop | undefined>(currentExample)
   const [mode, setMode] = useState<Mode>('assist')
   const [productId, setProductId] = useState('headphones')
@@ -60,7 +63,10 @@ export function App() {
   const [offerId, setOfferId] = useState('suspect')
   const [original, setOriginal] = useState(true)
   const [show, setShow] = useState<Stop>()
+  const [replay, setReplay] = useState(0)
   const [inside, setInside] = useState(false)
+  const [invite, setInvite] = useState(false)
+  const offered = useRef(false)
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failure, setFailure] = useState('')
   const [walletOpen, setWalletOpen] = useState(false)
@@ -79,7 +85,7 @@ export function App() {
   const [paused, setPaused] = useState(false)
   const [season, setSeason] = useState(readSeason)
   const winter = season === 'winter'
-  const toggleLabel = winter ? 'Wyłącz tryb świąteczny' : 'Włącz tryb świąteczny'
+  const toggleLabel = winter ? t('Wyłącz tryb świąteczny', 'Turn off Christmas mode') : t('Włącz tryb świąteczny', 'Turn on Christmas mode')
   useLayoutEffect(() => paintSeason(season), [season])
   function toggleSeason() {
     const next = winter ? 'classic' : 'winter'
@@ -94,6 +100,12 @@ export function App() {
     trace.conflict()
   })
   const step = example ?? mode
+  const analysing = operation.phase === 'agent' && !inside && !example && !show
+  useEffect(() => {
+    if (!analysing || offered.current) return
+    const timer = window.setTimeout(() => { offered.current = true; setInvite(true) }, 660)
+    return () => clearTimeout(timer)
+  }, [analysing])
 
   function saveSettings(next: Preferences) {
     if (!snapshot) return
@@ -188,7 +200,7 @@ export function App() {
     }
     const request = exampleRequest('transfer', snapshot)
     if (!request) {
-      setShowNotice('Ten prezent wymaga karty G200 na koncie Maxa. Przełącz konto lub przywróć stan początkowy.')
+      setShowNotice(t('Ten prezent wymaga karty G200 na koncie Maxa. Przełącz konto lub przywróć stan początkowy.', 'Max needs gift card G200. Switch accounts or reset the demo.'))
       return
     }
     navigate('transfer')
@@ -204,9 +216,23 @@ export function App() {
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     const target = shortcut(event)
-    if (show || !target || event.defaultPrevented || (!choosing && document.querySelector('dialog[open]'))) return
+    if (!target || event.defaultPrevented) return
+    if (show) {
+      event.preventDefault()
+      if (target === 'menu') { exitShow(); navigate() }
+      else if (target !== show || document.querySelector('.guided-show[data-finished=true], .show-failure')) {
+        // Remount the isolated session. A pending action never crosses story boundaries.
+        setReplay(value => value + 1)
+        setShow(target)
+        window.scrollTo({ top: 0, behavior: 'instant' })
+      }
+      return
+    }
+    if (!choosing && document.querySelector('dialog[open]')) return
     event.preventDefault()
-    startShow(target)
+    if (target === 'menu') {
+      if (!operation.phase && !operation.result?.proposal && !operation.refresh) navigate()
+    } else startShow(target)
   })
   useEffect(() => {
     const handle = (event: KeyboardEvent) => onShortcut(event)
@@ -230,10 +256,10 @@ export function App() {
   }
 
   const user = snapshot?.wallet.user
-  const pauseLabel = paused ? 'Włącz animacje' : 'Wstrzymaj animacje'
+  const pauseLabel = paused ? t('Włącz animacje', 'Enable motion') : t('Wstrzymaj animacje', 'Pause motion')
   const writing = operation.writing || ticketLocked
   const findingTickets = !example && mode === 'verify'
-  const lensLabel = inside ? 'Wróć do widoku użytkownika' : 'Zobacz, co dzieje się w środku'
+  const lensLabel = inside ? t('Wróć do widoku użytkownika', 'Back to the shop') : t('Zobacz, co dzieje się w środku', 'See how it works')
   const product = snapshot?.products.find(p => p.id === productId) ?? snapshot?.products[0]
   const gifts = snapshot?.wallet.items.filter(item => item.kind === 'gift')
   const gift = gifts?.find(item => item.id === itemId)
@@ -267,20 +293,20 @@ export function App() {
 
   const monitor = { active: inside, paused, snapshot, step, operation, trace, tickets: findingTickets ? ticketProgress : undefined, ...fields }
 
-  if (show) return <Suspense fallback={<Busy>Wczytuję pokaz…</Busy>}>
-    <GuidedShow key={show} story={show} winter={winter} onSeason={toggleSeason} onExit={exitShow} />
+  if (show) return <Suspense fallback={<Busy>{t('Wczytuję pokaz…', 'Loading demo…')}</Busy>}>
+    <GuidedShow key={show + replay} story={show} winter={winter} onSeason={toggleSeason} onExit={exitShow} />
   </Suspense>
 
   return (
     <div className={'app' + (paused ? ' paused' : '')} data-season={season} data-step={step} data-example={example ?? 'home'} data-gifts={dashboard}
       data-inside={inside} data-view={view} data-preview={previewing && !operation.submitted} data-status={scene} data-phase={operation.phase} data-result={operation.result?.evidence.reason ?? (operation.error ? 'error' : undefined)} onClickCapture={press}>
       {winter && <Snow paused={paused} />}
-      <a className="skip" href="#content">Przejdź do treści</a>
+      <a className="skip" href="#content">{t('Przejdź do treści', 'Skip to content')}</a>
       <header className="masthead">
         <div className="mast-inner">
           <div className="signature">
-            {example ? <button className="exit-show" type="button" aria-label="Asystent" disabled={writing} onClick={() => navigate()}>
-              <ArrowLeft /><span>Asystent</span>
+            {example ? <button className="exit-show" type="button" aria-label={t('Asystent', 'Assistant')} disabled={writing} onClick={() => navigate()}>
+              <ArrowLeft /><span>{t('Asystent', 'Assistant')}</span>
             </button> : <button className="brand" type="button" disabled={writing} onClick={() => navigate()}>
               <Brand />
             </button>}
@@ -288,31 +314,33 @@ export function App() {
               aria-pressed={winter} data-tip={toggleLabel} onClick={toggleSeason}>
               <Snowflake key={season} aria-hidden />
             </button>
+            <LanguageToggle />
           </div>
-          {example ? <GlassTabs options={examples} value={example} disabled={writing}
+          {example ? <GlassTabs options={examples} label={t('Przypadki testowe', 'Test cases')} value={example} disabled={writing}
             onValueChange={next => { if (next !== example) navigate(next) }} />
-            : <GlassTabs options={actions} label="Działania" value={mode} disabled={writing}
+            : <GlassTabs options={actions} label={t('Działania', 'Actions')} value={mode} disabled={writing}
                 onValueChange={next => { if (mode !== next || operation.result) navigate(undefined, next) }} />}
           <div className="mast-actions">
             {example ? <button className="show" type="button" disabled={!canStart} onClick={() => startShow(example)}
-              aria-label="Uruchom pokaz" data-tip={'Uruchom pokaz · Alt+' + (steps.indexOf(example) + 1)}>
-              <Play /><span>Pokaz</span>
+              aria-label={t('Uruchom pokaz', 'Start demo')} data-tip={t('Uruchom pokaz · Alt+', 'Start demo · Alt+') + (steps.indexOf(example) + 1)}>
+              <Play /><span>{t('Pokaz', 'Demo')}</span>
             </button> :
               <button type="button" className="examples-link" aria-haspopup="dialog" disabled={writing || !snapshot}
-                onClick={() => setChoosing(true)}>Przykłady</button>}
+                onClick={() => setChoosing(true)}>{t('Przykłady', 'Demos')}</button>}
             {snapshot && <button type="button" className="icon peek" aria-pressed={inside}
               onClick={inspect} aria-label={lensLabel} data-tip={lensLabel}>
               {inside ? <PanelsTopLeft /> : <Layers />}
             </button>}
+            {invite && analysing && <InspectorInvite open={inspect} />}
             {user && <button className="icon cards-shortcut" type="button" data-testid={inlineWallet ? undefined : 'cards'}
-              aria-haspopup="dialog" data-tip="Moje karty" disabled={ticketLocked || !!operation.phase || !!operation.result?.proposal}
+              aria-haspopup="dialog" data-tip={t('Moje karty', 'My cards')} disabled={ticketLocked || !!operation.phase || !!operation.result?.proposal}
               onClick={() => setWalletOpen(true)}>
-              <span className="sr-only">Moje karty i zamówienia</span>
+              <span className="sr-only">{t('Moje karty i zamówienia', 'My cards and orders')}</span>
               <WalletCards />{!!gifts?.length && <span aria-hidden>{gifts.length}</span>}
             </button>}
             <button type="button" className="icon motion" aria-label={pauseLabel}
               data-tip={pauseLabel} onClick={() => setPaused(!paused)}>{paused ? <Play /> : <Pause />}</button>
-            <button type="button" className="icon tools-toggle" aria-label="Więcej opcji" popoverTarget="user-tools" data-tip="Więcej opcji">
+            <button type="button" className="icon tools-toggle" aria-label={t('Więcej opcji', 'More options')} popoverTarget="user-tools" data-tip={t('Więcej opcji', 'More options')}>
               <Ellipsis />
             </button>
             <div className="utility-menu" id="user-tools" popover="auto"
@@ -320,22 +348,23 @@ export function App() {
                 if ((event.target as Element).closest('button:enabled')) event.currentTarget.hidePopover()
               }}>
               <button type="button" aria-haspopup="dialog" disabled={writing || !snapshot} onClick={() => setSetup('editing')}>
-                <Settings2 />Ustawienia
+                <Settings2 />{t('Ustawienia', 'Settings')}
               </button>
+              <LanguageToggle />
               <Fullscreen expanded />
-              <span className="lab-label">Narzędzia testowe</span>
+              <span className="lab-label">{t('Narzędzia testowe', 'Test tools')}</span>
               {examples.map(({ value, label, icon }) =>
                 <button key={value} type="button" disabled={writing || !snapshot} onClick={() => navigate(value)}>
                   {icon}{label}
                 </button>)}
               <button type="button" disabled={!snapshot || writing} onClick={() => setReset(true)}>
-                <RotateCcw />Przywróć stan początkowy
+                <RotateCcw />{t('Przywróć stan początkowy', 'Reset demo')}
               </button>
             </div>
             {user && (
               <div className="profile-pick">
                 <span className="initial" aria-hidden>{names[user][0]}</span>
-                <select aria-label="Konto" value={user} disabled={writing} onChange={event => {
+                <select aria-label={t('Konto', 'Account')} value={user} disabled={writing} onChange={event => {
                   void load(event.target.value === 'max' ? 'max' : 'ola')
                 }}>
                   <option value="max">{names.max}</option>
@@ -349,18 +378,18 @@ export function App() {
       </header>
       <main id="content">
         {failure ? <Issue message={failure} retry={() => void load()} /> : !snapshot
-          ? <Busy>Odczytuję karty i zamówienia…</Busy> : (
+          ? <Busy>{t('Odczytuję karty i zamówienia…', 'Loading cards and orders…')}</Busy> : (
             <>
               <div className="bench">
                 <Inspector side="sources" {...monitor} snapshot={snapshot} />
                 <div ref={consoleRef} className="user-view">
                   {!example && !purchasing && !findingTickets && (previewing && !operation.submitted
                     ? <PreviewStage close={() => setPreviewing(false)} choose={preview} paused={paused || !!setup || choosing} />
-                    : <Welcome trace={trace} guest={guest} winter={winter} draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
+                    : <Welcome inspect={inspect} trace={trace} guest={guest} winter={winter} draft={draft} mode={mode} operation={operation} user={snapshot.wallet.user} product={product?.id} paused={paused || !!setup} />)}
                   <div className="desk">
                     <div className="workspace">
-                      <section className="surface" aria-label={findingTickets ? 'Bilety' : 'Asystent zakupowy'}>
-                        {findingTickets ? <Suspense fallback={<Busy>Wczytuję wyszukiwarkę…</Busy>}>
+                      <section className="surface" aria-label={findingTickets ? t('Bilety', 'Tickets') : t('Asystent zakupowy', 'Shopping assistant')}>
+                        {findingTickets ? <Suspense fallback={<Busy>{t('Wczytuję wyszukiwarkę…', 'Loading event search…')}</Busy>}>
                           <EventSearch key={user} user={snapshot.wallet.user} winter={winter} paused={paused}
                             onProgress={setTicketProgress} onLock={setTicketLocked} />
                         </Suspense> : <Trade selected={people} setSelected={setPeople} paused={paused} preferences={prefs} draft={draft} onDraft={editDraft} preview={preview} presenting={!!showId}
@@ -383,7 +412,7 @@ export function App() {
                           <FamilyGuest person="ola" name="Ola" paused={paused} />
                         </span>}
 
-                        {example === 'verify' && <span className="scale-tag">Scenariusz · 3 dni / 500 tys. odwiedzin</span>}
+                        {example === 'verify' && <span className="scale-tag">{t('Scenariusz · 3 dni / 500 tys. odwiedzin', 'Scenario · 3 days / 500k visits')}</span>}
                       </div>}
                       {example === 'verify' && offer?.id === 'suspect' && original &&
                         <Player key={'audio-' + user + showId} />}
@@ -413,31 +442,31 @@ export function App() {
         setSnapshot(next)
         sync('result')
       }} />}
-      {present?.giftPlan && <Modal title="Prezent od Maxa" close={() => setUnwrap(undefined)}>
+      {present?.giftPlan && <Modal title={t('Prezent od Maxa', 'A gift from Max')} close={() => setUnwrap(undefined)}>
         <Unwrap winter={winter} valueLabel={pln(present.valueGrosz)} merchant={present.giftPlan.merchant}
-          message={'Dla Ciebie, Olu! Zobacz ' + present.giftPlan.title + '.'}
+          message={t('Dla Ciebie, Olu! Zobacz ', 'For you, Ola! Take a look at ') + present.giftPlan.title + '.'}
           onDone={() => { setUnwrap(undefined); setWalletOpen(true) }} paused={paused} />
       </Modal>}
       {setup && user && <PreferencesDialog winter={winter} first={false} user={user} value={prefs}
         close={closeSettings} save={saveSettings} paused={paused} />}
       {choosing && (
-        <Modal title="Wybierz przykład" close={() => setChoosing(false)}>
+        <Modal title={t('Wybierz przykład', 'Choose a demo')} close={() => setChoosing(false)}>
           <Examples start={startShow} gift={() => startShow('transfer', true)} canStart={canStart && !ticketLocked} />
         </Modal>
       )}
-      {showNotice && <Modal title="Nie udało się uruchomić pokazu" close={() => setShowNotice('')}>
+      {showNotice && <Modal title={t('Nie udało się uruchomić pokazu', 'Could not start the demo')} close={() => setShowNotice('')}>
         <p>{showNotice}</p>
         <div className="actions">
-          <button type="button" className="plain" onClick={() => setShowNotice('')}>Wróć</button>
-          <button type="button" className="small" onClick={() => { setShowNotice(''); setReset(true) }}>Przejdź do resetu</button>
+          <button type="button" className="plain" onClick={() => setShowNotice('')}>{t('Wróć', 'Go back')}</button>
+          <button type="button" className="small" onClick={() => { setShowNotice(''); setReset(true) }}>{t('Przejdź do resetu', 'Open reset options')}</button>
         </div>
       </Modal>}
       {reset && (
-        <Modal title="Przywrócić stan początkowy?" close={() => setReset(false)}>
-          <p>Wrócisz do Maxa z początkowymi kartami. Usuniesz własne profile bliskich, historię i zamówienia obu kont.</p>
+        <Modal title={t('Przywrócić stan początkowy?', 'Reset the demo?')} close={() => setReset(false)}>
+          <p>{t('Wrócisz do Maxa z początkowymi kartami. Usuniesz własne profile bliskich, historię i zamówienia obu kont.', 'Return to Max with the original cards. This clears your custom profiles and both accounts’ history and orders.')}</p>
           <div className="actions">
-            <button type="button" className="plain" onClick={() => setReset(false)}>Anuluj</button>
-            <button type="button" className="small" onClick={() => void load('reset')}>Przywróć stan początkowy</button>
+            <button type="button" className="plain" onClick={() => setReset(false)}>{t('Anuluj', 'Cancel')}</button>
+            <button type="button" className="small" onClick={() => void load('reset')}>{t('Przywróć stan początkowy', 'Reset demo')}</button>
           </div>
         </Modal>
       )}

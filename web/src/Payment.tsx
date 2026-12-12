@@ -16,17 +16,18 @@ function Method({ method }: { method: CheckoutMethod }) {
 
 type PaymentProps = {
   credit?: GiftCredit
+  story?: boolean
   applied: boolean
   change: (useGift: boolean) => void
   choose: (method: CheckoutMethod) => void
   disabled: boolean
 }
 
-export function Payment({ credit, applied, change, choose, disabled }: PaymentProps) {
+export function Payment({ credit, applied, change, choose, disabled, story = false }: PaymentProps) {
   const full = applied && credit?.dueGrosz === 0
   return (
     <fieldset className="payment" disabled={disabled}>
-      <legend>{t('Wybierz metodę', 'Choose payment method')} <span>{t('Płatność testowa', 'Test payment')}</span></legend>
+      <legend>{t('Wybierz metodę', 'Choose payment method')} {!story && <span>{t('Płatność testowa', 'Test payment')}</span>}</legend>
       {credit && <label className="use-credit">
         <input type="checkbox" checked={applied} onChange={event => change(event.currentTarget.checked)} />
         <span>{t('Zastosuj kartę', 'Use gift card')} {credit.merchant} · {credit.itemId}</span>
@@ -44,7 +45,9 @@ export function Payment({ credit, applied, change, choose, disabled }: PaymentPr
   )
 }
 
-export function PaymentSummary({ method, deal, credit }: { method: CheckoutMethod; deal: Deal; credit?: GiftCredit }) {
+export function PaymentSummary({ method, deal, credit, story = false }: {
+  method: CheckoutMethod; deal: Deal; credit?: GiftCredit; story?: boolean
+}) {
   return (
     <div className="payment-summary" data-testid="payment-summary" aria-live="polite">
       <dl>
@@ -54,7 +57,7 @@ export function PaymentSummary({ method, deal, credit }: { method: CheckoutMetho
           <div><dt>{t('Karta', 'Gift card')} {credit.merchant} · {credit.itemId}</dt><dd>−{pln(credit.appliedGrosz)}</dd></div>
           <div><dt>{t('Na karcie zostanie', 'Remaining card balance')}</dt><dd>{pln(credit.remainingGrosz)}</dd></div>
         </>}
-        <div><dt>{t('Płatność testowa', 'Test payment')}</dt><dd><Method method={method} /></dd></div>
+        <div><dt>{story ? t('Płatność', 'Payment') : t('Płatność testowa', 'Test payment')}</dt><dd><Method method={method} /></dd></div>
       </dl>
       <div className="row total"><span>{credit ? t('Do dopłaty', 'Balance due') : t('Do zapłaty', 'Total due')}</span>
         <strong>{pln(credit?.dueGrosz ?? deal.totalGrosz)}</strong></div>
@@ -62,11 +65,12 @@ export function PaymentSummary({ method, deal, credit }: { method: CheckoutMetho
   )
 }
 
-export function ReceiptCard({ receipt, details = false }: { receipt: Receipt; details?: boolean }) {
+export function ReceiptCard({ receipt, details = false, story = false }: { receipt: Receipt; details?: boolean; story?: boolean }) {
   const credit = giftCredit(receipt)
   const timestamp = new Intl.DateTimeFormat(t('pl-PL', 'en-GB'), { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Europe/Warsaw' })
   return (
-    <section className="payment-record" aria-label={t('Potwierdzenie płatności testowej', 'Test payment receipt')} data-testid="receipt">
+    <section className="payment-record" data-testid="receipt"
+      aria-label={story ? t('Potwierdzenie płatności', 'Payment receipt') : t('Potwierdzenie płatności testowej', 'Test payment receipt')}>
       <div className="row">
         <h3><BadgeCheck />{t('Zamówienie', 'Order')} {receipt.orderId}</h3>
         <strong>{pln(receipt.totalGrosz)}</strong>
@@ -80,7 +84,7 @@ export function ReceiptCard({ receipt, details = false }: { receipt: Receipt; de
         <div><dt>{t('Metoda', 'Method')}</dt><dd>{paymentNames[receipt.method]}{credit && credit.dueGrosz > 0 && ' · ' + pln(credit.dueGrosz)}</dd></div>
         {details && <div><dt>{t('Data operacji', 'Date and time')}</dt><dd><time dateTime={receipt.paidAt}>{timestamp.format(new Date(receipt.paidAt))}</time></dd></div>}
       </dl>
-      <small>{t('Płatność testowa', 'Test payment')}</small>
+      {!story && <small>{t('Płatność testowa', 'Test payment')}</small>}
     </section>
   )
 }

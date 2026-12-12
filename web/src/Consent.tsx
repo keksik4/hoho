@@ -40,9 +40,9 @@ export function Terms({ deal }: { deal: Deal }) {
   </div>
 }
 
-type ConsentProps = { snapshot: Snapshot; proposal: Proposal; operation: Operation; guided: boolean }
+type ConsentProps = { snapshot: Snapshot; proposal: Proposal; operation: Operation; guided: boolean; story?: boolean }
 
-export function Consent({ snapshot, proposal, operation, guided }: ConsentProps) {
+export function Consent({ snapshot, proposal, operation, guided, story = false }: ConsentProps) {
   const { phase, resolve, result } = operation
   const [method, setMethod] = useState<CheckoutMethod>()
   const [applied, setApplied] = useState(false)
@@ -85,7 +85,7 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
       <h2 tabIndex={-1}>{buy ? current && serverText(current.title) : t('Potwierdź przekazanie karty', 'Confirm gift card transfer')}</h2>
       {buy && deal && <OfferSafety safety={price?.safety ?? deal.safety} controlAd={operation.focusItem?.controlAd} />}
       {method && deal
-        ? <PaymentSummary method={method} deal={deal} credit={chosen} />
+        ? <PaymentSummary method={method} deal={deal} credit={chosen} story={story} />
         : <>
       {!buy && result?.giftPlan && <p className="signal">
         {t(`Ola dostanie kartę ${result.giftPlan.merchant} i link do ${result.giftPlan.title}. Słuchawki pozostaną propozycją.`,
@@ -95,7 +95,10 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
       <p className={buy ? 'sr-only' : 'summary'}>{buy && deal ? t('Wybrano ', 'Selected ') + deal.merchant + t(' za ', ' for ') + pln(deal.totalGrosz) : t(proposal.summary, proposal.summary
         .replace(' przejmie dostęp do karty.', ' will take ownership of the card.')
         .replace(' Dołączony pomysł na prezent: ', ' Gift idea · '))}</p>
-      {buy && deal && deliveryUnknown(deal) && <p className="signal">{t(shippingNotice, 'Delivery cost is unknown. The simulation covers the item price only.')}</p>}
+      {buy && deal && deliveryUnknown(deal) && <p className="signal">
+        {story ? t('Koszt dostawy do sprawdzenia. Kwota obejmuje tylko produkt.', 'Delivery cost is unknown. The total covers the item only.')
+          : t(shippingNotice, 'Delivery cost is unknown. The simulation covers the item price only.')}
+      </p>}
       </>}
       {changed && <div role="alert" className="price-change">
         <CircleAlert />
@@ -109,10 +112,11 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
         <span>{buy ? (chosen ? t('Do dopłaty', 'Balance due') : t('Razem', 'Total')) + ' · limit ' + pln(intent.limitGrosz) : intent.itemId + ' · v' + proposal.version + ' →'}</span>
         <strong>{buy ? pln(chosen?.dueGrosz ?? deal!.totalGrosz) : names[intent.recipient]}</strong>
       </div>}
-      {buy && !method && !changed && <Payment credit={credit} applied={applied} change={setApplied} choose={setMethod} disabled={!!phase || expires} />}
+      {buy && !method && !changed && <Payment credit={credit} applied={applied} change={setApplied} choose={setMethod}
+        disabled={!!phase || expires} story={story} />}
       <div className="consent-info">
         <Proof items={result?.checks ?? result?.evidence.checks} signals={result?.signals} />
-        {guided && buy && !method && !current?.referenceId && !changed && !expires && (
+        {guided && !story && buy && !method && !current?.referenceId && !changed && !expires && (
           <button type="button" disabled={!!phase} className="market plain" onClick={() => resolve('market')}>
             <RefreshCw /> {t('Zmień cenę w symulacji', 'Change simulated price')}
           </button>

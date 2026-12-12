@@ -48,3 +48,7 @@ Scenariusz i napisy przygotował zespół. W [ElevenLabs](https://elevenlabs.io/
 [Portfolio Keksika](https://keksik.keksik-4.chatgpt.site/) zainspirowało wyrazisty kontur i podróż przez miasto. Układ sceny nawiązuje do [Poland.gg](https://poland.gg/) i [NoiceSS](https://noicess.fun/), ruch przycisków do [Bencho](https://bencho.dev/), a podpowiedzi przy ikonach do [basecn](https://basecn.dev/docs/components/tooltip).
 
 Przy wyborze typografii i układów porównywaliśmy [Refero](https://refero.design/), [DesignMD Supply](https://www.designmd.supply/), [Design.md Store](https://designmd-store.com/), [CollectUI](https://collectui.com/), [Designeer](https://designeer.xyz/components), [Inspora](https://www.inspora.design/), [what_da_hack](https://whatdahack.pl/) i [ObsidianUI](https://www.obsidianui.dev/). Z tych galerii nie przenosiliśmy kodu, grafik ani plików DESIGN.md.
+
+### Product marks
+
+The sHoHop wordmark and by MM signature are local artwork. The e2e symbol is the official [e2e website icon](https://e2e.com/_next/static/immutable/media/favicon-light.2-q6f0nssinhj.svg). The [Anthropic](https://github.com/simple-icons/simple-icons/blob/develop/icons/anthropic.svg) and [Claude](https://github.com/simple-icons/simple-icons/blob/develop/icons/claude.svg) paths come from [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) under CC0. The marks identify the language model and test tooling. They belong to their respective owners.

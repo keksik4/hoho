@@ -86,3 +86,11 @@
 @media (forced-colors: active), print {
   .season-snow, .season-cap { display: none }
 }
+.brand .season-name { position: relative; margin-bottom: .28em }
+.brand .maker {
+  position: absolute; right: 0; top: calc(100% - .28em); display: inline-flex; gap: .28em;
+  font: 520 clamp(9px,.4em,11px)/1.1 'DM Sans Variable',sans-serif; letter-spacing: .01em; color: var(--body);
+}
+.brand .maker b { color: var(--ink); letter-spacing: .025em; font-weight: 850 }
+.masthead .signature .brand { padding-block: 4px }
+@media (max-width: 430px) { .brand .maker { top: calc(100% - .13em) } }

@@ -1,8 +1,8 @@
 import { serverText, t } from './i18n.ts'
 import { LanguageToggle } from './LanguageToggle.tsx'
-import { Layers, PanelsTopLeft, Pause, Play, Snowflake, Square } from 'lucide-react'
+import { House, Layers, PanelsTopLeft, Pause, Play, Snowflake } from 'lucide-react'
 import { Brand } from './Season.tsx'
-import { steps, type Stop } from './logic.ts'
+import type { Stop } from './logic.ts'
 import './show-header.css'
 
 type Props = {
@@ -19,12 +19,12 @@ type Props = {
 
 export function ShowHeader({ story, status, paused, winter, inside, onPause, onExit, onInspect, onSeason }: Props) {
   const title = {
-    buy: t('Płatność testowa', 'Test payment'),
-    transfer: t('Negocjacje ceny', 'Price negotiation'),
-    verify: t('Weryfikacja biletu', 'Ticket verification'),
+    buy: t('Prezent dla taty', 'A gift for Dad'),
+    transfer: t('Głośnik dla Oli', 'A speaker for Ola'),
+    verify: t('Bilet dla mamy', 'A ticket for Mom'),
   }
   const season = winter ? t('Wyłącz tryb świąteczny', 'Turn off holiday mode') : t('Włącz tryb świąteczny', 'Turn on holiday mode')
-  const inspect = inside ? t('Ukryj wnętrze', 'Hide inspector') : t('Pokaż wnętrze', 'Show inspector')
+  const inspect = t('Pod maską', 'Under the hood')
   const activity = (paused ? t('Pauza · ', 'Paused · ') : '') + serverText(status)
   const pause = paused ? t('Wznów', 'Resume') : t('Pauza', 'Pause')
   return (
@@ -39,24 +39,22 @@ export function ShowHeader({ story, status, paused, winter, inside, onPause, onE
           <LanguageToggle />
         </div>
         <div className="show-heading">
-          <strong>{t('Pokaz ', 'Demo ')}{steps.indexOf(story) + 1} · {title[story]}</strong>
+          <strong>{title[story]}</strong>
           <span role="status" aria-atomic="true" title={activity}>
             <span key={activity}>{activity}</span>
           </span>
         </div>
-        <div className="show-controls" role="group" aria-label={t('Sterowanie pokazem', 'Demo controls')}>
+        <div className="show-controls" role="group" aria-label={t('Sterowanie', 'Controls')}>
           <button type="button" className="show-inspect" aria-pressed={inside}
             aria-label={inspect} data-tip={inspect} onClick={onInspect}>
             {inside ? <PanelsTopLeft aria-hidden /> : <Layers aria-hidden />}
-            <span>{t('Wnętrze', 'Inspector')}</span>
+            <span>{inspect}</span>
           </button>
-          <button type="button" className="show-pause" aria-label={paused ? t('Wznów pokaz', 'Resume demo') : t('Pauza', 'Pause')}
-            data-tip={paused ? t('Wznów pokaz', 'Resume demo') : t('Wstrzymaj pokaz', 'Pause demo')} onClick={onPause}>
+          <button type="button" className="show-pause" aria-label={pause} data-tip={pause} onClick={onPause}>
             {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
-            <span>{pause}</span>
           </button>
-          <button type="button" className="show-stop" aria-label="Stop" data-tip={t('Zakończ pokaz', 'End demo')} onClick={onExit}>
-            <Square aria-hidden /><span>Stop</span>
+          <button type="button" className="show-stop" aria-label="Menu" aria-keyshortcuts="Alt+4" data-tip="Menu · Alt+4" onClick={onExit}>
+            <House aria-hidden />
           </button>
         </div>
       </div>
