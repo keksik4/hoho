@@ -8,7 +8,8 @@ type Explicit = Exclude<Intent, { kind: 'assist' }>;
 export type SearchIntent = {
   kind: 'search'; category: Category; terms: string[]; limitGrosz?: number; maxDeliveryDays?: number;
 };
-type Route = Explicit | { kind: 'question'; message: string } | SearchIntent;
+type Route = Explicit | { kind: 'question'; message: string } | SearchIntent
+  | { kind: 'browse'; terms: string[]; limitGrosz?: number };
 
 export function grosz(text: string): number | undefined {
   const grouped = /^(\d{1,3})[ \u00a0\u202f](\d{3})(?=[.,]\d{1,2}$|$)/;
@@ -20,21 +21,29 @@ export function grosz(text: string): number | undefined {
 
 function question(message: string): Route { return { kind: 'question', message }; }
 
-// An order number or a foreign price is not the user's PLN spending limit.
-function mentionsAmount(input: string, value: number | undefined) {
-  if (!value) return false;
-  const amounts = /(?<![\p{L}\d.,+\-])(?:\d{1,3}[ \u00a0\u202f]\d{3}|\d+)(?:[.,]\d+)?(?![.,]\d|\d)/gu;
+const foreign = /(?:\p{Sc}|eur(?:o)?|usd|gbp|chf|czk|uah|jpy|cny|nok|sek|rub|cad|aud|dkk|huf|dolar\p{L}*|funt\p{L}*|dollars?|pounds?)/u;
+const foreignPrice = new RegExp('\\d\\s*' + foreign.source + '(?!\\p{L})|(?<!\\p{L})' + foreign.source + '\\s*\\d', 'iu');
+const currency = /^\s*(?:z[łl](?:ot\p{L}*)?|pln)(?!\p{L})/iu;
+const ceiling = /(?:^|\s)(?:do|za|max\.?|maks(?:ymalnie)?\.?|limit(?:em)?|bud[żz]et(?:em)?|under|below|up to|for)\s*[:=]?\s*$/iu;
+const otherUnit = /^\p{L}|^\s*(?:dni|dzien|dzień|days?|tage?|os[oó]b\p{L}*|lat|szt\p{L}*|godzin\p{L}*|h|cm|mm|kg|g|gb|tb|cali)(?!\p{L})/iu;
+
+// Model numbers, quantities and delivery windows cannot serve as spending limits.
+// null means the stated amount is unsuitable; undefined means there was no amount.
+function statedLimit(input: string): number | null | undefined {
+  // Only test currencies next to amounts, so store names such as RTV EURO AGD are safe.
+  if (foreignPrice.test(input)) return null;
+  const amounts = /(?<![\p{L}\d.,+\-])[-+−]?(?:\d{1,3}[ \u00a0\u202f]\d{3}|\d+)(?:[.,]\d+)*(?![.,]\d|\d)/gu;
+  let limit: number | undefined;
   for (const match of input.matchAll(amounts)) {
-    if (grosz(match[0]) !== value) continue;
     const before = input.slice(0, match.index);
     const after = input.slice(match.index + match[0].length);
-    if (/(?:[$€£]|eur(?:o)?|usd|gbp)\s*$/iu.test(before)) continue;
-    if (/^\s*(?:[$€£]|eur(?:o)?|usd|gbp|dni|days?|tage?)(?!\p{L})/iu.test(after)) continue;
-    if (!/^\s*(?:zł(?:ot\p{L}*)?|pln)(?!\p{L})/iu.test(after) &&
-        !/(?:^|\s)(?:do|za|maks(?:ymalnie)?\.?|limit|budżet|under|below|up to|for)\s*[:=]?\s*$/iu.test(before)) continue;
-    return true;
+    if (!currency.test(after) && (!ceiling.test(before) || otherUnit.test(after))) continue;
+    const amount = grosz(match[0]);
+    if (amount === undefined || /[-+−]\s+$/.test(before) || (limit !== undefined && amount !== limit)) return null;
+    limit = amount;
   }
-  return false;
+  if (!limit && /\d\s*(?:z[łl](?:ot\p{L}*)?|pln)(?!\p{L})/iu.test(input)) return null;
+  return limit;
 }
 
 const recipientNames = {
@@ -44,9 +53,9 @@ const recipientNames = {
 
 // Only infer a broad interest from an explicit gift request. A named model follows the usual search.
 export function interestsIn(message: string, model: Assessment): Inspiration | undefined {
-  const limitGrosz = grosz(model.amountPLN ?? '');
+  const limitGrosz = statedLimit(message);
   if (model.action !== 'buy' || model.productId !== 'unknown' || model.recommendation !== 'proceed' ||
-      model.concerns.length || !limitGrosz || !mentionsAmount(message, limitGrosz) ||
+      model.concerns.length || !limitGrosz ||
       !/(prezent|upominek|pod choink|święta|gwiazdk|podarun)/iu.test(message)) return;
   const topics: Record<GiftInterest, RegExp> = {
     music: /muzy|słucha|koncert/iu, reading: /książ|czyta|lektur/iu, travel: /podróż|wędrów|wyciecz/iu,
@@ -62,7 +71,9 @@ export function interestsIn(message: string, model: Assessment): Inspiration | u
 }
 
 // Only the server can bind a proposal to a catalog entry or to a card the current user owns.
-export function routeFreeText(registry: Registry, actor: Session, input: string, model: Assessment): Route {
+export function routeFreeText(
+  registry: Registry, actor: Session, input: string, model: Assessment, formLimit?: number,
+): Route {
   if (model.action === 'verify') {
     const references = new Set(input.toUpperCase().match(/(?<![\p{L}\d-])SF-\d+(?![\p{L}\d-])/gu));
     const match = references.size === 1 ? listings().filter(offer => references.has(offer.ticketId)) : [];
@@ -72,21 +83,22 @@ export function routeFreeText(registry: Registry, actor: Session, input: string,
     return question('Wybierz jedną czynność. Obcą wiadomość wklej w sekcji weryfikacji.');
   }
   const amount = grosz(model.amountPLN ?? '');
-  // The parsed ceiling must be visible in the user's own request.
-  const explicitAmount = mentionsAmount(input, amount);
+  const stated = statedLimit(input);
   if (model.action === 'buy') {
     const category = categoryIds.find(id => id === model.productId);
-    if (!category) return question('Podaj nazwę produktu albo kliknij plus i wybierz, dla kogo szukasz prezentu.');
-    if ((model.amountPLN && !explicitAmount) || (!amount && /\d\s*(?:zł|pln)/iu.test(input)) ||
-        /(?:\d\s*(?:eur(?:o)?|usd|gbp|[€$£])|[€$£]\s*\d)/iu.test(input)) {
-      return question('Podaj limit w złotych, np. „Słuchawki do 400 zł”.');
+    if (stated === null || (model.amountPLN && (!amount || (amount !== stated && amount !== formLimit)))) {
+      return question('Podaj jeden limit w złotych, np. „do 400 zł”.');
     }
     const days = model.deliveryDays ?? 0;
     if (!Number.isInteger(days) || days < 0 || days > 30) return question('Podaj termin dostawy od 1 do 30 dni.');
-    return {
-      kind: 'search', category, terms: model.terms ?? [],
-      ...(amount && explicitAmount ? { limitGrosz: amount } : {}), ...(days ? { maxDeliveryDays: days } : {}),
-    };
+    const limitGrosz = formLimit ? Math.min(formLimit, stated ?? formLimit) : stated;
+    const constraints = { terms: model.terms ?? [], ...(limitGrosz ? { limitGrosz } : {}) };
+    if (category) return { kind: 'search', category, ...constraints, ...(days ? { maxDeliveryDays: days } : {}) };
+    if (model.productId === 'unknown' || (!model.productId && formLimit)) {
+      if (days) return question('Poza katalogiem nie mogę potwierdzić terminu dostawy. Wybierz produkt z katalogu.');
+      return { kind: 'browse', ...constraints };
+    }
+    return question('Podaj nazwę produktu albo wybierz, dla kogo szukasz prezentu.');
   }
   if (model.action === 'transfer') {
     const who = model.recipient;
@@ -95,6 +107,7 @@ export function routeFreeText(registry: Registry, actor: Session, input: string,
     }
     const owned = registry.snapshot(actor).wallet.items.filter(item => item.kind === 'gift');
     const ids = new Set(input.toUpperCase().match(/(?<![\p{L}\d])G\d+(?![\p{L}\d])/gu));
+    const explicitAmount = amount !== undefined && stated === amount;
     const match = owned.filter(item => ids.size === 1
       ? ids.has(item.id) && (!amount || (explicitAmount && item.valueGrosz === amount))
       : ids.size === 0 && explicitAmount && item.valueGrosz === amount);

@@ -49,7 +49,7 @@ function schemaTerm(value: unknown, term: string) {
   return value === term || value === 'https://schema.org/' + term || value === 'http://schema.org/' + term;
 }
 
-function price(offer: Fields, card: Card) {
+export function price(offer: Fields, card: Pick<Card, 'store'>) {
   if (offer['@type'] !== 'Offer' || offer.priceCurrency !== 'PLN' ||
       !schemaTerm(offer.availability, 'InStock') ||
       (offer.itemCondition !== undefined && !schemaTerm(offer.itemCondition, 'NewCondition')) ||

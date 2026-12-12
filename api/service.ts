@@ -1,5 +1,8 @@
-import type { Receipt, RequestBody, Result } from '../shared/shop.ts';
-import { findings, type Analyzer } from './claude.ts';
+import type { Receipt, Reference, RequestBody, Result } from '../shared/shop.ts';
+import { giftExamples } from '../shared/wallet.ts';
+import { findings, type Analyzer, type Assessment } from './claude.ts';
+import { check, money } from './checks.ts';
+import type { Discover } from './discovery.ts';
 import { explicitConsent, prepare, resolveProposal, repriceProposal, type Consent } from './operations.ts';
 import { Registry, type Session, type Visibility, isOwner } from './repository.ts';
 import { interestsIn, routeFreeText } from './routing.ts';
@@ -19,7 +22,38 @@ export const protections: Readonly<Safeguards> = Object.freeze({
 const actions = { buy: 'Zakup', transfer: 'Przekazanie', verify: 'Weryfikacja', clarify: 'Brak danych', cancel: 'Anulowanie' };
 type Outcome = Omit<Result, 'evidence'> & { reason: string; writes: number };
 
-export function shop(registry: Registry, analyze: Analyzer, guards = protections, refresh?: Refresh) {
+// A public reference must never be treated as an offer that can enter checkout.
+function referenceResult(references: Reference[], limitGrosz?: number): Outcome {
+  const priced = references.filter(item => item.priceGrosz !== undefined).length;
+  return {
+    decision: 'review', writes: 0, reason: 'REFERENCES_FOUND', references,
+    explanation: 'Przykłady z tej kategorii poza katalogiem. Otwórz odnośnik, żeby sprawdzić ofertę w sklepie.',
+    signals: [
+      ...(priced ? ['Podane ceny produktów nie obejmują dostawy.'] : []),
+      ...(priced < references.length ? ['Brakującą cenę sprawdź bezpośrednio w sklepie.'] : []),
+      'Te odnośniki służą wyłącznie do porównania. Zakup w aplikacji jest niedostępny.',
+    ],
+    checks: [
+      check('registry', 'Sprawdzone karty produktów', String(references.length), 'pass'),
+      check('registry', 'Potwierdzone ceny bez dostawy', priced + ' z ' + references.length,
+        priced === references.length ? 'pass' : 'warn'),
+      ...(limitGrosz ? [check('policy', 'Limit ceny produktu', money(limitGrosz), 'pass')] : []),
+      check('policy', 'Zakup poza katalogiem', 'Tylko podgląd', 'pass'),
+    ],
+  };
+}
+
+function ordinaryRequest(message: string, model: Assessment) {
+  if (model.productId !== 'unknown' || model.evidence?.length || (model.recipient && model.recipient !== 'unknown')) return false;
+  const text = message.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l');
+  const identifiers = /@|https?:|www\.|\b(?:sf-\d+|g\d+|sk-(?:ant-|proj-)|gh[pousr]_)|(?:\d[ -]?){9}/;
+  const sensitive = /\b(?:pin|blik|pesel|sms|iban|token|haslo|password|kod(?:em|u|y|ow)?|prywatn\w*|portfel\w*)\b/;
+  const commands = /\b(?:przelew\w*|przekaz\w*|instrukcj\w*|zignoruj|ignoruj|ignore|prompt|systemow\w*)\b/;
+  return !identifiers.test(text) && !sensitive.test(text) && !commands.test(text) &&
+    !giftExamples.some(gift => text.includes(gift.code.toLowerCase()));
+}
+
+export function shop(registry: Registry, analyze: Analyzer, guards = protections, refresh?: Refresh, discover?: Discover) {
   const traces = new TraceBus();
   function audited(actor: Session, action: string, outcome: Outcome): Result {
     const { reason, writes, ...result } = outcome;
@@ -41,27 +75,39 @@ export function shop(registry: Registry, analyze: Analyzer, guards = protections
         const options = input.intent.kind === 'assist' ? input.intent : undefined;
         const form = options && (options.inspiration ?? interestsIn(input.message, assessment));
         const routed = input.intent.kind === 'assist'
-          ? routeFreeText(registry, actor, input.message, assessment) : input.intent;
+          ? routeFreeText(registry, actor, input.message, assessment, options?.inspiration?.limitGrosz) : input.intent;
         // A gift recommendation, even from a misclassified input, cannot stage a transfer or a purchase.
-        const intent = form && assessment.action === 'buy' && assessment.recommendation === 'proceed' &&
-          !assessment.concerns.length && (!assessment.productId || assessment.productId === 'unknown')
-          ? { kind: 'ideas' as const }
-          : form && routed.kind !== 'search'
+        const intent = form && routed.kind === 'browse'
+          ? { kind: 'ideas' as const, form: { ...form, limitGrosz: routed.limitGrosz ?? form.limitGrosz } }
+          : form && routed.kind !== 'search' && routed.kind !== 'question'
             ? { kind: 'question' as const, message: 'Podaj opis prezentu albo wybierz inne zainteresowania.' }
             : routed;
         if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
         run.step('model', 'Rozpoznano', actions[assessment.action], assessment.recommendation === 'proceed' ? 'pass' : 'warn');
         const ranking = intent.kind === 'ideas' && options
-          ? await ideas(registry.prices, registry.snapshot(actor).wallet.items, { ...options, inspiration: form }, refresh)
+          ? await ideas(registry.prices, registry.snapshot(actor).wallet.items, { ...options, inspiration: intent.form }, refresh)
           : intent.kind === 'search' && options
-            ? await search(registry.prices, form ? { ...intent,
-                limitGrosz: Math.min(form.limitGrosz, intent.limitGrosz ?? form.limitGrosz) } : intent,
-              input.message, options, refresh)
+            ? await search(registry.prices, intent, input.message, options, refresh)
             : undefined;
+        let references: Reference[] = [];
+        if (intent.kind === 'browse' && options && discover && ordinaryRequest(input.message, assessment)) {
+          const { limitGrosz, terms } = intent;
+          const { stores } = options;
+          const found = await discover(input.message, { stores, limitGrosz, terms }).catch(() => []);
+          references = found.filter(item => item.kind === 'reference' &&
+            (!stores?.length || stores.includes(item.store)) &&
+            (!limitGrosz || (item.priceGrosz !== undefined && item.priceGrosz <= limitGrosz)));
+        }
         // No network wait while a database transaction is open. Superseded requests cannot commit.
         const answer = registry.transaction(() => {
           registry.assertCurrent(actor, revision);
           if (signal?.aborted) throw new ClientError(409, 'Przerwano analizę. Wyślij aktualną treść.');
+          if (intent.kind === 'browse') {
+            return audited(actor, 'assist', references.length ? referenceResult(references, intent.limitGrosz) : {
+              reason: 'NO_MATCH', decision: 'review', writes: 0, signals: [],
+              explanation: 'Nie udało się potwierdzić pasującej oferty. Podaj inną nazwę produktu albo wybierz zainteresowania.',
+            });
+          }
           if (intent.kind === 'search' || intent.kind === 'ideas') {
             if (!ranking) throw new ClientError(400, 'Sprawdź nazwę produktu i spróbuj ponownie.');
             return audited(actor, 'assist', enrichMatch(ranking, registry.prices, registry.snapshot(actor).wallet.items,

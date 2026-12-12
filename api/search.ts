@@ -33,7 +33,7 @@ for (const [form, store] of Object.entries({
 const names = [...aliases.keys()].sort((a, b) => b.length - a.length).join('|');
 const storePattern = new RegExp('\\b(w|we|na|z|ze|od|sklep|sklepie|sklepach|i|lub|albo) (' + names + ')(?= |$)', 'g');
 
-function requestedStores(input: string) {
+export function requestedStores(input: string) {
   const stores = new Set<string>();
   const source = normalize(input);
   let end = -1;
