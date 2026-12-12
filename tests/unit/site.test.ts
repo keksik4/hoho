@@ -21,6 +21,7 @@ test('pakiet demo udostępnia tylko zasoby z kompilacji, bez konfiguracji i map'
   const root = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
   const home = await fetch(root + '/?v=1');
   assert.equal(await home.text(), 'index.html');
+  assert.equal(await (await fetch(root + '/show?story=3')).text(), 'index.html');
   assert.match(home.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
   assert.equal((await fetch(root + '/głos.mp3')).headers.get('content-type'), 'audio/mpeg');
   for (const name of ['.private.json', 'demo.js.map', '..%2f.env.local', 'api/main.ts']) {

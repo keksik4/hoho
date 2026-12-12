@@ -60,6 +60,16 @@ function ordinaryRequest(message: string, model: Assessment) {
 export function shop(registry: Registry, analyze: Analyzer, guards = protections, refresh?: Refresh, discover?: Discover,
   webFinder?: WebFinder, events?: PublicSearch) {
   const traces = new TraceBus();
+  return {
+    ...forRegistry(registry, traces, analyze, guards, refresh, discover, webFinder, events),
+    // Same analyzer, budget and shutdown hook. No shared prices, private records or pending approvals.
+    forPresentation: (isolated: Registry) =>
+      forRegistry(isolated, traces, analyze, protections, refresh, discover, webFinder, events),
+  };
+}
+
+function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, guards: Safeguards,
+  refresh?: Refresh, discover?: Discover, webFinder?: WebFinder, events?: PublicSearch) {
   const activeInspirations = new Map<string, number>();
   function audited(actor: Session, action: string, outcome: Outcome): Result {
     const { reason, writes, ...result } = outcome;
