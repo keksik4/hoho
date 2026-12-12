@@ -49,7 +49,7 @@ export function loadSite(directory = 'web/dist'): Site {
 
   return (req, res) => {
     const url = req.url?.split('?')[0] ?? '';
-    const file = files.get(url === '/' ? '/index.html' : url);
+    const file = files.get(url === '/' || url === '/show' ? '/index.html' : url);
     if (!file || (req.method !== 'GET' && req.method !== 'HEAD')) {
       res.writeHead(404).end();
       return;

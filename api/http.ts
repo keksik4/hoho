@@ -7,9 +7,21 @@ import type { Site } from './site.ts';
 import { updateWallet } from './wallet.ts';
 import { negotiations } from './negotiation.ts';
 import { resale } from './resale.ts';
+import { showFinish } from './show.ts';
 
 const local = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
-const cookieName = 'encore_session';
+type Context = ReturnType<typeof context>;
+
+function context(registry: Registry, service: ReturnType<Shop['forPresentation']>, show = false) {
+  const negotiate = negotiations(registry);
+  const cookieName = show ? 'shohop_show' : 'encore_session';
+  const path = show ? '/api/show' : '/api';
+  function setCookie(res: ServerResponse, token: string) {
+    res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=${path}; HttpOnly; SameSite=Strict`);
+  }
+  const finish = show ? showFinish(registry, negotiate) : undefined;
+  return { registry, service, negotiate, resell: resale(registry), cookieName, setCookie, finish };
+}
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
   if (req.headers['content-type']?.split(';')[0]?.trim() !== 'application/json') {
@@ -35,10 +47,6 @@ function sameMachine(req: IncomingMessage) {
   return !origin || origin === 'http://' + host;
 }
 
-function setCookie(res: ServerResponse, token: string) {
-  res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/api; HttpOnly; SameSite=Strict`);
-}
-
 function send(res: ServerResponse, status: number, data: unknown) {
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
@@ -49,17 +57,28 @@ function send(res: ServerResponse, status: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
-export function api(registry: Registry, service: Shop, site?: Site) {
-  const negotiate = negotiations(registry);
-  const resell = resale(registry);
-  return createServer({ requestTimeout: 10_000, headersTimeout: 8_000 }, async (req, res) => {
+export function api(primary: Registry, shop: Shop, site?: Site) {
+  const regular = context(primary, shop);
+  let presentation: Context | undefined;
+  function isolated() {
+    if (!presentation) {
+      const memory = new Registry(':memory:');
+      presentation = context(memory, shop.forPresentation(memory), true);
+    }
+    return presentation;
+  }
+  const server = createServer({ requestTimeout: 10_000, headersTimeout: 8_000 }, async (req, res) => {
     try {
       if (!sameMachine(req)) throw new ClientError(403, 'Użyj lokalnej wersji aplikacji.');
       if (site && !req.url?.startsWith('/api/')) return site(req, res);
+      const url = req.url ?? '';
+      const show = url.startsWith('/api/show/');
+      const path = show ? url.replace('/api/show/', '/api/') : url;
+      const { registry, service, negotiate, resell, cookieName, setCookie, finish } = show ? isolated() : regular;
       const cookie = (req.headers.cookie ?? '').split(';').map(c => c.trim())
         .find(c => c.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
       const actor = registry.find(cookie);
-      if (req.method === 'GET' && req.url === '/api/trace') {
+      if (req.method === 'GET' && path === '/api/trace') {
         // HTTP 204 tells EventSource to stop reconnecting with an invalidated session.
         if (!actor) return res.writeHead(204).end();
         res.writeHead(200, {
@@ -74,7 +93,7 @@ export function api(registry: Registry, service: Shop, site?: Site) {
         res.once('close', unsubscribe);
         return;
       }
-      if (req.method === 'GET' && req.url === '/api/state') {
+      if (req.method === 'GET' && path === '/api/state') {
         if (actor) return send(res, 200, service.snapshot(actor));
         const first = registry.open();
         setCookie(res, first.token);
@@ -83,7 +102,8 @@ export function api(registry: Registry, service: Shop, site?: Site) {
       if (req.method !== 'POST') throw new ClientError(404, 'Nie znaleziono zasobu.');
       if (!actor) throw new ClientError(401, 'Odśwież stronę, aby rozpocząć nową sesję.');
       const body = await readJson(req);
-      switch (req.url) {
+      if (path === '/api/finish' && finish) return send(res, 200, finish(actor, body));
+      switch (path) {
         case '/api/reset': {
           asInput(z.strictObject({}), body);
           const fresh = registry.open(actor);
@@ -128,4 +148,6 @@ export function api(registry: Registry, service: Shop, site?: Site) {
       return send(res, 500, { error: 'Wystąpił błąd serwera. Odśwież portfel przed ponowieniem.' });
     }
   });
+  server.once('close', () => presentation?.registry.close());
+  return server;
 }
