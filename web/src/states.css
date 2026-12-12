@@ -1,7 +1,6 @@
 .busy, .issue, .outcome { padding: 16px; border-radius: 16px; font-weight: 600; animation: appear .38s var(--ease) backwards }
 .busy { background: #e5f3ff }
 .issue { flex-wrap: wrap; background: #ffebe3; color: #81271d; animation: shake .45s var(--ease) }
-.sheet > .issue, .sheet > .busy { padding-block: 36px }
 .issue div { flex: 1 1 190px }
 .issue button { min-height: 44px; padding: 8px 12px; font-size: 15px }
 .spinner { animation: turn 1s linear infinite }
@@ -74,7 +73,6 @@ dialog > p { margin: 20px 0 }
 .flyer { width: 80px; height: 70px }
 @keyframes open { from { opacity: 0; transform: translateY(36px) scale(.9) } }
 @keyframes fade { from { opacity: 0 } }
-@keyframes arrive { from { opacity: 0; transform: translateY(76px) rotate(3deg) } }
 @keyframes flip-in { from { opacity: 0; transform: perspective(350px) rotateY(-80deg) rotateZ(-11deg) translateY(8px) } }
 @keyframes appear { from { opacity: 0; transform: translateY(10px) } }
 @keyframes wiggle { 0%,100% { transform: none } 33% { transform: rotate(20deg) } 60% { transform: rotate(-16deg) } }

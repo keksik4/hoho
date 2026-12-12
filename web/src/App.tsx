@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, Ellipsis, Snowflake, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, ShoppingBag, Ticket, WalletCards } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ChevronDown, Gift, Headphones, Layers, Ellipsis, Snowflake, PanelsTopLeft, MessageCircle, Pause, Play, RotateCcw, ScanLine, Settings2, Ticket, WalletCards } from 'lucide-react'
 import type { RequestBody, Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { GlassTabs, still } from './glass/controls.tsx'
@@ -41,7 +41,6 @@ const examples = [
 ] as const
 const modes = [
   { value: 'assist', label: 'Asystent', icon: <MessageCircle /> },
-  { value: 'buy', label: 'Zakupy', icon: <ShoppingBag /> },
   { value: 'transfer', label: 'Podaruj', icon: <ArrowLeftRight /> },
   { value: 'verify', label: 'Bilety', icon: <ScanLine /> },
 ] as const
@@ -171,7 +170,6 @@ export function App() {
     if (operation.writing) return
     operation.clear()
     clearSelection()
-    if (!next && nextMode === 'buy' && prefs.interests[0]) setProductId(prefs.interests[0])
     if ((next ?? nextMode) === 'transfer') setItemId(gifts?.find(t => t.id === 'G200')?.id ?? gifts?.[0]?.id ?? '')
     setExample(next)
     setChoosing(false)
@@ -191,6 +189,7 @@ export function App() {
       return
     }
     navigate(target)
+    setInside(target !== 'buy')
     setShowId(showId + 1)
     setContinueShow(target === 'buy')
     if (target === 'verify') {

@@ -28,8 +28,6 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
 .consent .total { padding-block: 10px }
 .consent .proof > button { border: none }
 
-.admission { display: grid; gap: 2px; padding: 12px 15px; background: #f0f3fb; border-radius: 14px; font-size: 15px }
-.admission b { font-size: 18px }
 .marked { margin: 3px 0; display: grid; gap: 8px; overflow-wrap: anywhere }
 .marked blockquote { margin: 0; border-radius: 13px; padding: 10px 12px; color: #3e2532; background: #fffcfa; white-space: pre-wrap; line-height: 1.48; max-height: 12em; overflow-y: auto }
 .marked mark { color: #85160e; font-weight: 720; box-decoration-break: clone; background: linear-gradient(90deg, #ffc5b4 0 100%) 0 100% / 100% 100% no-repeat; animation: paint .54s var(--ease) backwards }
@@ -44,7 +42,6 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
 .consent .signal { color: #27479e; padding-left: 11px; border-left: 2px solid #6792fa }
 .task .composer:has(.marked) { position: relative; align-content: start; padding: 11px 12px; gap: 0 }
 .task .composer:has(.marked) textarea, .composer .marked { grid-area: 1 / 1; align-self: stretch }
-.task .composer:has(.marked) > span { display: none }
 .composer .marked { position: relative; pointer-events: none; margin: 0; align-content: start; background: white; color: var(--ink) }
 .composer .marked blockquote { max-height: 5.52em; line-height: 1.38; color: inherit; background: transparent; padding: 0; border-radius: 0; overflow-wrap: anywhere }
 .composer .marked figcaption { display: none }
@@ -67,29 +64,21 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .app[data-example=verify] .scene-box { width: 100%; max-height: 36svh; justify-self: center; aspect-ratio: 1.65 }
   .app[data-example=verify] .support .wallet-title { padding: 9px 16px }
   .app[data-example=verify] .support .wallet-pocket { display: none }
-  .app[data-example=verify] .answered .task-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
   .verification.answered .task { grid-template-columns: minmax(0,1fr) minmax(159px,.56fr); align-items: center; gap: 9px 16px }
   .answered .task .composer { grid-column: 1/-1; grid-row: 2; padding: 9px 12px }
-  .answered .task .composer span:not(.marked *) { display: none }
   .answered .task textarea, .answered .task .marked { font-size: 16px }
   .answered .task .action { --diam: 43px; font-size: 15px; gap: 6px; padding-inline: 8px }
-  .answered .row .select { min-width: 0 }
-  .answered .row select { font-size: 15px }
   .answered .outcome { gap: 6px }
   .answered .marked { margin: 0; gap: 5px }
   .app[data-example=home][data-inside=true] main { margin-top: 22px }
   .app[data-inside=true] .surface { padding: 19px }
   .app[data-inside=true] .consent, .app[data-inside=true] .task { gap: 10px }
   .app[data-inside=true] .verification.answered label:not(.composer) { display: none }
-  .app[data-inside=true] .answered .row .select { width: 100% }
-  .app[data-inside=true] .verification .task-title p { display: none }
   .app[data-inside=true] .task-title h2, .app[data-inside=true] .consent h2 { font-size: 26px }
   .app[data-inside=true] .verification textarea { font-size: 16px }
-  .app[data-inside=true] .admission { display: none }
 }
 @media (min-width: 880px) and (max-height: 820px) {
   .app { --bar: 64px; --gap: 13px; --margin: 22px; --content: min(1120px,91vw); padding-bottom: 14px }
-  .bar { padding-block: 5px }
   .app[data-inside=true] main, .app[data-example=home][data-inside=true] main { margin-top: 16px }
   .surface { padding: 19px 22px }
   .prompt .composer textarea { min-height: 56px }
@@ -132,22 +121,13 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .app .answered .outcome { padding: 10px; gap: 5px }
   .app .answered .outcome p, .app .answered .outcome .check dd { font-size: 15px }
   .app .answered .outcome h3 { font-size: 21px }
-  .app[data-inside=true] .radio .portrait, .app[data-inside=true] .radio-note[role=status] { display: none }
+  .app[data-inside=true] .radio .portrait { display: none }
   .app[data-inside=true] .radio { padding: 8px 13px; margin-top: 9px }
   .app[data-inside=true] .radio .speech { margin: 3px 0 }
   .app[data-inside=true] .captions, .app[data-inside=true] .captions [lang=de] { font-size: 15px }
 }
-@media (max-width: 1150px) and (min-width: 880px) {
-  .bar { padding-inline: 2.4vw; grid-template-columns: 1fr 370px 1.35fr }
-  .controls { gap: 3px }
-  .bar .account { margin-left: 3px }
-}
 @media (max-width: 879px) {
   .app { --content: min(94vw,870px); --margin: 20px; --bar: 66px }
-  .bar { grid-template-columns: 1fr auto; padding: 10px 3vw }
-  .controls { gap: 4px }
-  .app[data-example=home] .bar { gap: 7px }
-  .bar .journey { grid-column: 1/-1; grid-row: 2; justify-self: center; width: min(550px,100%); margin-top: 8px }
   .app[data-inside=true] main { margin-top: 12px }
   .app .bench { gap: 17px }
   .app[data-inside=true] .bench > .sources { grid-column: 1; grid-row: 1 }
@@ -156,14 +136,11 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .monitor-body { max-height: min(33svh,260px); background: #f9fbff; padding: 12px; border-radius: 16px }
 }
 @media (max-width: 860px) {
-  .app[data-example=home] .peek span { display: none }
   .app[data-example=home] .peek { padding-inline: 10px }
   .app[data-example=home] .peek::after { display: block }
 }
 @container view (max-width: 1000px) {
   .desk { grid-template-columns: minmax(0,1.8fr) minmax(0,1fr); gap: 20px }
-  .surface .journey button { gap: 2px; font-size: 13px }
-  .surface .stop { display: none }
   .catalog-item { flex-direction: column; font-size: 13px }
   .pair { gap: 10px }
   .pair select { padding-inline: 9px 25px; font-size: 15px }
@@ -183,18 +160,12 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .hello p { font-size: 16px; max-width: none }
   .street-view { height: clamp(125px,25cqi,175px) }
   .surface { --gap: 14px }
-  .surface .journey button { font-size: 14px }
   .app[data-inside=true] .desk { gap: 0 }
-  .app[data-inside=true] .surface .journey button { font-size: 13px }
 }
 @container view (max-width: 540px) {
   .hello h1 { font-size: clamp(27px,7.25cqi,36px) }
   .hello p { font-size: 14px; line-height: 1.32 }
   .surface { padding: 14px; border-radius: 18px }
-  .surface .journey { padding: 4px; border-radius: 13px }
-  .surface .journey button, .app[data-inside=true] .surface .journey button { font-size: 12px; flex-direction: column; min-height: 47px; gap: 2px; padding: 0 1px; border-radius: 10px; white-space: normal }
-  .surface .journey .lens { border-radius: 10px; top: 4px; left: 4px; height: calc(100% - 8px); width: calc((100% - 8px) / var(--count)) }
-  .surface .journey .stop { display: grid }
   .prompt .composer textarea { font-size: 17px }
   .private { font-size: 12px; gap: 4px; line-height: 1.12 }
   .prompt .request-actions .action { width: 153px; flex: none; --diam: 43px; font-size: 15px; padding: 0 10px; gap: 5px }
@@ -218,21 +189,7 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
 @media (max-width: 600px) {
   :root { font-size: 16px }
   .app { --margin: 16px; --content: 93vw }
-  .bar .brand { font-size: 20px; gap: 5px }
-  .app[data-example=home] .bar { grid-template-columns: 1fr auto; gap: 0; padding-block: 7px 0 }
-  .app[data-example=home] .home-tools { grid-area: 2/1/3/-1; justify-content: space-between }
   .app[data-example=home] .examples-link { min-height: 37px; font-size: 14px; padding: 0 4px }
-  .brand img { width: 30px; height: 30px }
-  .bar .icon { width: 38px; height: 38px; min-height: 38px }
-  .controls { gap: 3px }
-  .bar .fullscreen, .divider { display: none }
-  .bar .account { margin-left: 1px }
-  .account select { padding: 5px 24px 5px 9px; min-height: 36px }
-  .account svg:first-child { display: none }
-  .account svg:last-child { right: 6px }
-  .app .bar .controls .peek { min-height: 38px; padding-inline: 8px }
-  .bar .journey button { font-size: 13px }
-  .bar .peek[data-tip]::after { right: -112px }
   .monitor-body { max-height: 32svh }
   .app[data-inside=true] .bench > .sources, .app[data-inside=true] .bench > .decision { grid-row: auto }
   .app[data-inside=true] .scene-box { display: none }
@@ -243,11 +200,6 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .example-icon { width: 38px; height: 38px }
 }
 @media (max-width: 380px) {
-  .bar .brand { font-size: 17px; gap: 2px }
-  .brand img { width: 25px }
-  .bar .controls { gap: 1px }
-  .bar .icon { width: 33px }
-  .surface .journey button span:last-child { font-size: 10.5px }
   .catalog-item { font-size: 11px }
   .private svg { display: none }
   .action { font-size: 15px }
@@ -295,7 +247,6 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .app[data-example=home][data-result] .consent { gap: 8px }
   .app[data-example=home][data-result] .surface { gap: 11px }
   .app[data-example=home][data-step=assist][data-result] main { margin-top: 20px }
-  .app[data-example=home][data-result] .surface:has(.consent) > .journey { display: none }
 }
 @media (min-width: 880px) and (max-height: 820px) {
   .app .consent-info { margin-block: -4px }
@@ -316,19 +267,9 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
   .results-heading .plain { font-size: 13px }
   .consent .consent-info .market { margin-left: 0; font-size: 14px }
   .consent .proof > button { font-size: 14px }
-
-}
-.home-tools { display: flex; align-items: center; gap: 7px }
-.home-tools .settings-link svg { width: 17px; height: 17px }
-@media (min-width: 601px) and (max-width: 1100px) {
-  .settings-link span { display: none }
 }
 @media (min-width: 861px) and (max-width: 955px) {
-  .app[data-example=home] .peek span { display: none }
   .app[data-example=home] .peek::after { display: block }
-}
-@media (max-width: 650px) {
-  .app .controls .fullscreen { display: none }
 }
 .quote-next { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; color: var(--body); font-size: 15px }
 .quote-next .plain { min-height: 34px; margin-left: auto; font-size: 14px; color: var(--blue) }
@@ -337,10 +278,7 @@ a.merchant:hover { color: var(--blue); text-decoration-color: currentColor }
 @container view (min-width: 801px) {
   .desk { align-items: stretch }
   .workspace, .trade { display: grid; grid-template-columns: minmax(0, 1fr) }
-  .workspace .surface:has(> .journey:not([hidden])) { grid-template-rows: auto 1fr }
-  .surface > .journey { align-self: start }
   .trade > .task, .trade > .consent { align-content: space-between }
-  .trade > .entry > .request-actions > .action:only-child { width: 100% }
   .support { align-content: stretch }
   .app[data-example=home] .support { grid-template-rows: 1fr }
   .app:not([data-example=home]) .support { grid-template-rows: auto minmax(min-content, 1fr) }

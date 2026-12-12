@@ -5,6 +5,7 @@
   gap: clamp(8px,2svh,20px);
 }
 .gift-navigation { grid-template-columns: minmax(0,1fr) auto; align-items: center }
+.gift-status { font-size: 14px; color: var(--body); text-align: center }
 .gift-navigation .gift-edit { font-size: 15px; color: var(--body); min-height: 40px }
 .gift-edit svg { width: 18px; height: 18px }
 .gift-panel:not([hidden]) { min-width: 0; animation: gift-focus .3s var(--ease) backwards }
