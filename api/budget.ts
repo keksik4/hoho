@@ -23,14 +23,16 @@ export type Usage = {
   inputTokens: number;
   outputTokens: number;
   durationMs: number;
+  webSearches?: number;
 };
 
-export function estimateUSD(usage: Pick<Usage, 'model' | 'inputTokens' | 'outputTokens'>) {
+export function estimateUSD(usage: Pick<Usage, 'model' | 'inputTokens' | 'outputTokens' | 'webSearches'>) {
   const { input, output } = rates[usage.model];
-  return (usage.inputTokens * input + usage.outputTokens * output) / 1_000_000;
+  // The provider bills each hosted search separately from the returned tokens.
+  return (usage.inputTokens * input + usage.outputTokens * output) / 1_000_000 + (usage.webSearches ?? 0) * 0.01;
 }
 
-export type Reserve = (model: Model) => (usage: Usage | undefined) => void;
+export type Reserve = (model: Model, kind?: 'search') => (usage: Usage | undefined) => void;
 
 export function openBudget() {
   const limit = Number(process.env.CLAUDE_BUDGET_USD ?? '2');
@@ -66,9 +68,10 @@ export class Budget {
     };
   }
 
-  reserve: Reserve = model => {
+  reserve: Reserve = (model, kind) => {
     // At most 4,000 UTF-16 code units of input, plus JSON escaping, instructions and schema.
-    const maxUSD = estimateUSD({ model, inputTokens: 32_000, outputTokens: outputLimit });
+    const maxUSD = estimateUSD({ model, inputTokens: kind === 'search' ? 64_000 : 32_000,
+      outputTokens: outputLimit, webSearches: kind === 'search' ? 1 : 0 });
     this.#db.exec('BEGIN IMMEDIATE');
     let id: number | bigint;
     try {
