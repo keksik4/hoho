@@ -1,7 +1,8 @@
 import type { CatalogOffer, Item } from '../shared/shop.ts';
 import { check, money } from './checks.ts';
 import { giftPlanFor, matchGift } from './gifts.ts';
-import type { PriceBook } from './market.ts';
+import { shops, type PriceBook } from './market.ts';
+import { assessItem } from './safety.ts';
 import type { Match } from './search.ts';
 import { simulatedTotal } from '../shared/shipping.ts';
 
@@ -25,12 +26,19 @@ function reviews(offers: CatalogOffer[]) {
 }
 
 // A price check is read-only. Only a separate, signed-in operation can spend or transfer a card.
-export function enrichMatch(match: Match, book: PriceBook, items: Item[], christmas: boolean): Match {
-  const product = match.catalog?.items[0];
+export function enrichMatch(ranking: Match, book: PriceBook, items: Item[], christmas: boolean): Match {
+  const catalog = ranking.catalog;
+  if (!catalog?.items.length) return ranking;
+  const now = new Date();
+  const control = catalog.items.findIndex(p => p.category === 'shoes' ||
+    (p.brand === 'JBL' && /^JBL Tune 730BT\b/i.test(p.title)));
+  const assessed = catalog.items.map((item, i) => assessItem(item, shops, i === control, now, book));
+  const match = { ...ranking, catalog: { ...catalog, items: assessed } };
+  const product = assessed[0];
   const best = product?.offers[0];
   if (!product || !best) return match;
   const cards = items.filter(item => item.kind === 'gift');
-  const limit = match.catalog?.limitGrosz;
+  const limit = catalog.limitGrosz;
   const offers = product.offers.filter(o => !limit || simulatedTotal(o) <= limit);
   const checks = [...match.checks ?? [], check('registry', 'Wariant', product.title, 'pass'), ...reviews(offers),
     check('registry', best.store, best.shippingGrosz === undefined ? 'Dostawa do sprawdzenia' :

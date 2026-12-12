@@ -9,6 +9,7 @@ export const categories = {
   powerbank: 'Powerbank', mouse: 'Mysz komputerowa', keyboard: 'Klawiatura', phone: 'Smartfon',
   smartwatch: 'Smartwatch', tablet: 'Tablet', monitor: 'Monitor', laptop: 'Laptop',
   bike: 'Rower (miejski, górski, szosowy, trekkingowy, gravel, elektryczny lub dla dzieci)',
+  shoes: 'Buty sportowe, obuwie do biegania, treningu i koszykówki, sneakersy',
   pets: 'Akcesorium, przysmak lub zabawka dla psa albo kota', mug: 'Kubek', blanket: 'Koc', boardgame: 'Gra planszowa',
   bottle: 'Termos lub butelka', book: 'Książka',
 } as const;
@@ -24,10 +25,10 @@ export const shops: Readonly<Record<string, string>> = Object.freeze({
   'Empik': 'www.empik.com', 'Kaufland / SuperTechPL': 'www.kaufland.pl',
   'ERLI / Smartovo': 'erli.pl', 'Alsen': 'www.alsen.pl',
   'MediaMarkt / Morele': 'mediamarkt.pl', 'Komputronik': 'www.komputronik.pl',
-  zooplus: 'www.zooplus.pl', Nike: 'www.nike.com',
+  zooplus: 'www.zooplus.pl', Nike: 'www.nike.com', adidas: 'www.adidas.pl',
 });
 export const imageOrigins: readonly string[] = [
-  'https://static.nike.com', 'https://static.komputronik.pl',
+  'https://static.nike.com', 'https://assets.adidas.com', 'https://static.komputronik.pl',
   'https://assets.mmsrg.com', 'https://pl.jbl.com', 'https://images.scentre.pl',
   'https://czytio.pl', 'https://cdn.4f.com.pl', 'https://api-products.sungroup.pl', 'https://media.zooplus.com',
   'https://ecsmedia.pl', 'https://i05.appmifile.com', 'https://files.refurbed.com',

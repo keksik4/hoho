@@ -1,10 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import type { CatalogItem, CatalogOffer, Check } from '../shared/shop.ts';
+import type { CatalogItem, CatalogOffer, Check, Product } from '../shared/shop.ts';
 import { controlText, safetyStatus, type ControlAd, type OfferSafety } from '../shared/safety.ts';
+import { shippingTerms } from '../shared/shipping.ts';
 import { check, money } from './checks.ts';
 import { ClientError } from './contracts.ts';
-import { ratingSchema, reference, type PriceBook } from './market.ts';
+import { publicProduct, ratingSchema, reference, shops, type PriceBook } from './market.ts';
 import { containsPrivateData } from './privacy.ts';
 
 type Shops = Readonly<Record<string, string>>;
@@ -150,4 +151,28 @@ export function assessItem(item: CatalogItem, shops: Shops, showControl = false,
   if (item.suggestion) result.suggestion = item.suggestion;
   if (showControl) result.controlAd = controlAd(result, shops, now);
   return structuredClone(result);
+}
+
+// Rebuild the public quote at both consent boundaries. A PriceBook reading
+// may refresh only the recorded price and date, never the listing identity.
+export function checkedProduct(id: string, prices: PriceBook): Product | undefined {
+  const item = prices.find(id);
+  const product = item && publicProduct(id, prices);
+  if (!item || !product) return;
+  const peers = prices.offers(item);
+  const now = new Date();
+  const deals: Product['deals'] = [];
+  for (const deal of product.deals) {
+    const source = item.offers.find(o => o.url === deal.url);
+    if (!source || !deal.checkedAt || deal.merchant !== source.store) return;
+    const shipping = shippingTerms(source);
+    if (deal.shippingGrosz !== shipping.shippingGrosz || deal.fulfilment !== shipping.fulfilment ||
+        deal.imageUrl !== source.imageUrl || !isDeepStrictEqual(deal.rating, source.rating)) return;
+    const offer = { ...source, priceGrosz: deal.baseGrosz, checkedAt: deal.checkedAt };
+    const safety = offerSafety(offer, peers, shops, now);
+    if (safety.status === 'blocked') return;
+    deals.push({ ...deal, safety });
+  }
+  if (deals.length !== item.offers.length || !deals[0]) return;
+  return { ...product, deals, ...deals[0] };
 }

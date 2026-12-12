@@ -46,16 +46,16 @@ const checkedAt = new Date(Date.parse(byStore('Komputronik').checkedAt) + 60_000
 // Isolate delivery scenarios from merchant updates. The in-memory record is shared by
 // search and checkout so that changing a term affects the next read, just like a refresh.
 function shippingFixture(t: TestContext) {
-  const item = market.find(i => i.category === 'mug')!;
+  const item = product;
   const original = item.offers;
   t.after(() => { item.offers = original; });
   const offer = (store: string, priceGrosz: number, shippingGrosz?: number): CatalogOffer => ({
-    store, priceGrosz, condition: 'new', checkedAt: '2026-01-01', url: 'https://example.invalid/' + store,
+    store, priceGrosz, condition: 'new', checkedAt: '2026-01-01', url: byStore(store).url,
     ...(shippingGrosz !== undefined ? { shippingGrosz } : {}),
   });
-  const unknown = offer('A', 1000);
-  const free = offer('B', 1000, 0);
-  const paid = offer('C', 901, 100);
+  const unknown = offer('RTV EURO AGD', 1000);
+  const free = offer('Komputronik', 1000, 0);
+  const paid = offer('Sony Centre', 901, 100);
   item.offers = [unknown, free, paid];
   return { item, unknown, free, paid };
 }
@@ -63,15 +63,17 @@ function shippingFixture(t: TestContext) {
 test('potwierdzona wysyłka wygrywa remis, płatną rozlicza się przed porównaniem z limitem', async t => {
   const { item, free, unknown, paid } = shippingFixture(t);
   const { buy } = localShop(t);
-  const offers = await find('Kubek', { category: 'mug', stores: ['A', 'B', 'C'], limitGrosz: 1000 });
+  const stores = [unknown.store, free.store, paid.store];
+  const offers = await find('Sony WH-CH720N', { stores, limitGrosz: 1000 });
   assert.deepEqual(offers.items.map(i => i.offers), [[free, unknown, paid]]);
   const quote = await buy(item.id, 1000);
   assert.equal(quote.proposal?.deal?.merchant, free.store);
   assert.equal(quote.proposal?.deal?.fulfilment, 'shipping');
   assert.equal(quote.proposal?.deal?.shippingGrosz, 0);
-  assert.deepEqual(quote.product?.deals.map(d => [d.merchant, d.totalGrosz]), [['B', 1000], ['A', 1000], ['C', 1001]]);
+  assert.deepEqual(quote.product?.deals.map(d => [d.merchant, d.totalGrosz]),
+    [[free.store, 1000], [unknown.store, 1000], [paid.store, 1001]]);
   paid.priceGrosz--;
-  const tie = await find('Kubek', { category: 'mug', stores: ['A', 'B', 'C'] });
+  const tie = await find('Sony WH-CH720N', { stores });
   assert.equal(tie.items[0]?.offers.at(-1)?.store, unknown.store);
   assert.equal((await buy(item.id, 1000)).proposal?.deal?.merchant, tie.items[0]?.offers[0]?.store);
 });
@@ -80,8 +82,8 @@ test('brak kosztu przesyłki pozwala jedynie na symulację ceny produktu bez obi
   const { item, unknown } = shippingFixture(t);
   item.offers = [unknown];
   const { app, actor, buy } = localShop(t);
-  const match = await search(new PriceBook(), { kind: 'search', category: 'mug', terms: [], limitGrosz: 1000 },
-    'Kubek', { kind: 'assist', stores: [unknown.store] });
+  const match = await search(new PriceBook(), { kind: 'search', category: 'headphones', terms: [], limitGrosz: 1000 },
+    'Sony WH-CH720N', { kind: 'assist', stores: [unknown.store] });
   assert.equal(match.catalog?.items[0]?.offers[0]?.shippingGrosz, undefined);
   assert.equal((await buy(item.id, 999)).evidence.reason, 'OVER_BUDGET');
   const quote = await buy(item.id, 1000);
