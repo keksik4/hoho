@@ -4,6 +4,7 @@ import type { Deal, Proposal, Snapshot } from '../../shared/shop.ts'
 import { deliveryUnknown, shippingNotice } from '../../shared/shipping.ts'
 import { duration, names, pln } from './logic.ts'
 import { still } from './glass/controls.tsx'
+import { OfferSafety } from './OfferSafety.tsx'
 import { OfferList } from './OfferList.tsx'
 import { Payment, PaymentSummary } from './Payment.tsx'
 import { giftCredit } from './checkout.ts'
@@ -56,7 +57,8 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
     resolve('confirm', method, chosen?.itemId)
   }
   const price = current?.deals.find(d => d.dealId === deal?.dealId)
-  const changed = deal && price && (deal.totalGrosz !== price.totalGrosz || deal.version !== price.version)
+  const blocked = deal?.safety?.status === 'blocked' || price?.safety?.status === 'blocked'
+  const changed = blocked || (deal && price && (deal.totalGrosz !== price.totalGrosz || deal.version !== price.version))
   const time = new Date(proposal.expiresAt)
 
   useEffect(() => {
@@ -80,6 +82,7 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
         <span className="time"><Clock3 size={15} />do {time.toLocaleTimeString('pl-PL')}</span>
       </div>
       <h2 tabIndex={-1}>{buy ? current?.title : 'Potwierdź przekazanie karty'}</h2>
+      {buy && deal && <OfferSafety safety={price?.safety ?? deal.safety} controlAd={operation.focusItem?.controlAd} />}
       {method && deal
         ? <PaymentSummary method={method} deal={deal} credit={chosen} />
         : <>
@@ -91,8 +94,8 @@ export function Consent({ snapshot, proposal, operation, guided }: ConsentProps)
       {changed && <div role="alert" className="price-change">
         <CircleAlert />
         <div>
-          <strong>Cena się zmieniła</strong>
-          <p>W propozycji {pln(deal.totalGrosz)}. W sklepie {pln(price.totalGrosz)}.</p>
+          <strong>{blocked ? 'Oferta zablokowana' : 'Cena się zmieniła'}</strong>
+          {!blocked && deal && price && <p>W propozycji {pln(deal.totalGrosz)}. W sklepie {pln(price.totalGrosz)}.</p>}
           <p>Potrzebna jest nowa oferta.</p>
         </div>
       </div>}

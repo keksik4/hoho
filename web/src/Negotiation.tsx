@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
-import { Check, CheckCheck, CircleCheck, LockKeyhole, MessageCircle, PenLine, RefreshCw, Send, ShieldAlert, X } from 'lucide-react'
+import { Check, CheckCheck, CircleCheck, LoaderCircle, LockKeyhole, MessageCircle, RefreshCw, Send, ShieldAlert, X } from 'lucide-react'
 import type { Negotiation as Thread, NegotiationAction } from '../../shared/negotiation.ts'
 import type { Product } from '../../shared/shop.ts'
 import { api } from './api.ts'
@@ -36,24 +36,26 @@ function Listing({ thread: n, product }: { thread: Thread; product?: Product }) 
         <div className="neg-name"><h2>{n.title}</h2><strong><span className="sr-only">Cena z ogłoszenia </span>{pln(n.askingGrosz)}</strong></div>
         <p><b>{n.seller}</b> · {n.area} · {formatMoney.format(n.distanceKm)} km</p>
         <p>{n.condition}</p>
+        <dl className="neg-prices">
+          <div><dt>Nowy od</dt><dd>{pln(n.referenceGrosz)}</dd></div>
+          <div><dt>Cel</dt><dd>{pln(n.targetGrosz)}</dd></div>
+          <div><dt><LockKeyhole aria-hidden />Prywatny limit</dt><dd>{pln(n.limitGrosz)}</dd></div>
+        </dl>
       </div>
-      <dl className="neg-prices">
-        <div><dt>Nowy od</dt><dd>{pln(n.referenceGrosz)}</dd></div>
-        <div><dt>Cel negocjacji</dt><dd>{pln(n.targetGrosz)}</dd></div>
-        <div><dt><LockKeyhole aria-hidden />Twój limit</dt><dd>{pln(n.limitGrosz)}</dd></div>
-      </dl>
     </div>
   )
 }
 
 function Messages({ thread: n, waiting }: { thread: Thread; waiting: boolean }) {
+  const avatar = <span className="neg-avatar" aria-hidden>{n.seller.slice(0, 1)}</span>
   return (
-    <div className="neg-log" role="log" aria-label="Rozmowa" aria-live="polite">
+    <div className="neg-log" role="log" aria-label="Rozmowa" aria-live="polite" aria-relevant="additions">
       {n.messages.map((message, index) => {
         const buyer = message.from === 'buyer'
         const excess = message.amountGrosz - n.limitGrosz
         return (
           <div key={index} data-from={message.from}>
+            {!buyer && avatar}
             <div className="neg-bubble">
               <span className="sr-only">{buyer ? 'Ty' : n.seller} </span>
               <span>{message.text}</span>
@@ -65,7 +67,11 @@ function Messages({ thread: n, waiting }: { thread: Thread; waiting: boolean }) 
           </div>
         )
       })}
-      {waiting && <div className="neg-typing">{n.seller} pisze<span aria-hidden><i /><i /><i /></span></div>}
+      {waiting && <div className="neg-typing" key="waiting">
+        {avatar}
+        <span className="neg-dots" aria-hidden><i /><i /><i /></span>
+        <span>{n.seller} pisze…</span>
+      </div>}
     </div>
   )
 }
@@ -145,7 +151,7 @@ export function Negotiation({ product, paused = false, onProgress, onClose }: Pr
     <section className="negotiation" aria-label="Negocjacje" data-stage={thread?.stage} data-paused={paused}>
       <header className="neg-head">
         <strong><MessageCircle aria-hidden />Negocjacje</strong>
-        <span>Symulacja lokalna</span>
+        <span>Symulacja · bez płatności</span>
         <button type="button" onClick={close} disabled={!!thread && !!pending} aria-label="Zamknij negocjacje" title="Zamknij negocjacje">
           <X aria-hidden />
         </button>
@@ -162,20 +168,20 @@ export function Negotiation({ product, paused = false, onProgress, onClose }: Pr
                 <RefreshCw aria-hidden />{thread ? 'Sprawdź rozmowę' : 'Spróbuj ponownie'}
               </button>
             </div>
-          ) : !thread ? <p role="status" className="neg-loading">Przygotowuję propozycję…</p>
+          ) : !thread ? <p role="status" className="neg-loading">
+            <LoaderCircle className="neg-spinner" aria-hidden />Przygotowuję propozycję…
+          </p>
             : draft ? (
-              <div className="neg-draft" key={thread.revision}>
-                <div className="neg-label"><PenLine aria-hidden />Wiadomość do zatwierdzenia
+              <div className="neg-draft" key={thread.revision} data-sending={pending === 'send'}>
+                <div className="neg-label">Do wysłania
                   <span>{thread.messages.length / 2 + 1} z {thread.maxRounds}</span>
                 </div>
                 <p id={draftId} aria-live="polite">{draft.text}</p>
-                <div className="neg-actions">
-                  <small><LockKeyhole aria-hidden /><span>Limit widzisz tylko Ty. <br />Bez zakupu.</span></small>
-                  <button type="button" className="neg-action" aria-describedby={draftId} disabled={!!pending} onClick={offer}>
-                    {pending === 'send' ? 'Wysyłam…' : 'Zaproponuj ' + pln(draft.amountGrosz)}
-                    <Send aria-hidden />
-                  </button>
-                </div>
+                <button type="button" className="neg-action" aria-describedby={draftId} disabled={!!pending} onClick={offer}>
+                  {pending === 'send'
+                    ? <>Wysyłam… <LoaderCircle className="neg-spinner" aria-hidden /></>
+                    : <>Zaproponuj {pln(draft.amountGrosz)} <Send aria-hidden /></>}
+                </button>
               </div>
             ) : thread.stage === 'closed' && (
               <div className="neg-finish">
@@ -183,7 +189,7 @@ export function Negotiation({ product, paused = false, onProgress, onClose }: Pr
                   <strong>{agreed !== undefined
                     ? <><CircleCheck aria-hidden />Uzgodniono {pln(agreed)}</>
                     : 'Zakończono bez porozumienia'}</strong>
-                  <p>Bez zakupu i bez płatności.</p>
+                  <p>Bez zakupu.</p>
                 </div>
                 <button className="neg-action" type="button" onClick={onClose}><Check aria-hidden />Gotowe</button>
               </div>

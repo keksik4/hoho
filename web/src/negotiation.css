@@ -11,7 +11,7 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.neg-head, .neg-head strong, .neg-name, .neg-prices dt, .neg-label, .neg-actions, .neg-actions small,
+.neg-head, .neg-head strong, .neg-name, .neg-prices dt, .neg-label, .neg-loading,
 .neg-finish, .neg-finish strong, .neg-excess, .neg-typing, .neg-retry {
   display: flex;
   align-items: center;
@@ -20,54 +20,52 @@
 .neg-head {
   gap: 12px;
   color: var(--body);
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 5px;
+  padding-bottom: 3px;
 }
 .neg-head strong { font: 720 20px/1.1 var(--display); letter-spacing: -.025em; color: var(--ink) }
 .neg-head strong svg { width: 21px; height: 21px; stroke-width: 2.2; color: var(--neg-green) }
 .neg-head span { font-size: 13px; font-weight: 560 }
 .neg-head button { margin-left: auto; width: 40px; min-height: 40px; border-radius: 50%; flex: none }
 .neg-head button:hover { color: var(--neg-accent); background: color-mix(in srgb, var(--neg-accent) 7%, transparent) }
-.neg-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding-top: 15px }
+.neg-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(18px, 3.5svh, 36px); padding-top: 8px }
 .neg-listing {
   display: grid;
-  grid-template-columns: minmax(95px, 26%) minmax(0, 1fr);
+  grid-template-columns: minmax(112px, 31%) minmax(0, 1fr);
   align-items: center;
   gap: 11px 16px;
 }
 .neg-photo {
-  background: white; border-radius: 17px; padding: 6px; margin: 0;
+  background: white; border-radius: 20px; padding: 6px 6px 9px; margin: 0;
   display: grid; justify-items: center; gap: 2px; min-width: 0;
+  animation: neg-arrive .45s var(--spring) backwards;
 }
-.neg-photo img { width: 100%; height: clamp(60px,10svh,98px); object-fit: contain; transition: transform .42s var(--spring) }
-.neg-photo:hover img { transform: scale(1.05) }
+.neg-photo img { width: 100%; height: clamp(106px,22svh,185px); object-fit: contain; transition: transform .42s var(--spring) }
+.neg-photo:hover img { transform: scale(1.05) rotate(-4deg) }
 .neg-photo figcaption { color: var(--body); text-align: center; font-size: 11px; line-height: 1.15 }
 .neg-photo a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 2px }
 .neg-description:first-child { grid-column: 1 / -1 }
-.neg-description { display: grid; gap: 4px; font-size: 14px; color: var(--body) }
+.neg-description { display: grid; min-width: 0; gap: 6px; font-size: 14px; color: var(--body) }
 .neg-description b { font-weight: 680; color: var(--ink) }
 .neg-name { justify-content: space-between; flex-wrap: wrap; color: var(--ink) }
 .neg-name h2 { font: 720 clamp(23px, 5cqi, 30px)/1.1 var(--display); letter-spacing: -.04em }
 .neg-name strong { font: 680 clamp(19px, 4.1cqi, 25px)/1.2 var(--display); letter-spacing: -.025em; white-space: nowrap }
-.neg-prices {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  padding-block: 10px;
-  background: var(--neg-tint);
-  border-radius: 14px;
-}
-.neg-prices div { text-align: center }
-.neg-prices div + div { border-left: 1px solid color-mix(in srgb, var(--neg-green) 16%, transparent) }
-.neg-prices dt { font-size: 13px; justify-content: center; gap: 4px; color: var(--body) }
-.neg-prices svg, .neg-actions small svg { width: 13px; height: 13px; flex: none }
-.neg-prices dd { margin: 2px 0 0; font-size: 17px; font-weight: 690; line-height: 1.2; color: var(--neg-green) }
-.neg-dialogue { display: grid; min-width: 0; align-content: center; gap: 13px }
-.neg-log { display: grid; gap: 8px }
+.neg-prices { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 0 }
+.neg-prices dt { font-size: 13px; gap: 4px; color: var(--body) }
+.neg-prices svg { width: 13px; height: 13px; flex: none }
+.neg-prices dd { margin: 1px 0 0; font-size: 16px; font-weight: 700; line-height: 1.2; color: var(--neg-green) }
+.app[data-inside=true] .neg-prices div:not(:last-child) { display: none }
+.app[data-inside=true] .neg-prices div:last-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 7px }
+.neg-dialogue { display: grid; min-width: 0; align-content: center; gap: 18px }
+.neg-log { display: grid; gap: 11px }
 .neg-log:empty { display: none }
-.neg-log [data-from] { min-width: 0; display: grid; justify-items: start; gap: 4px }
+.neg-log [data-from] { min-width: 0; display: grid; align-items: start; justify-items: start; gap: 4px 8px }
+.neg-log [data-from=seller] { grid-template-columns: auto minmax(0, 1fr); animation: neg-receive .43s var(--spring) backwards }
 .neg-log [data-from=buyer] { justify-items: end }
+.neg-avatar {
+  display: inline-grid; place-items: center; width: 32px; height: 32px;
+  background: #fae3c2; color: #82421c; border-radius: 50%;
+  font: 720 16px/1 var(--display);
+}
 .neg-bubble {
   display: flex;
   align-items: end;
@@ -77,33 +75,42 @@
   background: #fff;
   border-radius: 18px 18px 18px 4px;
   box-shadow: 0 1px 3px #4422140f;
-  animation: neg-arrive .32s var(--spring) backwards;
 }
-.neg-log [data-from=buyer] .neg-bubble { background: var(--neg-green); color: #fff; border-radius: 18px 18px 4px 18px }
-.neg-bubble svg { width: 16px; height: 16px; color: #b6efca; flex: none }
-.neg-excess { color: #a02136; font-size: 13px; font-weight: 640; gap: 5px; animation: neg-arrive .35s .12s var(--ease) backwards }
-.neg-excess svg, .neg-label svg { width: 16px; height: 16px; flex: none }
-.neg-log .neg-typing { display: flex; padding: 8px 0; color: var(--body); font-size: 14px }
-.neg-typing span { display: flex; gap: 3px; margin: 5px 0 0 2px }
-.neg-typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--neg-green); animation: neg-dot 1.1s ease-in-out infinite }
+.neg-log [data-from=buyer] .neg-bubble {
+  background: var(--neg-green); color: #fff; border-radius: 18px 18px 4px 18px;
+  transform-origin: bottom right; animation: neg-send .43s var(--spring) backwards;
+}
+.neg-bubble svg { width: 16px; height: 16px; color: #b6efca; flex: none; animation: neg-approved .39s .26s var(--spring) backwards }
+.neg-excess { grid-column: 2; color: #a02136; font-size: 13px; font-weight: 640; gap: 5px; animation: neg-arrive .35s .12s var(--ease) backwards }
+.neg-excess svg { width: 16px; height: 16px; flex: none }
+.neg-log .neg-typing { gap: 8px; color: var(--body); font-size: 13px; animation: neg-receive .32s .11s var(--spring) backwards }
+.neg-dots {
+  display: inline-flex; gap: 4px; align-items: center;
+  padding: 0 15px; height: 36px; border-radius: 20px 20px 20px 4px; background: white;
+}
+.neg-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--neg-green); animation: neg-dot 1.08s ease-in-out infinite }
 .neg-typing i:nth-child(2) { animation-delay: .14s }
 .neg-typing i:nth-child(3) { animation-delay: .28s }
 .neg-draft {
   display: grid;
-  gap: 11px;
-  border: 1px solid var(--line);
-  background: #fffefa;
-  border-radius: 19px;
-  box-shadow: 0 8px 24px -16px #38130b30;
-  padding: 16px 18px;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  background: white;
+  border-radius: 21px;
+  box-shadow: 0 8px 24px -16px #38130b22;
+  padding: 17px 18px;
   animation: neg-arrive .45s var(--ease) backwards;
 }
-.neg-label { font-size: 14px; color: var(--neg-green); font-weight: 650 }
-.neg-label span { margin-left: auto; font-size: 13px; font-weight: 540; color: var(--body); white-space: nowrap }
-.neg-draft p { font-size: 17px; line-height: 1.35 }
-.neg-actions, .neg-finish, .neg-retry { justify-content: space-between; flex-wrap: wrap; gap: 12px }
-.neg-actions small { color: var(--body); font-size: 13px; align-items: start; gap: 5px }
-.neg-actions small svg { margin-top: 2px }
+.neg-label { font-size: 13px; color: var(--neg-green); font-weight: 660 }
+.neg-label::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--neg-green);
+  animation: neg-ready 1.45s .2s ease-out 2;
+}
+.neg-label span { font-size: 13px; font-weight: 520; color: var(--body); white-space: nowrap }
+.neg-draft p { font-size: 16px; line-height: 1.35 }
+.neg-draft .neg-action { grid-column: 2; grid-row: 1 / 3 }
+.neg-finish, .neg-retry { justify-content: space-between; flex-wrap: wrap; gap: 12px }
 .neg-action {
   min-height: 44px;
   padding-inline: 16px;
@@ -115,39 +122,47 @@
 }
 .neg-action svg { width: 17px; height: 17px; transition: transform .32s var(--spring) }
 .neg-action:hover:enabled { background: color-mix(in srgb, var(--neg-accent) 86%, #270a12); transform: translateY(-1px) }
-.neg-draft .neg-action:hover:enabled svg { transform: translate(2px, -2px) rotate(5deg) }
-.neg-finish { border-top: 1px solid var(--line); padding-top: 14px; animation: neg-arrive .45s var(--ease) backwards }
+.neg-draft .neg-action:hover:enabled svg { transform: translateX(2px) rotate(5deg) }
+.neg-finish { padding: 13px 15px; background: var(--neg-tint); border-radius: 18px; animation: neg-arrive .45s .14s var(--ease) backwards }
 .neg-finish strong { color: var(--neg-green); font: 720 22px/1.2 var(--display); letter-spacing: -.025em }
 .neg-finish strong svg { width: 22px; height: 22px; animation: neg-approved .65s var(--spring) backwards }
 .neg-finish p { margin-top: 3px; font-size: 14px; color: var(--body) }
 .neg-finish .neg-action { background: var(--neg-green) }
 .neg-retry { color: #a02136 }
-.neg-loading { padding-block: 30px; color: var(--body) }
+.neg-loading { padding-block: 50px; color: var(--body); justify-content: center }
+.neg-spinner { animation: neg-spin .82s linear infinite }
+@keyframes neg-spin { to { transform: rotate(1turn) } }
+@keyframes neg-receive { from { opacity: 0; transform: translateX(-14px) scale(.97) } }
+@keyframes neg-send { from { opacity: 0; transform: translate(-12px,20px) scale(.92) } }
+@keyframes neg-ready { from { box-shadow: 0 0 0 0 #0b97603d } to { box-shadow: 0 0 0 7px #0b976000 } }
 @keyframes neg-arrive { from { opacity: 0; transform: translateY(9px) } }
 @keyframes neg-approved { from { opacity: 0; transform: scale(.4) rotate(-35deg) } }
-@keyframes neg-dot { 0%, 42%, 100% { transform: none } 21% { transform: translateY(-5px) } }
+@keyframes neg-dot { 0%, 56%, 100% { opacity: .38; transform: scale(.9) } 28% { opacity: 1; transform: translateY(-5px) scale(1.1) } }
 @container negotiation (min-width: 730px) {
   .neg-layout { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 5cqi; padding-block: 22px; align-items: center }
   .neg-listing { grid-template-columns: minmax(0, 1fr); gap: 16px }
   .neg-photo img { height: clamp(124px,23svh,264px) }
   .neg-name h2 { font-size: 30px }
   .neg-prices dt { font-size: 12px }
+  .neg-draft { grid-template-columns: minmax(0,1fr); gap: 10px }
+  .neg-draft .neg-action { grid-area: auto; justify-self: end }
 }
-@media (max-height: 735px) {
+@media (max-height: 670px) {
   .neg-head { padding-bottom: 0 }
   .neg-layout { row-gap: 12px; padding-top: 10px }
   .neg-listing { gap: 10px 12px }
   .neg-description { font-size: 13px; gap: 3px }
-  .neg-prices { padding-block: 7px }
+  .neg-photo img { height: max(100px,20svh) }
+  .neg-prices { margin-top: 4px }
   .neg-log { gap: 6px }
   .neg-bubble { padding: 8px 13px; font-size: 14px }
-  .neg-draft { gap: 8px; padding: 12px 15px }
-  .neg-draft p { font-size: 16px }
+  .neg-draft { gap: 5px 12px; padding: 13px 15px }
   .neg-dialogue { gap: 10px }
 }
-@container negotiation (max-width: 440px) {
+@container negotiation (max-width: 460px) {
   .neg-layout { gap: 14px; padding-top: 10px }
-  .neg-listing { gap: 11px 7px; grid-template-columns: minmax(74px, 24%) minmax(0, 1fr) }
+  .neg-listing { gap: 11px 10px; grid-template-columns: minmax(88px, 30%) minmax(0, 1fr) }
+  .neg-photo img { height: clamp(95px, 32cqi, 139px) }
   .neg-description { font-size: 13px; gap: 3px }
   .neg-name { gap: 3px }
   .neg-prices dt { font-size: 12px }
@@ -155,15 +170,14 @@
   .neg-head { gap: 8px }
   .neg-head strong { font-size: 18px }
   .neg-head span { font-size: 12px }
-  .neg-draft { gap: 9px; padding: 13px }
-  .neg-actions, .neg-finish { align-items: stretch; flex-direction: column; gap: 8px }
-  .neg-actions small br { display: none }
-  .neg-actions small { font-size: 12px }
+  .neg-draft { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 13px }
+  .neg-draft .neg-action { grid-area: auto }
+  .neg-finish { align-items: stretch; flex-direction: column; gap: 8px }
   .neg-action { width: 100% }
   .neg-bubble { font-size: 14px; padding: 9px 13px; max-width: 94% }
 }
 @container negotiation (max-width: 320px) {
-  .neg-head strong svg, .neg-label svg { display: none }
+  .neg-head strong svg { display: none }
   .neg-name h2 { font-size: 21px }
   .neg-name strong { font-size: 17px }
   .neg-label { font-size: 13px }
@@ -171,7 +185,7 @@
 @media (max-width: 600px) {
   .app[data-inside=true] .bench:has(.negotiation) > .user-view { order: -1 }
 }
-.negotiation[data-paused=true] * { animation: none; transition: none }
+.negotiation[data-paused=true] *, .negotiation[data-paused=true] *::before { animation: none !important; transition: none !important }
 @media (prefers-reduced-motion: reduce) {
-  .negotiation * { animation: none !important; transition: none !important }
+  .negotiation *, .negotiation *::before { animation: none !important; transition: none !important }
 }

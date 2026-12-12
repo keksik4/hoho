@@ -59,7 +59,7 @@
   align-items: center;
   column-gap: 9px;
   padding: 9px;
-  height: clamp(126px, 51cqi, 144px);
+  height: clamp(132px, 51cqi, 141px);
 }
 .sp-photo {
   width: 100%;
@@ -125,13 +125,21 @@
 .sp-details dl { margin: 0; display: grid; gap: 2px }
 .sp-details dl div { display: flex; justify-content: space-between; gap: 4px }
 .sp-details dd { margin: 0; font-weight: 680 }
-.sp-details dt, .sp-details p, .sp-rating > span, .sp-reviews > span, .sp-missing { color: var(--body) }
-.sp-details p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.sp-details dt, .sp-details p, .sp-rating span, .sp-missing { color: var(--body) }
+.sp-details p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 .sp-rating { display: grid; gap: 1px }
 .sp-rating strong { font-size: 14px; font-weight: 710 }
+.sp-rating strong span { font-size: 12px; font-weight: 540 }
 .sp-rating svg { width: 15px; height: 15px; color: #a76a12; fill: #ffc551 }
-.sp-reviews { overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; scrollbar-color: var(--line) transparent }
-.sp-reviews p { margin: 4px 0; border-left: 2px solid #309075; padding-left: 6px }
+.sp-reviews {
+  position: relative;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line) transparent;
+}
+.sp-reviews p { line-height: 1.24; border-left: 2px solid #309075; padding-left: 6px }
+.sp-reviews p + p { margin-top: 5px }
 .sp-reviews p.sp-con { border-color: #dd9820 }
 .sp-pages { display: grid; grid-template-columns: 29% 40% 31%; border-top: 1px solid var(--line) }
 .sp-pages button {
@@ -173,7 +181,7 @@
     transform-origin: 3px 3px;
     animation: sp-visit var(--sp-duration) cubic-bezier(.36,.03,.24,1) both;
   }
-  .store-preview-cursor svg { width: 100%; height: 100%; fill: var(--sp-accent); color: white; stroke-width: 1.9; filter: drop-shadow(0 1px 2px #15162575) }
+  .store-preview-cursor svg { display: block; width: 100%; height: 100%; fill: var(--sp-accent); color: white; stroke-width: 1.9; filter: drop-shadow(0 1px 2px #15162575) }
   .store-preview-cursor i {
     position: absolute;
     top: -12px;
