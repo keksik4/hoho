@@ -1,20 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { budget, matches } from '../src/logic.ts'
+import type { Deal, Proposal, Snapshot } from '../../shared/shop.ts'
+import { budget, duration, matches, pln } from '../src/logic.ts'
 import { isDialogue, caption } from '../src/dialogue.ts'
-import { api } from '../src/api.ts'
 
-const offer = { id: 'verified', priceGrosz: 34900, ticketId: 'T200', seller: 'leo', version: 1, text: 'Test' } as const
-const snapshot = {
-  wallet: { user: 'max' as const, balanceGrosz: 60000, tickets: [{ id: 'T100', event: 'Fest', sector: 'B', version: 1 }] },
-  offers: [offer], events: [],
-}
-const buy = { kind: 'buy' as const, offerId: 'verified', limitGrosz: 40000 }
-const proposal = { id: 'id-1', intent: buy, summary: 'Test', expiresAt: '2026-12-12T10:00:00Z',
-  ticketId: 'T200', version: 1, priceGrosz: 34900 }
+const standard = {
+  dealId: 'headphones-1', merchant: 'Fala', baseGrosz: 32_900, shippingGrosz: 2_000,
+  totalGrosz: 34_900, deliveryDays: 2, version: 1,
+} satisfies Deal
+const express = {
+  dealId: 'headphones-3', merchant: 'Metro', baseGrosz: 38_900, shippingGrosz: 0,
+  totalGrosz: 38_900, deliveryDays: 1, version: 3,
+} satisfies Deal
+const product = { id: 'headphones', title: 'Słuchawki bezprzewodowe', ...standard, deals: [standard, express] }
+const card = { id: 'G200', kind: 'gift', title: 'Karta podarunkowa', valueGrosz: 20_000, version: 1 } as const
+const wallet = { user: 'max', balanceGrosz: 60_000, items: [card] } satisfies Snapshot['wallet']
+const snapshot = { wallet, products: [product], offers: [], events: [] } satisfies Snapshot
+const buy = { kind: 'buy', productId: product.id, limitGrosz: 40_000 } as const
+const transfer = { kind: 'transfer', itemId: card.id, recipient: 'ola' } as const
+const assist = { kind: 'assist' } as const
+const terms = { id: 'id-1', summary: 'Test', expiresAt: '2026-12-12T10:00:00Z', version: 1 }
+const purchase = { ...terms, intent: buy, priceGrosz: standard.totalGrosz, deal: standard } satisfies Proposal
+const gift = { ...terms, intent: transfer } satisfies Proposal
 
 test('budget is parsed as grosz without floating point rounding or accepting partial amounts', () => {
-  for (const [s, n] of [['0,01', 1], ['400',40000], ['41.09',4109], [' 40,7 ',4070], ['100000.00',10000000]] as const) {
+  for (const [s, n] of [['0,01', 1], ['400', 40_000], ['41.09', 4109], [' 40,7 ', 4070], ['100000.00', 10_000_000]] as const) {
     assert.equal(budget(s), n)
   }
   for (const s of ['0', '1e3', '-8', '1.291', '100000.01', '40 zł', '', '40.', '0,00', 'Infinity']) {
@@ -22,54 +32,104 @@ test('budget is parsed as grosz without floating point rounding or accepting par
   }
 })
 
-test('a change in current total, version, offer or budget prevents presenting stale consent', () => {
-  assert(matches(proposal, buy, snapshot))
-  for (const update of [{ priceGrosz: 34899 }, { ticketId: 'T100' }, { version: 2 }, { version: undefined }]) {
-    assert(!matches({ ...proposal, ...update }, buy, snapshot))
+test('Polish prices preserve grosz and delivery times distinguish one day from several', () => {
+  assert.equal(pln(0), '0 zł')
+  assert.equal(pln(34_905), '349,05 zł')
+  assert.equal(duration(1), '1 dzień')
+  assert.equal(duration(2), '2 dni')
+})
+
+test('a change in product, total, version or budget prevents presenting stale consent', () => {
+  assert(matches(purchase, buy, snapshot))
+  assert(!matches({ ...purchase, priceGrosz: 34_899 }, buy, snapshot))
+  assert(!matches({ ...purchase, version: 2 }, buy, snapshot))
+  assert(!matches({ ...terms, intent: buy }, buy, snapshot))
+  assert(!matches(purchase, { ...buy, productId: 'speaker' }, snapshot))
+  assert(!matches(purchase, { ...buy, limitGrosz: 35_000 }, snapshot))
+  assert(!matches(purchase, buy, { ...snapshot, products: [] }))
+})
+
+test('consent binds the exact merchant, shipping terms and deal, even below the limit', () => {
+  for (const change of [
+    { merchant: 'Piksel' }, { dealId: 'other' }, { deliveryDays: 4 }, { version: 2 },
+    { baseGrosz: 31_900, shippingGrosz: 3_000 }, { baseGrosz: 36_900, totalGrosz: 38_900 },
+  ]) {
+    const updated = { ...standard, ...change }
+    const market = { ...snapshot, products: [{ ...product, ...updated, deals: [updated, express] }] }
+    assert(!matches(purchase, buy, market))
+    assert(!matches({ ...purchase, deal: updated }, buy, snapshot))
   }
-  assert(!matches(proposal, { ...buy, offerId: 'other' }, snapshot))
-  assert(!matches(proposal, { ...buy, limitGrosz: 35000 }, snapshot))
-  assert(!matches(proposal, buy, { ...snapshot, offers: [] }))
 })
 
-test('transfer proposal must reference a visible version and the selected recipient', () => {
-  const intent = { kind: 'transfer' as const, ticketId: 'T100', recipient: 'ola' as const }
-  const transfer = { ...proposal, intent, ticketId: 'T100' }
-  assert(matches(transfer, intent, snapshot))
-  assert(!matches(transfer, { ...intent, recipient: 'max' }, snapshot))
-  assert(!matches({ ...transfer, version: 4 }, intent, snapshot))
-  assert(!matches(transfer, intent, { ...snapshot, wallet: { ...snapshot.wallet, tickets: [] } }))
+test('shipping counts against the limit, including the last grosz', () => {
+  const exact = { ...buy, limitGrosz: 34_900 }
+  const below = { ...buy, limitGrosz: 34_899 }
+  assert(matches({ ...purchase, intent: exact }, exact, snapshot))
+  assert(!matches({ ...purchase, intent: below }, below, snapshot))
 })
 
-test('confirm and cancel send only the server proposal ID and never retry a failed write', async t => {
-  const fetcher = t.mock.method(globalThis, 'fetch', async () => { throw new Error('test') })
-  for (const action of ['cancel', 'confirm'] as const) {
-    await assert.rejects(api[action]('id-1'))
-    const [url, init] = fetcher.mock.calls.at(-1).arguments
-    assert.equal(url, '/api/' + action)
-    assert.deepEqual(JSON.parse(init.body), { proposalId: 'id-1' })
-  }
-  assert.equal(fetcher.mock.calls.length, 2)
+test('a one-day deadline requires the express deal even when two-day delivery costs less', () => {
+  const tomorrow = { ...buy, maxDeliveryDays: 1 }
+  const fast = { ...terms, intent: tomorrow, deal: express, version: express.version, priceGrosz: express.totalGrosz }
+  assert(matches(fast, tomorrow, snapshot))
+  assert(!matches({ ...purchase, intent: tomorrow }, tomorrow, snapshot))
+  assert(!matches(fast, buy, snapshot))
+  assert(!matches(fast, { ...buy, maxDeliveryDays: 2 }, snapshot))
+  assert(!matches(purchase, tomorrow, snapshot))
 })
 
-const line = {
+test('transfer needs the selected recipient and the active version of a gift in this wallet', () => {
+  assert(matches(gift, transfer, snapshot))
+  assert(!matches(gift, { ...transfer, recipient: 'max' }, snapshot))
+  assert(!matches(gift, { ...transfer, itemId: 'G050' }, snapshot))
+  assert(!matches({ ...gift, version: 2 }, transfer, snapshot))
+  assert(!matches(gift, transfer, { ...snapshot, wallet: { ...wallet, items: [] } }))
+  assert(!matches(gift, transfer, { ...snapshot, wallet: { ...wallet, items: [{ ...card, kind: 'order' }] } }))
+})
+
+test('free-form requests still need valid shop terms, a current gift and a distinct recipient', () => {
+  assert(matches(purchase, assist, snapshot))
+  assert(matches(gift, assist, snapshot))
+  assert(!matches({ ...purchase, intent: { ...buy, limitGrosz: 30_000 } }, assist, snapshot))
+  assert(!matches({ ...purchase, intent: { ...buy, maxDeliveryDays: 1 } }, assist, snapshot))
+  assert(!matches({ ...purchase, intent: { ...buy, productId: 'missing' } }, assist, snapshot))
+  assert(!matches({ ...gift, intent: { ...transfer, recipient: 'leo' } }, assist, snapshot))
+  assert(!matches(gift, assist, { ...snapshot, wallet: { ...wallet, user: 'ola' } }))
+  assert(!matches({ ...gift, version: 2 }, assist, snapshot))
+})
+
+test('a guided operation cannot silently become another type of request', () => {
+  const verify = { kind: 'verify', offerId: 'verified', text: 'Oferta' } as const
+  assert(!matches(purchase, transfer, snapshot))
+  assert(!matches(gift, buy, snapshot))
+  assert(!matches(purchase, verify, snapshot))
+  assert(!matches(gift, verify, snapshot))
+})
+
+const fullLine = {
   id: 'fan-1', speaker: 'fan' as const, de: 'Hallo!', pl: 'Hej!', audio: '/dialogue/line.mp3', durationMs: 2000,
+}
+const line = {
+  ...fullLine,
   cues: [{ atMs: 0, de: 'A', pl: 'a' }, { atMs: 1000, de: 'B', pl: 'b' }],
 }
 
 test('caption changes on the exact cue, tracks rewinds and falls back to full line', () => {
-  assert(isDialogue({ lines: [line] }))
+  assert(isDialogue({ lines: [line, { ...fullLine, id: 'guide-1', speaker: 'guide' }] }))
   assert.equal(caption(line, 999).de, 'A')
   assert.equal(caption(line, 1000).de, 'B')
   assert.equal(caption(line, 1300).pl, 'b')
   assert.equal(caption(line, 0).pl, 'a')
-  assert.equal(caption({ ...line, cues: undefined }, 1000).de, 'Hallo!')
+  assert.equal(caption(fullLine, 1000).de, 'Hallo!')
 })
 
 test('invalid subtitles and non-local tracks are rejected', () => {
+  assert(!isDialogue(null))
   assert(!isDialogue({ lines: [] }))
+  const cue = { atMs: 200, de: 'Hallo!', pl: 'Hej!' }
   for (const change of [{ audio: 'https://example.com/song.mp3' }, { audio: '/dialogue/../x.mp3' }, { pl: '' },
-    { cues: [...line.cues].reverse() }, { durationMs: 1000 }, { speaker: 'other' }]) {
+    { cues: [...line.cues].reverse() }, { durationMs: 1000 }, { speaker: 'other' }, { durationMs: -1 },
+    { cues: [cue, cue] }, { cues: [{ ...cue, de: '  ' }] }, { cues: 'text' }]) {
     assert(!isDialogue({ lines: [{ ...line, ...change }] }))
   }
 })

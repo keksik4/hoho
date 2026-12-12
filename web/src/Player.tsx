@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Captions, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react'
-import type { DialogueLine } from '../../shared/contract.ts'
+import type { DialogueLine } from '../../shared/shop.ts'
 import { caption, isDialogue } from './dialogue.ts'
 import { Modal } from './ui.tsx'
 import './player.css'

@@ -1,48 +1,12 @@
-import type { Decision } from '../../../shared/contract.ts'
-import type { Phase } from '../useOperation.ts'
-import { Fan, Guide } from './People.tsx'
+import { Cloud, Sun } from './Sky.tsx'
+import { Skyline, Tree } from './Festival.tsx'
+import { Fan } from './People.tsx'
+import { ObjectArt } from './Objects.tsx'
 
 const cream = '#fff9e8'
 const ink = '#12264a'
 const gold = '#ffdb46'
 const coral = '#ff7054'
-const n = (count: number) => Array.from({length:count}, (_,i)=>i)
-
-export function Kiosk({ phase, decision }: { phase?: Phase; decision?: Decision }) {
-  return (
-    <g transform="translate(544 703)" strokeWidth="5">
-      <ellipse cx="9" cy="0" rx="222" ry="15" stroke="none" fill="#22294a" opacity=".23"/>
-      <path d="M-148-286H150V-11H-148Z" fill="#e05245" />
-      <path d="M-129-264H130V-103H-129Z" fill="#39356d" />
-      <path d="M-125-209q83-6 101-64H-125ZM125-209q-83-6-101-64h101Z" stroke="none" fill="#242351" />
-      <path d="M-145-268v131h16v-131M131-268v131h16v-131" fill={cream} strokeWidth="3" />
-      <path d="M-113-300v-32q0-30 30-30H83q30 0 30 30v32Z" fill={gold}/>
-      <path d="M-99-303v-25q0-20 20-20H78q20 0 20 20v25" fill="#ffefac" stroke="none"/>
-      <text className="booth-type" y="-315" textAnchor="middle" fill={ink} stroke="none">KASA</text>
-      {[-91,91].map(x=><circle key={x} cx={x} cy="-332" r="7" strokeWidth="3" fill={cream}/>)}
-      <path d="M-151-306H151L175-269H-175Z" fill={coral} />
-      {n(9).map(i => (
-        <path key={i} d={`M${-151+i*33.56}-306h33.56L${-175+(i+1)*38.89}-269v11a19.445 19.445 0 0 1-38.89 0v-11Z`}
-          fill={i%2 === 0 ? coral : cream} strokeWidth="3.8" />
-      ))}
-      <path d="M-172-269h344" strokeWidth="3.6" />
-      <g transform="translate(0 -147)">
-        <Guide phase={phase} decision={decision} />
-      </g>
-      <rect x="-155" y="-121" width="310" height="103" rx="5" fill={coral}/>
-      {n(14).map(i => <path key={i} d={`M${-137+i*21}-107v87`} stroke="#d44f42" strokeWidth="3" />)}
-      <rect x="-164" y="-133" width="328" height="21" rx="6" fill={cream}/>
-      <path d="M-149-125H149" stroke="#fff" strokeWidth="5"/>
-      <rect x="-164" y="-23" width="328" height="21" rx="5" fill="#464b86" />
-      <g transform="translate(0 -69)">
-        <path d="M-54-28Q-79-11-54 1V23Q-54 29-46 29H46Q54 29 54 23V1Q79-11 54-28Z" fill={gold}/>
-        <path d="M-36 0h9l5-12 8 24 8-34 9 44 8-33 9 20 7-14 3 5h8" strokeWidth="5" fill="none" />
-      </g>
-      <path d="M-86-143q6-19 18-11 11-7 19 6l4 14h-46Z" fill={cream} strokeWidth="4"/>
-      <path d="M-70-144v10m11-12v10" strokeWidth="3" />
-    </g>
-  )
-}
 
 export function Tram() {
   return (
@@ -73,7 +37,7 @@ export function Tram() {
         <path d="M196-106h43l-40 38" fill="#a9c5e1" opacity=".66" stroke="none" />
         <path d="M186-44H280L271-31H187Z" fill={cream} />
         <rect x="-20" y="-134" width="127" height="20" rx="5" fill={ink} strokeWidth="2" />
-        <text x="43" y="-119" fill={gold} fontSize="13" textAnchor="middle" fontWeight="900" stroke="none">01 FESTIWAL</text>
+        <text x="43" y="-119" fill={gold} fontSize="13" textAnchor="middle" fontWeight="900" stroke="none">01 SUMMER</text>
         <circle cx="248" cy="-38" r="8" fill={gold}/>
         <circle cx="-262" cy="-38" r="8" fill={coral}/>
       </g>
@@ -81,39 +45,109 @@ export function Tram() {
   )
 }
 
-export function StopSign() {
+function Shrub() {
   return (
-    <g transform="translate(-315 0)">
-      <rect x="-5" y="-302" width="10" height="302" rx="5" fill="#637dae"/>
-      <path d="M-17 0v-27q18-17 34 0V0Z" fill="#647eae"/>
-      <rect x="-48" y="-323" width="96" height="94" rx="17" fill="#fffdf3" />
-      <rect x="-26" y="-304" width="52" height="47" rx="9" fill="#3c74f5" />
-      <rect x="-18" y="-295" width="36" height="18" rx="2" fill={cream} strokeWidth="3"/>
-      <path d="M0-305v-8m-8 0H8M-10-256l-12 14m32-14 12 14m-36-5h28"/>
-      <circle cx="-13" cy="-267" r="4" fill={gold} stroke="none"/><circle cx="13" cy="-267" r="4" fill={gold} stroke="none"/>
-      <path d="M-51-217H42L68-196L42-174H-51Z" fill={gold}/>
-      <text fill={ink} className="sign-type" stroke="none" x="0" y="-189" textAnchor="middle">PARK</text>
+    <g strokeWidth="5">
+      <path d="M-200 122V-88Q-196-149-125-142Q-75-220-2-180Q39-163 34-115Q125-114 117-35Q194-51 199 31L220 122Z" fill="#4ab891" />
+      <path d="M-200 123V-33Q-156-105-87-73Q-51-132 5-94Q44-64 31-31Q84-45 125 23Q190 3 229 108Z" fill="#93d777"/>
+      <path d="M-96-5q16-10 48-3M-34-69q12-19 35 1M-22-167q17-1 24 11M73-77q6 0 11 8" stroke="#d4f1a6" strokeWidth="9" fill="none"/>
+      {[[-3,-39],[56,20],[-90,-112],[76,-13]].map(([a,b],i) =>
+        <g key={i} transform={`translate(${a} ${b}) rotate(${i*35})`} strokeWidth="2.8">
+          <path d="M0-6q10-19 17-7 6 8-8 12 22 3 11 14-7 5-15-6-4 18-14 11-7-6 2-14-19 3-14-8 2-9 13-4-7-17 4-16 7 0 4 18" fill={i%2?'#ff8b89':cream}/>
+          <circle r="7" fill={gold}/>
+        </g>)}
     </g>
   )
 }
 
-export function Meeting() {
+export function Foliage() {
   return (
-    <g transform="translate(1480 705)" strokeWidth="4.3">
-      <StopSign />
-      <g transform="translate(281 -2)">
-        <rect x="-109" y="-89" width="238" height="46" rx="9" fill={coral} />
-        <path d="M-108-66h233M-96-48v47M111-48v47" strokeWidth="6"/>
-        <rect x="-114" y="-50" width="248" height="16" rx="5" fill={gold} />
-      </g>
-      <g transform="translate(-142 0) scale(1.18)"><Fan /></g>
-      <g transform="translate(127 0) scale(-1.18 1.18)"><Fan ola /></g>
-      <g transform="translate(0 -93) scale(.88)">
-      <g className="trade-mark">
-        <path d="M-55-270h110l-24-25m24 25-24 25M55-217H-55l24-25m-24 25 24 25" strokeWidth="13" stroke={cream} fill="none"/>
-        <path d="M-55-270h110l-24-25m24 25-24 25M55-217H-55l24-25m-24 25 24 25" strokeWidth="6" fill="none"/>
-      </g>
-      </g>
+    <g className="foreground">
+      <g transform="translate(-8 601) scale(.52)"><Shrub /></g>
+      <g transform="translate(946 610) scale(-.65 .65)"><Shrub /></g>
     </g>
+  )
+}
+
+export function Walkway({ night = false }: { night?: boolean }) {
+  return (
+    <g stroke={night ? '#644575' : '#c98762'} strokeWidth="3">
+      <path d="M-30 409H960V630H-30Z" fill={night ? '#ac81c9' : '#ffcc98'} />
+      <path d="M-30 410H960V426H-30Z" fill={night ? '#f3bbcc' : cream} />
+      <path d="M-30 474H960M-30 543H960" opacity=".55" />
+      {Array.from({ length: 10 }, (_, i) => <path key={i} d={`M${i * 110 - 34} 425l${(i - 4.5) * 21} 188`} opacity=".55" />)}
+      <path d="M38 451h23m82-3h9m244 106h59m24 0h19m342-48h76" stroke={cream} strokeWidth="8" opacity=".63" />
+    </g>
+  )
+}
+
+function Bench() {
+  return (
+    <g transform="translate(465 476)">
+      <ellipse cx="0" cy="3" rx="191" ry="15" stroke="none" fill="#22294a" opacity=".23"/>
+      {[-1, 1].map(side => <g key={side} transform={`scale(${side} 1)`} fill="#525792">
+        <rect x="121" y="-141" width="17" height="141" rx="5" />
+        <path d="M128-44H145L156 0H142Z" />
+      </g>)}
+      <rect x="-174" y="-131" width="348" height="32" rx="7" fill="#fb725f" />
+      <rect x="-174" y="-95" width="348" height="32" rx="7" fill="#fb725f" />
+      <path d="M-164-53H164L184-37H-184Z" fill="#ffe2a8" />
+      <rect x="-184" y="-38" width="368" height="16" rx="5" fill="#ff9850" />
+      <path d="M-164-118h26m47 0H76M86-82h63" stroke="#ffaf7c" strokeWidth="7" />
+    </g>
+  )
+}
+
+function Plane() {
+  return (
+    <g strokeWidth="3.6">
+      <path d="M-38-15 45-6 -25 28 -12 7Z" fill={cream} />
+      <path d="M-12 7 45-6 -10-3 -38-15" fill="#a2c2ff" />
+      <path d="M-10-3 -13 14 2 6" fill="#6c8fe1" />
+    </g>
+  )
+}
+
+type MeetingProps = { sent: boolean; reverse: boolean; play: number }
+
+export function Meeting({ sent, reverse, play }: MeetingProps) {
+  return (
+    <>
+      <g className="distance">
+        <g transform="translate(753 101) rotate(7) scale(.86)"><Sun /></g>
+        <g className="clouds">
+          <Cloud x={104} y={121} scale={1.28} /><Cloud x={902} y={161} scale={1.16} />
+        </g>
+        <g transform="translate(0 83)" opacity=".74"><Skyline /></g>
+        <path d="M-60 271Q185 251 395 310Q715 226 972 262V428H-60Z" fill="#64c29e" />
+        <path d="M-60 317Q77 261 489 349Q766 267 975 336V436H-60Z" fill="#bbe279" />
+        <Tree x={35} y={409} scale={2.2} />
+        <Tree x={863} y={413} scale={1.99} color="#ffad6e" />
+        <Tree x={95} y={418} scale={1.38} color="#ffac68" />
+        <Tree x={933} y={415} scale={2.57} />
+      </g>
+      <Walkway />
+      <Bench />
+      <g transform={reverse ? 'translate(930 0) scale(-1 1)' : undefined}>
+        <path d="M313 281C332 103 588 103 617 281" strokeWidth="8" strokeDasharray="4 20"
+          stroke={ink} fill="none" className="transfer-route" />
+        <path d="M586 261l31 20 13-34" strokeWidth="9" fill="none"/>
+        <g transform="translate(465 35)" key={play}>
+          <g className="paper-plane"><Plane /></g>
+        </g>
+      </g>
+      <g transform="translate(194 525) scale(1.3)"><g className="arrive-fan"><Fan phone /></g></g>
+      <g transform="translate(736 525) scale(-1.3 1.3)"><g className="arrive-fan"><Fan ola phone /></g></g>
+      <g transform="translate(465 145)">
+        <g className="gift-flight" data-delivered={sent} data-reverse={reverse}>
+          <g key={play} className="gift-pop">
+            <svg x="-112" y="-102" width="224" height="205" overflow="visible">
+              <ObjectArt type="transfer" />
+            </svg>
+          </g>
+        </g>
+      </g>
+      <Foliage />
+    </>
   )
 }

@@ -38,42 +38,6 @@ export function Sparkle({ x, y, size = 1, color = cream }: {x: number; y: number
   )
 }
 
-export function Poster() {
-  return (
-    <g className="poster">
-      <g transform="translate(460 183) rotate(-8) skewX(-7)">
-        <path d="M-213-60l-29-44 14 2 4-24 34 48m373 129 44 12-15 17 10 19-44-22" strokeWidth="5" fill="#ff784f" />
-        <path d="M206-76l59-28-28 33 31-4-60 54 18-34-34 8ZM-215 46l-32 48 32-13-8 38 60-68-42 13 29-34Z" fill={gold} strokeWidth="5" />
-        <g className="lettering" textAnchor="middle" strokeLinejoin="round">
-          <text y="11" x="2" className="side" textLength="440" lengthAdjust="spacingAndGlyphs">ENCORE</text>
-          <text y="-3" className="title-front" fill={cream} textLength="440" lengthAdjust="spacingAndGlyphs">ENCORE</text>
-          <text y="103" x="3" className="side" textLength="392" lengthAdjust="spacingAndGlyphs">GUARD</text>
-          <text y="89" className="title-front" fill={gold} textLength="392" lengthAdjust="spacingAndGlyphs">GUARD</text>
-        </g>
-        <path d="M-141 117Q-17 101 150 113Q60 111-100 132Z" fill="#ff694b" strokeWidth="4"/>
-      </g>
-      <Sparkle x={281} y={87} size={.81} color={gold} />
-      <Sparkle x={684} y={234} size={.8} />
-      <Sparkle x={717} y={217} size={.47} color={gold} />
-      <g transform="translate(727 133) rotate(13)" fill="#ff754e" strokeWidth="4">
-        <path d="M0 50V0L50-14V33C50 54 16 53 24 33Q28 24 41 25V3L9 12V48Q8 62-8 62Q-24 59-15 47Q-8 41 0 43Z"/>
-      </g>
-    </g>
-  )
-}
-
-export function Balloon() {
-  return (
-    <g className="balloon" strokeWidth="4">
-      <path d="M-17 37l10 23H8l8-23" fill="none" />
-      <path d="M-19 38Q-61-20-34-49Q0-84 34-49Q61-20 19 38Z" fill="#ff704f"/>
-      <path d="M-10 38Q-42-34-2-64Q37-34 10 38Z" fill="#fff7cc"/>
-      <path d="M-14 54h28l-3 17h-22Z" fill="#ed9042"/>
-      <path d="M-20 36h40v8h-40Z" fill="#4879f6"/>
-    </g>
-  )
-}
-
 export function Lights() {
   return (
     <g strokeWidth="3.5">

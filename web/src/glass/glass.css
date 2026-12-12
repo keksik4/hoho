@@ -8,7 +8,7 @@
 
 .journey {
   display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-template-columns: repeat(var(--count),minmax(0,1fr));
   border-radius: 100px;
   padding: 5px;
   isolation: isolate;
@@ -33,7 +33,7 @@
   position: absolute;
   top: 5px;
   left: 5px;
-  width: calc((100% - 10px) / 3);
+  width: calc((100% - 10px) / var(--count));
   height: calc(100% - 10px);
   border-radius: inherit;
   background: linear-gradient(155deg,#345ffc,#173cc6 90%);
