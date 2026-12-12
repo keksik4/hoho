@@ -9,6 +9,7 @@ import type { GiftPlan, Item, Receipt, Snapshot } from '../../shared/shop.ts'
 import { giftExamples, type WalletAction } from '../../shared/wallet.ts'
 import { changeWallet } from '../../shared/wallet-client.ts'
 import { names, pln } from './logic.ts'
+import { walletTitle } from './Wallet.tsx'
 import { CouponBook, WalletTabs } from './CouponBook.tsx'
 import { campaigns as couponCampaigns } from '../../shared/coupons.ts'
 import './wallet-panel.css'
@@ -100,7 +101,7 @@ function Present({ plan }: { plan: GiftPlan }) {
         </div>
       </div>
       <dl className="wp-breakdown wp-when">
-        <div><dt><CalendarDays size={16} aria-hidden />{t('Spotkanie', 'Meetup')}</dt>
+        <div><dt><CalendarDays size={16} aria-hidden />{t('Termin spotkania', 'Meeting date')}</dt>
           <dd><time dateTime={giftDate}>{shortDate.format(new Date(giftDate))}</time></dd></div>
         <div><dt><Gift size={16} aria-hidden />{t('Promocja testowa', 'Simulated deal')}</dt>
           <dd><time dateTime={promotionDate}>{shortDate.format(new Date(promotionDate))}</time></dd></div>
@@ -176,14 +177,14 @@ function historyRows({ wallet, receipts = [], walletHistory = [] }: Snapshot) {
   for (const receipt of receipts) {
     paid.add(receipt.orderId)
     rows.push({
-      id: receipt.orderId, kind: 'order', title: serverText(receipt.title), amount: receipt.totalGrosz,
+      id: receipt.orderId, kind: 'order', title: walletTitle(receipt), amount: receipt.totalGrosz,
       time: receipt.paidAt, detail: receipt.merchant + ' · ' + receipt.orderId, receipt,
     })
   }
   // An older order may have no receipt. Do not infer its time or method.
   for (const item of wallet.items) {
     if (item.kind === 'order' && !paid.has(item.id)) {
-      rows.push({ id: item.id, kind: 'order', title: serverText(item.title), amount: item.valueGrosz, detail: t('Zamówienie ', 'Order ') + item.id })
+      rows.push({ id: item.id, kind: 'order', title: walletTitle(item), amount: item.valueGrosz, detail: t('Zamówienie ', 'Order ') + item.id })
     }
   }
   return rows.sort((a, b) => (Date.parse(b.time ?? '') || 0) - (Date.parse(a.time ?? '') || 0))
@@ -283,7 +284,15 @@ function WalletView({ snapshot, close, update, focusOrderId }: Props) {
   const present = selected && ideaFor(selected, wallet.user)
   const stage = screen === 'present' && !present ? 'home' : screen
   const [value, setValue] = useState('')
-  const [error, setError] = useState('')
+  const errors = {
+    discount: t('Ten kod rabatowy działa automatycznie. Tu wpisz kod karty podarunkowej.', 'This discount code applies automatically. Enter a gift card code here.'),
+    invalid: t('Nie rozpoznano kodu. Wybierz kartę z listy lub popraw kod.', 'Code not recognised. Check the code or choose a card from the list.'),
+    used: t('Ten kod został już wykorzystany. Wybierz inną kartę.', 'This code has already been used. Choose another card.'),
+    changed: t('Konto się zmieniło. Otwórz ponownie karty i kody.', 'Account changed. Reopen Cards and codes.'),
+    uncertain: t('Nie udało się potwierdzić aktywacji. Sprawdź historię lub ponów tę samą próbę.', 'Could not confirm activation. Check your history or retry this activation.'),
+  }
+  const [errorCode, setError] = useState<keyof typeof errors | ''>('')
+  const error = errorCode && errors[errorCode]
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -329,9 +338,7 @@ function WalletView({ snapshot, close, update, focusOrderId }: Props) {
 
   function review() {
     if (!gift) {
-      setError(couponCampaigns.some(rule => rule.code === code)
-        ? t('Ten kod rabatowy działa automatycznie. Tu wpisz kod karty podarunkowej.', 'This discount code applies automatically. Enter a gift card code here.')
-        : t('Nie rozpoznano kodu. Wybierz kartę z listy lub popraw kod.', 'Code not recognised. Check the code or choose a card from the list.'))
+      setError(couponCampaigns.some(rule => rule.code === code) ? 'discount' : 'invalid')
       field.current?.focus()
       return
     }
@@ -358,11 +365,10 @@ function WalletView({ snapshot, close, update, focusOrderId }: Props) {
       if (!dialog.current?.open) return
       const message = reason instanceof Error ? reason.message : ''
       if (message.startsWith('Kartę już aktywowano')) {
-        setError(t('Ten kod został już wykorzystany. Wybierz inną kartę.', 'This code has already been used. Choose another card.'))
+        setError('used')
         setStage('edit')
       } else {
-        setError(message.startsWith('Konto się zmieniło') ? t('Konto się zmieniło. Otwórz ponownie swoje karty.', 'Account changed. Reopen My cards.')
-          : t('Nie udało się potwierdzić aktywacji. Sprawdź historię lub ponów tę samą próbę.', 'Could not confirm activation. Check your history or retry this activation.'))
+        setError(message.startsWith('Konto się zmieniło') ? 'changed' : 'uncertain')
         setStage('review')
       }
     } finally {

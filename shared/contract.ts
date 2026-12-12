@@ -1,5 +1,7 @@
 // Types shared by the action log, the shopping API and the local dialogue.
-export type Person = 'max' | 'ola' | 'leo';
+import type { Recipient } from './recipients.ts';
+
+export type Person = Recipient | 'leo';
 export type Decision = 'allow' | 'review' | 'deny';
 export type Check = {
   label: string;

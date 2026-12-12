@@ -5,7 +5,8 @@ import { couponSchema } from './coupons.ts';
 import type { Check, Deal, Product, Purchase, Receipt, Result, Transfer } from '../shared/shop.ts';
 import { budgetCheck, check, money } from './checks.ts';
 import { findings, type Assessment } from './claude.ts';
-import { ClientError, user } from './contracts.ts';
+import { ClientError, transferRecipient } from './contracts.ts';
+import { findRecipient, recipientNames as names } from '../shared/recipients.ts';
 import { giftPayment, giftPlanFor, giftPlanSchema, giftUseSchema, matchGift, preferGift } from './gifts.ts';
 import { ratingSchema } from './market.ts';
 import type { Registry, Session } from './repository.ts';
@@ -15,7 +16,6 @@ import { deliveryUnknown, mixedShippingNotice, shippingNotice } from '../shared/
 export type Consent = (source: 'request' | 'confirmation') => boolean;
 export const explicitConsent: Consent = source => source === 'confirmation';
 const validForMs = 5 * 60 * 1000;
-const names = { max: 'Max', ola: 'Ola' };
 
 // The browser confirms an opaque ID. Only the server stores and replays the exact terms.
 const positive = z.number().int().positive();
@@ -33,7 +33,7 @@ const terms = z.discriminatedUnion('kind', [
       (!d.coupon || d.coupon.originalGrosz - d.coupon.discountGrosz === d.baseGrosz)),
   }),
   z.strictObject({
-    kind: z.literal('transfer'), itemId: z.string(), recipient: user, title: z.string(),
+    kind: z.literal('transfer'), itemId: z.string(), recipient: transferRecipient, title: z.string(),
     valueGrosz: positive, version: positive, giftPlan: giftPlanSchema.optional(),
   }),
 ]);
@@ -152,8 +152,8 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
     return deny('NOT_OWNER', 'Wybierz kartę z własnego portfela.',
       [check('registry', 'Uprawnienia', 'Brak dostępu', 'block')]);
   }
-  if (intent.recipient === actor.user || intent.recipient === 'leo') {
-    return deny('INVALID_RECIPIENT', 'Wybierz drugą osobę z listy.');
+  if (!registry.canReceive(actor, intent.recipient)) {
+    return deny('INVALID_RECIPIENT', 'Wybierz innego odbiorcę.');
   }
   const recipient = intent.recipient;
   const plan = intent.giftProductId && recipient === 'ola'
@@ -238,7 +238,7 @@ function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boo
   if (method || giftItemId) throw new ClientError(400, 'Przekazanie karty nie wymaga płatności.');
   const gift = registry.item(actor.space, agreed.itemId);
   if (!gift || gift.owner !== actor.user || gift.kind !== 'gift' || gift.version !== agreed.version ||
-      gift.valueGrosz !== agreed.valueGrosz || gift.title !== agreed.title || agreed.recipient === actor.user) {
+      gift.valueGrosz !== agreed.valueGrosz || gift.title !== agreed.title || !registry.canReceive(actor, agreed.recipient)) {
     return deny('TERMS_CHANGED', 'Dane karty uległy zmianie. Sprawdź swój portfel.');
   }
   if (agreed.giftPlan && !isDeepStrictEqual(agreed.giftPlan, giftPlanFor(agreed.giftPlan.productId, gift, registry.prices))) {
@@ -258,8 +258,16 @@ function apply(registry: Registry, actor: Session, agreed: Terms, confirmed: boo
 
 export function prepare(
   registry: Registry, actor: Session, intent: Purchase | Transfer, model: Assessment, consent: Consent,
+  message: string,
 ): Decision {
   if (model.action === 'cancel') return deny('CANCELLED', 'Anulowano prośbę. Portfel pozostał bez zmian.');
+  if (intent.kind === 'transfer' && message.includes('@')) {
+    // Never interpret a partial username, e-mail address or second mention as approval.
+    const mentions = message.split(/\s+/u).filter(word => word.includes('@'));
+    if (mentions.length !== 1 || findRecipient(mentions[0]!.replace(/[.,!?;:]$/, '')) !== intent.recipient) {
+      return deny('INVALID_RECIPIENT', 'Sprawdź, czy nazwa użytkownika zgadza się z odbiorcą.');
+    }
+  }
   if (model.action !== intent.kind || model.recommendation !== 'proceed' || model.concerns.length) {
     return {
       decision: 'review', reason: 'CLARIFY', writes: 0, checks: [check('model', 'Prośba', 'Doprecyzuj dane', 'warn')],

@@ -1,0 +1,90 @@
+.rp-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  container: recipient / inline-size;
+}
+.rp-picker button {
+  min-height: 48px;
+  border-radius: 14px;
+  padding: 5px 11px;
+  gap: 8px;
+  font-size: 15px;
+}
+.rp-picker .rp-person {
+  position: relative;
+  padding-left: 7px;
+  padding-right: 29px;
+  border: 1px solid var(--line);
+  background: white;
+}
+.rp-person[aria-pressed=true] {
+  border-color: var(--pine,#214abc);
+  background: color-mix(in srgb, var(--pine,#214abc) 6%, white);
+}
+.rp-picker .rp-person:hover:enabled { border-color: var(--pine,#214abc) }
+.rp-person > svg {
+  position: absolute;
+  right: 8px;
+  width: 16px;
+  stroke-width: 3px;
+  color: var(--pine,#214abc);
+}
+.rp-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font: 760 18px/1 var(--display);
+  color: #07523f;
+  background: #bee9d6;
+}
+.rp-avatar[data-person=maja] { background: #ffdfcf; color: #913023 }
+.rp-avatar[data-person=kuba] { background: #ffe599; color: #794210 }
+.rp-avatar[data-person=max] { background: #d7ddff; color: #353a83 }
+.rp-name { display: grid; text-align: left; line-height: 1.15 }
+.rp-name small { color: var(--body); font-size: 13px; font-weight: 500 }
+.rp-picker .rp-add { color: var(--blue); background: transparent }
+.rp-picker .rp-add:hover:enabled { background: color-mix(in srgb, var(--blue) 8%, white) }
+.rp-picker .rp-add svg { width: 18px; transition: transform .28s var(--spring) }
+.rp-picker .rp-add:hover svg { transform: rotate(90deg) }
+
+dialog.rp-dialog {
+  width: min(390px,calc(100vw - 24px));
+  padding: clamp(17px,5vw,25px);
+  overscroll-behavior: contain;
+}
+.rp-head, .rp-status { display: flex; align-items: center; gap: 10px }
+.rp-head { justify-content: space-between; margin-bottom: 20px }
+.rp-head button { border-radius: 50%; min-height: 38px; width: 38px; background: var(--paper); color: var(--body) }
+.rp-head button:hover { color: var(--blue) }
+.rp-dialog form { display: grid; gap: 7px }
+.rp-dialog label { font-size: 15px; font-weight: 640 }
+.rp-dialog input {
+  width: 100%;
+  min-width: 0;
+  background: white;
+  padding: 12px 14px;
+  font-size: 18px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.rp-dialog input:focus { outline: 2px solid var(--pine,#214abc); outline-offset: 1px }
+.rp-status { font-size: 14px; line-height: 1.24; min-height: 50px; color: var(--body) }
+.rp-status .rp-name { color: var(--ink); font-size: 16px }
+.rp-status svg { color: var(--pine,#214abc); margin-left: auto; width: 20px }
+.rp-confirm { min-height: 46px; background: var(--blue); color: white; font-size: 16px }
+.rp-confirm:disabled { opacity: 1; background: var(--paper); color: var(--body) }
+.rp-confirm:hover:enabled { box-shadow: inset 0 0 0 40px #0001 }
+@container recipient (max-width: 330px) {
+  .rp-picker button { font-size: 14px; gap: 5px }
+  .rp-picker .rp-add { padding: 6px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rp-avatar { animation: rp-appear .32s var(--spring) backwards }
+  @keyframes rp-appear { from { opacity: 0; transform: scale(.78) } }
+}

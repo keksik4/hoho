@@ -26,6 +26,8 @@ import { giftStore } from './checkout.ts'
 import { GiftPlan } from './GiftPlan.tsx'
 import { ReceiptCard } from './Payment.tsx'
 import { Verify } from './Verify.tsx'
+import { RecipientPicker } from './RecipientPicker.tsx'
+import type { Recipient } from '../../shared/recipients.ts'
 
 
 type Props = {
@@ -124,11 +126,16 @@ export function Trade(props: Props) {
   const origin = useRef<HTMLDivElement>(null)
   const from = useRef<DOMRect | null>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
-  const recipient = wallet.user === 'max' ? 'ola' : 'max'
+  const [recipient, setRecipient] = useState<Recipient>(wallet.user === 'max' ? 'ola' : 'max')
+  const confirmedTarget = useRef<Recipient | undefined>(undefined)
   const limit = budget(amount)
   const holidayShow = props.presenting && step === 'transfer' && wallet.user === 'max'
   const suggestion = step === 'buy' ? purchasePrompt(product?.title ?? 'produkt', amount, days)
     : step === 'transfer' && gift ? giftPrompt(gift.id, gift.valueGrosz, recipient) : ''
+  const visibleSuggestion = step === 'transfer' && gift
+    ? t(suggestion, 'Send my ' + pln(gift.valueGrosz) + ' gift card ' + gift.id + ' to @' + recipient + '.')
+    : step === 'buy' && product ? t(suggestion, 'Find ' + serverText(product.title) + ' for up to ' + amount + ' zł including delivery' +
+      (days ? ' within ' + duration(Number(days)) : '') + '.') : suggestion
   const originalGift = holidayShow && operation.submitted?.intent.kind === 'assist' &&
     operation.submitted.intent.occasion === 'christmas' && operation.submitted.message === christmasRequest
   const plan = originalGift ? result?.giftPlan : undefined
@@ -136,6 +143,12 @@ export function Trade(props: Props) {
   const verified = step === 'verify'
   const done = result?.decision === 'allow' && ['PURCHASED', 'TRANSFERRED'].includes(result.evidence.reason)
   const purchased = result?.evidence.reason === 'PURCHASED'
+  const target = result?.proposal?.intent.kind === 'transfer' ? result.proposal.intent.recipient : undefined
+  useEffect(() => {
+    if (target && target !== 'leo') confirmedTarget.current = target
+    else if (!done) confirmedTarget.current = undefined
+  }, [target, done])
+  const receivedBy = confirmedTarget.current ?? (operation.submitted?.intent.kind === 'transfer' ? operation.submitted.intent.recipient : undefined)
   const own = step === 'assist'
   const buy = step === 'buy'
   const personal = own && selected.length > 0
@@ -145,7 +158,7 @@ export function Trade(props: Props) {
   const inspiration = personal ? giftRequests(selected, budget(personalLimit), requested || undefined) : undefined
   const { family } = operation
   const invalid = (personal ? !inspiration : !message.trim()) || refresh || (buy && (!product || !limit)) ||
-    (step === 'transfer' && !editingGift && !gift)
+    (step === 'transfer' && !editingGift && (!gift || recipient === wallet.user))
   const stats = snapshot.catalogStats
   const listing = (own || (guided && buy) || (holidayShow && operation.submitted?.intent.kind === 'assist')) ? result?.catalog : undefined
   const risky = result?.decision === 'deny' && result.evidence.reason !== 'CANCELLED'
@@ -292,9 +305,9 @@ export function Trade(props: Props) {
           <Outcome result={result} />
           <div className="actions">
             <button type="button" className="plain" onClick={() => { setSelected([]); change() }}>{t('Nowa prośba', 'New request')}</button>
-            <button type="button" className="small" onClick={() => switchTo(recipient)}>
-              {recipient === 'ola' ? t('Sprawdź portfel Oli', 'View Ola’s cards') : t('Sprawdź portfel Maxa', 'View Max’s cards')} <ArrowRight />
-            </button>
+            {(receivedBy === 'ola' || receivedBy === 'max') && <button type="button" className="small" onClick={() => switchTo(receivedBy)}>
+              {receivedBy === 'ola' ? t('Sprawdź portfel Oli', 'View Ola’s cards') : t('Sprawdź portfel Maxa', 'View Max’s cards')} <ArrowRight />
+            </button>}
           </div>
         </div>
       ) : plan && result && !verified && result.decision === 'review' && operation.submitted?.intent.kind === 'assist' ? (
@@ -374,7 +387,7 @@ export function Trade(props: Props) {
               </>}
               {step === 'transfer' && !giftSearch && !gift && <p className="hint" role="status">{t('Wybrana karta jest niedostępna. Wskaż kartę ponownie.', 'This card is unavailable. Select another card.')}</p>}
               {step === 'transfer' && !editingGift && operation.submitted?.intent.kind !== 'assist' && (
-                <div className="pair">
+                <div className={guided ? 'pair' : 'pair gift-recipient-row'}>
                   <label>{t('Karta', 'Card')}
                     <span className="select">
                       <select aria-label={t('Karta', 'Card')} value={gift?.id ?? ''} onChange={e => { change(); setItemId(e.target.value) }}>
@@ -386,14 +399,15 @@ export function Trade(props: Props) {
                       <ChevronDown />
                     </span>
                   </label>
-                  <label>{t('Odbiorca', 'Recipient')}
+                  {guided ? <label>{t('Odbiorca', 'Recipient')}
                     <span className="select">
                       <select aria-label={t('Odbiorca', 'Recipient')} value={recipient} onChange={() => change()}>
                         <option value={recipient}>{names[recipient]}</option>
                       </select>
                       <ChevronDown />
                     </span>
-                  </label>
+                  </label> : <RecipientPicker sender={wallet.user} recipient={recipient} disabled={!!phase || refresh}
+                    onChoose={next => { if (next !== recipient && next !== wallet.user) { change(); setRecipient(next) } }} />}
                 </div>
               )}
               <div className={own ? 'query-field' : 'task-field'} data-personal={personal}>
@@ -422,7 +436,7 @@ export function Trade(props: Props) {
                 {!own && <span>{fieldLabel}</span>}
                 <textarea ref={composer} rows={2} maxLength={2000} aria-label={fieldLabel}
                   placeholder={own ? placeholder(props.preferences, wallet.user) : t('Napisz własną prośbę', 'Write your request')}
-                  value={phase && props.presenting ? operation.submitted?.message ?? message : message} onChange={event => { event.target.setCustomValidity(''); change(event.target.value) }}
+                  value={!own && edited === undefined && !giftSearch ? visibleSuggestion : message} onChange={event => { event.target.setCustomValidity(''); change(event.target.value) }}
                   onKeyDown={event => {
                     if ((event.ctrlKey || event.metaKey || (own && !event.shiftKey))
                       && event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) {

@@ -3,6 +3,7 @@ import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
 import { giftPlanSchema, giftUseSchema } from './gifts.ts';
 import type { Check, Deal, Evidence, GiftPlan, GiftUse, Item, Offer, Product, Receipt, Snapshot } from '../shared/shop.ts';
 import type { WalletEntry } from '../shared/wallet.ts';
+import { isRecipient, recipientNames, type Recipient } from '../shared/recipients.ts';
 import { catalog, initialPrices } from './catalog.ts';
 import { catalogStats, catalogStores, market, PriceBook } from './market.ts';
 import { ClientError, type User } from './contracts.ts';
@@ -10,7 +11,7 @@ import { initialTickets, listings, type Registration } from './tickets.ts';
 import { giftEdition, initialGifts, migrateGiftCards } from './wallet.ts';
 
 export type Session = { space: string; user: User; digest: string };
-export type Entry = Item & { owner: User };
+export type Entry = Item & { owner: Recipient };
 export type Outcome = Pick<Evidence, 'action' | 'decision' | 'reason' | 'writes' | 'checks'>;
 export type Visibility = (viewer: User, item: Entry) => boolean;
 export const isOwner: Visibility = (viewer, item) => item.owner === viewer;
@@ -18,7 +19,7 @@ const sessionHash = (token: string) => createHash('sha256').update(token).digest
 const publicSources = new Map(market.flatMap(p => p.offers.map(o => [o.url, o.store] as const)));
 type StoredDeal = Pick<Deal, 'dealId' | 'merchant' | 'baseGrosz' | 'shippingGrosz' | 'deliveryDays' | 'version'> & { productId: string };
 
-function approvedPlan(input: GiftPlan, card: Entry, recipient: User) {
+function approvedPlan(input: GiftPlan, card: Entry, recipient: Recipient) {
   const plan = giftPlanSchema.safeParse(input).data;
   if (!plan || plan.recipient !== recipient || plan.itemId !== card.id ||
       plan.valueGrosz !== card.valueGrosz || plan.merchant !== card.merchant) {
@@ -140,6 +141,9 @@ export class Registry {
             AND json_extract(giftPlan, '$.simulated') IS 1)
         )`);
       }
+      // Existing spaces gain empty recipient wallets without changing any cards or sessions.
+      const ensure = this.db.prepare('INSERT OR IGNORE INTO wallets(space,person,balance) SELECT id,?,0 FROM spaces');
+      for (const id of Object.keys(recipientNames)) ensure.run(id);
       migrateGiftCards(this.db);
       // Upgrade only the old shortcut listings. Keep past orders and item ownership intact.
       const spaces = this.db.prepare("SELECT DISTINCT space FROM deals WHERE dealId = 'headphones-1'").all();
@@ -181,8 +185,7 @@ export class Registry {
         .run(space, session.digest, session.user, Date.now(), giftEdition);
       // Keep only the owner keys required by historical foreign keys.
       const owner = this.db.prepare('INSERT INTO wallets VALUES(?,?,0)');
-      owner.run(space, 'max');
-      owner.run(space, 'ola');
+      for (const id of Object.keys(recipientNames)) owner.run(space, id);
       const gift = this.db.prepare(`INSERT INTO items(space,id,owner,kind,title,merchant,valueGrosz,version)
         VALUES(?,?,'max','gift',?,?,?,1)`);
       for (const { id, merchant, valueGrosz } of initialGifts) gift.run(space, id, merchant, merchant, valueGrosz);
@@ -372,10 +375,15 @@ export class Registry {
     return receipt;
   }
 
-  transfer(actor: Session, gift: Entry, recipient: User, giftPlan?: GiftPlan) {
+  canReceive(actor: Session, recipient: unknown): recipient is Recipient {
+    return isRecipient(recipient) && recipient !== actor.user &&
+      !!this.db.prepare('SELECT 1 FROM wallets WHERE space=? AND person=?').get(actor.space, recipient);
+  }
+
+  transfer(actor: Session, gift: Entry, recipient: Recipient, giftPlan?: GiftPlan) {
     if (!this.db.isTransaction) throw new Error('Transaction required');
     this.assertCurrent(actor);
-    if (actor.user === recipient || !gift.merchant) throw new ClientError(409, 'Wybierz kartę i innego odbiorcę.');
+    if (!this.canReceive(actor, recipient) || !gift.merchant) throw new ClientError(409, 'Wybierz kartę i innego odbiorcę.');
     const plan = giftPlan ? JSON.stringify(approvedPlan(giftPlan, gift, recipient)) : null;
     const change = this.db.prepare(`UPDATE items SET owner=?, version=version+1,giftPlan=?
       WHERE space=? AND id=? AND version=? AND owner=? AND kind='gift' AND merchant=? AND valueGrosz=?`)

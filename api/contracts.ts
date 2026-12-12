@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { giftInterests, type RequestBody } from '../shared/shop.ts';
+import { isRecipient, type Recipient } from '../shared/recipients.ts';
 import { productIds } from './catalog.ts';
 import { catalogStores, categoryIds, isLiveId, reference } from './market.ts';
 
 export const user = z.enum(['max', 'ola']);
+export const transferRecipient = z.custom<Recipient>(isRecipient);
 export type User = z.infer<typeof user>;
 export const switchUser = z.strictObject({ user });
 export const proposalRef = z.strictObject({ proposalId: z.uuid() });
@@ -39,7 +41,7 @@ export const request = z.strictObject({
       limitGrosz: budget,
       maxDeliveryDays: z.number().int().min(1).max(30).optional(),
     }),
-    z.strictObject({ kind: z.literal('transfer'), itemId: identifier, recipient: user,
+    z.strictObject({ kind: z.literal('transfer'), itemId: identifier, recipient: transferRecipient,
       giftProductId: z.string().max(68).refine(id => !!reference(id)).optional() }),
   ]),
 }) satisfies z.ZodType<RequestBody>;
