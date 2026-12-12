@@ -77,6 +77,7 @@ export function useOperation(
   async function run(command: Command) {
     if (!snapshot || lock.current || refresh) return
     lock.current = true
+    const readOnly = command.kind === 'agent' && command.body.intent.kind === 'assist' && !!command.body.intent.inspiration
     const task = requests.begin()
     trace.begin(command.kind === 'agent' ? command.body.intent.kind : command.kind)
     setPhase(command.kind)
@@ -88,7 +89,7 @@ export function useOperation(
       focusListing(0)
       setResult(undefined)
       setSubmitted(command.body)
-      notify('request')
+      if (!readOnly) notify('request')
     }
     let answered = false
     try {
@@ -127,7 +128,7 @@ export function useOperation(
       setResult(undefined)
       setError((uncertain ? 'Sprawdź aktualny stan portfela. ' : '') + describeError(reason))
     } finally {
-      notify(command.kind === 'market' ? 'market' : 'result')
+      notify(readOnly ? 'ideas' : command.kind === 'market' ? 'market' : 'result')
       if (task.current()) {
         trace.end()
         setPhase(undefined)

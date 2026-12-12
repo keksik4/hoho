@@ -64,7 +64,7 @@ export function GiftDashboard({ people, operation, cards, edit, prepare }: Props
           : status === 'ready' && catalog && items?.length ? (
             <CatalogResults catalog={{ ...catalog, items, limitGrosz: limit }} prepare={prepare}
               onFocusItem={current ? operation.focusListing : undefined} people={guest ? [guest.name] : undefined}
-              disabled={!current || operation.refresh || finished < slots.length} explanation={result?.explanation} />
+              disabled={!current || operation.refresh} explanation={result?.explanation} />
           ) : status === 'ready' && result?.references?.length ? <References items={result.references} edit={edit} />
           : <div className="gift-none">
             <SearchX aria-hidden />
