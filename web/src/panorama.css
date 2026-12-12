@@ -1,0 +1,52 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(310px, 25.8vw, 430px);
+  background: linear-gradient(#def4ff, #87ccff 58%, #bfe9fa);
+  border-bottom: 3px solid var(--ink);
+}
+
+.panorama {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: -1;
+  width: max(1150px, 100%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.panorama svg { width: 100%; display: block; overflow: visible }
+.neon {
+  font: 800 67px/.95 var(--display);
+  letter-spacing: -3px;
+  paint-order: stroke;
+  stroke-width: 9px;
+  filter: drop-shadow(0 5px #152c50);
+}
+
+.wheel { animation: turn 54s linear infinite }
+.gondola { animation: turn 54s linear infinite reverse }
+.clouds { animation: drift 25s ease-in-out infinite alternate }
+.sun { animation: turn 120s linear infinite }
+.beam { opacity: .48; transform-origin: 123px -166px; animation: sweep 4s ease-in-out infinite alternate }
+.beam.other { transform-origin: 72px -178px; animation-delay: -3s }
+.fan, .bounce { animation: dance .8s ease-in-out infinite }
+
+@keyframes turn { to { transform: rotate(360deg) } }
+@keyframes drift { from { transform: translateX(-35px) } to { transform: translateX(40px) } }
+@keyframes sweep { from { transform: rotate(-12deg) } to { transform: rotate(13deg) } }
+@keyframes dance { 45% { transform: translateY(-4px) } }
+
+@media (min-width: 1700px) {
+  .hero { height: calc(20.833vw + 76px) }
+}
+@media (max-width: 900px) {
+  .hero { height: 285px }
+  .panorama { width: 1010px }
+}
+@media (max-width: 600px) {
+  .hero { height: 243px }
+  .panorama { width: 830px }
+}
