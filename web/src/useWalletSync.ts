@@ -3,7 +3,7 @@ import type { Snapshot } from '../../shared/shop.ts'
 import { api } from './api.ts'
 import type { Operation } from './useOperation.ts'
 
-export type WalletChange = 'request' | 'result' | 'market' | 'session'
+export type WalletChange = 'request' | 'result' | 'market' | 'session' | 'ideas'
 type Notify = (change: WalletChange) => void
 type View = {
   snapshot: Snapshot | undefined
@@ -142,6 +142,11 @@ export function useWalletSync(
 
   return useCallback<Notify>(change => {
     if (change === 'session') sync.reset()
+    // A group of read-only searches contributes only one account refresh.
+    if (change === 'ideas') {
+      void sync.receive('result')
+      change = 'result'
+    }
     if (channel.current) channel.current.postMessage(change)
     else {
       try {
