@@ -4,6 +4,7 @@ import { ClientError } from './contracts.ts';
 import { matchGift } from './gifts.ts';
 import { market, publicProduct, selection, type Category, type PriceBook } from './market.ts';
 import type { Refresh } from './public-prices.ts';
+import { petFor, petType } from './search.ts';
 
 type Options = Extract<Intent, { kind: 'assist' }>;
 type Match = Omit<Result, 'evidence'> & { reason: 'CATALOG_MATCH' | 'NO_MATCH'; writes: 0 };
@@ -24,8 +25,13 @@ const uses: Record<GiftInterest, Partial<Record<Category, string>>> = {
   tech: { powerbank: 'Do ładowania sprzętu poza domem', keyboard: 'Do pracy przy komputerze',
     mouse: 'Do obsługi komputera', smartwatch: 'Do noszenia na co dzień', tablet: 'Do aplikacji na większym ekranie',
     monitor: 'Do rozbudowy stanowiska', phone: 'Do aplikacji mobilnych', laptop: 'Do pracy w podróży' },
-  pets: { pets: 'Dla opiekuna psa' },
+  pets: { pets: 'Dla psa' },
+  cats: { pets: 'Dla kota' },
 };
+
+function suits(tag: GiftInterest, item: CatalogItem) {
+  return item.category === 'pets' ? petFor(item) === tag : !!uses[tag][item.category as Category];
+}
 
 type Candidate = {
   item: CatalogItem;
@@ -45,12 +51,12 @@ function family(item: CatalogItem) {
 }
 
 function inventory(book: PriceBook, profiles: GiftInterest[][], options: Options, limit: number) {
-  const relevant = new Set(profiles.flatMap(tags => tags.flatMap(tag => Object.keys(uses[tag]))));
+  const relevant = [...new Set(profiles.flat())];
   const stores = new Set(options.stores);
   const counts = new Map<string, number>();
   const candidates: Candidate[] = [];
   for (const product of market) {
-    if (!relevant.has(product.category)) continue;
+    if (!relevant.some(tag => suits(tag, product))) continue;
     const valid = book.offers(product).filter(offer =>
       (!stores.size || stores.has(offer.store)) && (offer.condition === 'new' || options.includeUsed));
     if (!valid.length) continue;
@@ -62,7 +68,7 @@ function inventory(book: PriceBook, profiles: GiftInterest[][], options: Options
     if (!quote || quote.totalGrosz > limit) continue;
     const offers = quote.deals.map(deal => valid.find(o => o.url === deal.url)!);
     const item = { ...product, id, offers };
-    const type = product.category === 'pets' ? product.features[0] ?? 'pets' : product.category;
+    const type = product.category === 'pets' ? petType(product) : product.category;
     candidates.push({ item, type, model: family(item), total: quote.totalGrosz, first: offers[0]! });
   }
   return { candidates, sources: [...counts].map(([store, count]) => ({ store, count })) };
@@ -70,13 +76,13 @@ function inventory(book: PriceBook, profiles: GiftInterest[][], options: Options
 
 function reason({ candidate, interest }: Pick) {
   const { item, first } = candidate;
-  const purpose = uses[interest][item.category as Category]!;
-  const fact = item.features.find(text => /\d|regul|logiczn|kieszeń|redukcj|bezprzewodow/i.test(text))
-    ?? item.features[0];
+  const purpose = item.category === 'pets' ? petType(item) : uses[interest][item.category as Category]!;
+  const details = item.features.filter(text => text !== purpose && text !== 'Dla kota');
+  const fact = details.find(text => /\d|regul|logiczn|kieszeń|redukcj|bezprzewodow/i.test(text)) ?? details[0];
   const insight = first.rating?.insights;
   const proof = insight?.pros[0] ? 'Opinie (' + insight.sampleSize + ') · ' + insight.pros[0]
-    : item.features.find(text => text !== fact && !/^(?:bia[łl]|czarn|niebiesk|różow|książka$|gra planszowa$)/iu.test(text));
-  return [purpose, fact, proof].filter(Boolean).join(' · ');
+    : details.find(text => text !== fact && !/^(?:bia[łl]|czarn|niebiesk|różow|książka$|gra planszowa$)/iu.test(text));
+  return [...new Set([purpose, fact, proof].filter(Boolean))].join(' · ');
 }
 
 // Maximum number of distinct gifts still assignable in this round (at most eight people).
@@ -103,7 +109,7 @@ function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item
   const slots = profiles.length === 1 ? 3 : profiles.length <= 3 ? 2 : 1;
   const people: Person[] = profiles.map((interests, personIndex) => ({
     personIndex, interests, picks: [],
-    pool: candidates.filter(c => interests.some(tag => uses[tag][c.item.category as Category])),
+    pool: candidates.filter(c => interests.some(tag => suits(tag, c.item))),
   }));
   const usedModels = new Set<string>();
   const usedTypes = new Set<string>();
@@ -122,7 +128,7 @@ function assign(profiles: GiftInterest[][], candidates: Candidate[], cards: Item
       const ranked = person.pool.map(candidate => {
         const { item, type, total, first } = candidate;
         const category = item.category as Category;
-        const tags = person.interests.filter(tag => uses[tag][category]);
+        const tags = person.interests.filter(tag => suits(tag, item));
         const interest = tags.find(tag => !covered.has(tag)) ?? tags[0]!;
         const card = matchGift(cards, first.store, total);
         const gift = card && !usedCards.has(card.itemId) ? card : undefined;

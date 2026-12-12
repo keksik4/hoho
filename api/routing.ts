@@ -3,6 +3,7 @@ import { categoryIds, type Category } from './market.ts';
 import type { Assessment } from './claude.ts';
 import type { Registry, Session } from './repository.ts';
 import { listings } from './tickets.ts';
+import { petInterests } from './search.ts';
 
 type Explicit = Exclude<Intent, { kind: 'assist' }>;
 export type SearchIntent = {
@@ -57,12 +58,15 @@ export function interestsIn(message: string, model: Assessment): Inspiration | u
   if (model.action !== 'buy' || model.productId !== 'unknown' || model.recommendation !== 'proceed' ||
       model.concerns.length || !limitGrosz ||
       !/(prezent|upominek|pod choink|święta|gwiazdk|podarun)/iu.test(message)) return;
-  const topics: Record<GiftInterest, RegExp> = {
+  const animals = petInterests(message);
+  if (animals.length) return { interests: animals, limitGrosz };
+  type Topic = Exclude<GiftInterest, 'pets' | 'cats'>;
+  const topics: Record<Topic, RegExp> = {
     music: /muzy|słucha|koncert/iu, reading: /książ|czyta|lektur/iu, travel: /podróż|wędrów|wyciecz/iu,
     sport: /sport|trening|biegani|fitness/iu, gaming: /gracz|\bgrać|\bgry\b|plansz|gier|gaming/iu,
-    home: /domow|do domu|gotowa|przytul/iu, tech: /technik|technolog|gadżet|elektroni/iu, pets: /\bpsa\b|pies|psów|psiak/iu,
+    home: /domow|do domu|gotowa|przytul/iu, tech: /technik|technolog|gadżet|elektroni/iu,
   };
-  const interests = (Object.keys(topics) as GiftInterest[]).filter(key => topics[key].test(message)).slice(0, 4);
+  const interests = (Object.keys(topics) as Topic[]).filter(key => topics[key].test(message)).slice(0, 4);
   if (interests.length) return { interests, limitGrosz };
   if (/nie (?:mam pomysłu|wiem co)|zaproponuj coś|jakiś prezent|pomysł na prezent/iu.test(message)) {
     return { interests: ['home', 'gaming', 'music', 'reading'], limitGrosz };
@@ -85,7 +89,9 @@ export function routeFreeText(
   const amount = grosz(model.amountPLN ?? '');
   const stated = statedLimit(input);
   if (model.action === 'buy') {
-    const category = categoryIds.find(id => id === model.productId);
+    // A toy mouse for a cat is not a computer peripheral.
+    const animal = (model.productId === 'unknown' || model.productId === 'mouse') && petInterests(input).length;
+    const category = animal ? 'pets' : categoryIds.find(id => id === model.productId);
     if (stated === null || (model.amountPLN && (!amount || (amount !== stated && amount !== formLimit)))) {
       return question('Podaj jeden limit w złotych, np. „do 400 zł”.');
     }

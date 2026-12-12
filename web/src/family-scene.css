@@ -1,0 +1,208 @@
+.family-people { flex:1; position:relative; isolation:isolate; display:flex; flex-direction:column; overflow-x:clip }
+.family-dialog[data-exit=true] .family-people { overflow:visible }
+.family-cast {
+  position:relative; display:grid; align-items:end; flex:1;
+  grid-template-columns:repeat(10,minmax(0,1fr)); padding:0 clamp(16px,3.8vw,95px);
+  min-height:clamp(355px,42vw,58dvh); width:100%; max-width:1920px; margin:auto;
+  --unit:min(9vw,24dvh,170px);
+}
+.family-cast::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  mask-image:linear-gradient(to bottom,transparent,#000 14%,#000 85%,transparent);
+  background:radial-gradient(ellipse 50% 37% at 50% 77%,#ffffff0d,transparent);
+}
+.family-cast::after {
+  content:""; position:absolute; left:0; bottom:0; width:100%; height:43%;
+  border-radius:50%; pointer-events:none; z-index:-1;
+  background:radial-gradient(ellipse 44% 39% at center,#ffffff08,transparent);
+}
+.family-pine {
+  height:83%; aspect-ratio:1; position:absolute; top:0; left:50%; translate:-50% 0;
+  pointer-events:none; z-index:0; transform-origin:50% 96%;
+  animation:pine-open .76s cubic-bezier(.15,.83,.3,1.08) .06s backwards;
+}
+.family-pine::before,.family-pine::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+}
+.family-pine::before {
+  background:radial-gradient(ellipse 32% 5% at 50% 95%,#0007,transparent);
+}
+.family-pine::after {
+  background:radial-gradient(circle at 50% 7.3%,#fffdecaa,#ffefc23a 2%,transparent 6%);
+  mix-blend-mode:screen; animation:ff-firelight 3.6s ease infinite;
+}
+.family-pine canvas {
+  position:relative; display:block; height:100%; width:100%; opacity:0;
+  transition:opacity .28s ease; pointer-events:none;
+}
+.family-pine[data-ready=false] { background:url('/family/tree-poster.webp') center / contain no-repeat }
+.family-pine[data-ready=true] canvas { opacity:1 }
+.family-sky { position:absolute; inset:0; pointer-events:none; z-index:-1; overflow:hidden }
+.family-sky i {
+  position:absolute; width:3px; height:3px; background:#fff; opacity:.5; border-radius:50%;
+  animation:ff-snow 10s linear infinite;
+}
+.family-sky i:nth-child(3n) { width:5px;height:5px;opacity:.25; animation-duration:14s }
+.family-sky i:nth-child(5n) {
+  width:10px;height:10px;background:#fff;
+  clip-path:polygon(50% 0,58% 39%,100% 50%,58% 59%,50% 100%,42% 59%,0 50%,42% 39%);
+  animation:ff-firelight 5s ease infinite;
+}
+.family-cell {
+  --size:.92; --lift:4%;
+  position:relative; min-width:0; width:100%; bottom:var(--lift); z-index:1;
+  transform-origin:center bottom; animation:family-rise .54s cubic-bezier(.15,.83,.3,1.12) backwards;
+}
+.family-cell[data-slot=grandma] { --size:.88; --lift:9% }
+.family-cell[data-slot=mom] { --size:.96; --lift:13% }
+.family-cell[data-slot=ola] { --size:.99; --lift:18% }
+.family-cell[data-slot=dad] { --size:1.04; --lift:18% }
+.family-cell[data-slot=aunt] { --size:.93; --lift:13% }
+.family-cell[data-slot=grandpa] { --size:.90; --lift:9% }
+.family-cell[data-slot=add] { --size:.88 }
+.family-cell:is([data-slot=cat],[data-slot=dog]) { --size:.84; --lift:2% }
+.family-cell[data-slot=cat] { --size:.74 }
+
+.family-dialog .family-cell .family-actor {
+  position:relative; width:100%; flex-direction:column; justify-content:flex-end;
+  gap:10px; border:0; border-radius:12px; margin:0; background:none; padding:0;
+  isolation:isolate;
+}
+.family-cell .family-actor::before,.family-cell .family-actor::after {
+  content:""; display:block; position:absolute; inset:auto -21% 0; height:min(70dvh,210%);
+  pointer-events:none; opacity:0; transition:opacity .31s; z-index:-1;
+}
+.family-cell .family-actor::before {
+  background:conic-gradient(from 164deg at 50% -11%,transparent 0deg,#ffffff0a 5deg,#ffffff67 16deg,#ffffff0a 27deg, transparent 32deg);
+  mask-image:linear-gradient(to bottom,transparent,#000 38%,#0007 80%,transparent 99%);
+}
+.family-cell .family-actor::after {
+  background:radial-gradient(ellipse 46% 7% at center calc(100% - 45px),#ffffff77,transparent);
+}
+.family-cell:is(:hover,:focus-within,[data-lit=true]) { z-index:3 }
+.family-cell:is(:hover,:focus-within,[data-lit=true]) .family-actor::before,
+.family-cell .family-actor:is(:hover,:focus-visible,[aria-pressed=true]):enabled::after { opacity:1 }
+.family-face {
+  position:relative; width:calc(var(--size) * var(--unit)); aspect-ratio:156/230; flex:none; transform-origin:50% 98%;
+  filter:brightness(.73) saturate(.79);
+  transition:filter .25s ease, transform .34s cubic-bezier(.22,.74,.28,1);
+}
+.family-cell:is([data-slot=dog],[data-slot=cat]) .family-face { aspect-ratio:160/170 }
+.family-cell[data-slot=add] .family-face { filter:grayscale(.85) brightness(.93); opacity:.82 }
+.family-cell[data-lit=true] .family-face,
+.family-cell .family-actor:is(:hover,:focus-visible,[aria-pressed=true]):enabled .family-face {
+  filter:brightness(1.04) saturate(1.02);
+  transform:scale(1.07);opacity:1;
+}
+.family-face::after {
+  content:""; pointer-events:none; position:absolute; top:-8%; left:51%; width:54%; aspect-ratio:1;
+  background:radial-gradient(closest-side,#fff 0%,#ffffff60 15%,transparent 100%),
+    radial-gradient(ellipse 49% 2.5% at center,#fff 0%,transparent 100%),
+    radial-gradient(ellipse 2.3% 39% at center,#fff 0%,transparent 100%);
+  opacity:0;transform:scale(.3);transition:transform .35s ease, opacity .28s;
+}
+.family-cell[data-lit=true] .family-face::after { animation:ff-flash .5s ease-out both }
+.family-cell[data-lit=true] .family-actor::before { animation:ff-beam .5s ease-out both }
+.family-cell[data-lit=true] .family-actor:enabled .family-face { animation:ff-expose .48s ease-out }
+@keyframes ff-flash { 0% { opacity:0 } 24% { opacity:1;transform:scale(1.22) } 100% { opacity:0;transform:scale(.48) } }
+@keyframes ff-beam { 0% { opacity:0 } 22% { opacity:1 } 100% { opacity:.62 } }
+@keyframes ff-expose { 0% { filter:brightness(.74) } 24% { filter:brightness(1.46) } 100% { filter:brightness(1.04) } }
+.family-face svg.lucide-plus {
+  position:absolute; inset:52% 32% auto; width:36%; height:auto; border-radius:50%; stroke-width:2.4;
+  color:#182421; background:white; padding:3%; border:2px solid #293b39;
+}
+.family-person-name {
+  display:inline-flex; align-items:center; justify-content:center; gap:3px; border-radius:100px;
+  font-size:clamp(12px,1.25vw,17px); padding:7px 12px; color:#f5f5f5; background:#ffffff08;
+  border:1px solid #ffffff2d; max-width:100%; transition:background .22s,color .22s;
+}
+.family-person-name span,.family-extra button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.family-person-name svg,.family-extra button svg { width:16px; height:16px }
+.family-actor:is(:hover,:focus-visible) .family-person-name { border-color:#ffffff9c; color:#fff }
+.family-actor[aria-pressed=true] .family-person-name { background:#fff; border-color:#fff; color:#111513 }
+.family-hint {
+  position:absolute; left:50%; translate:-50% 0; bottom:100%; width:max-content; max-width:258px;
+  padding-bottom:16px; display:flex; align-items:center; transform-origin:50% 100%;
+  animation:family-rise .2s ease-out backwards;
+}
+.family-hint::before,.family-hint::after {
+  content:""; position:absolute; z-index:-1; border-radius:15px; inset:0 0 16px;
+  background:#fff; box-shadow:0 12px 30px #120e0b33;
+}
+.family-hint::after {
+  width:14px; height:14px; inset:auto auto 10px 50%; translate:-50% 0; transform:rotate(45deg);
+  border-radius:3px; box-shadow:none;
+}
+.family-cell[data-slot=uncle] .family-hint { left:0;translate:0 }
+.family-cell[data-slot=uncle] .family-hint::after { left:19% }
+.family-hint>div { display:grid; padding:12px 8px 12px 16px; gap:2px; min-width:0; color:#141716 }
+.family-hint strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:15px }
+.family-hint span { color:#4d5351; font-size:13px; line-height:1.3 }
+.family-hint button { margin:0 10px 0 0; padding:0 10px; color:#17473b; background:#e4efdf; font-size:13px; border-radius:12px }
+.family-hint button:hover { background:#c5e1be }
+.family-hint button svg { width:15px }
+.family-hint button:focus-visible { outline:2px solid #145641 }
+.family-dialog[data-exit=true] .family-pine { animation:pine-close .36s ease-in both }
+.family-dialog[data-exit=true] .family-cast::before,.family-dialog[data-exit=true] .family-cast::after { opacity:0 }
+:root[data-season=classic] .family-cast::before { background:radial-gradient(ellipse 48% 43% at 50% 76%,#91c7a8aa,transparent) }
+:root[data-season=classic] :is(.family-pine,.family-sky) { display:none }
+:root[data-season=classic] .family-face { filter:none }
+:root[data-season=classic] .family-actor[aria-pressed=false] .family-person-name,:root[data-season=classic] .family-actor[data-person=add] .family-person-name { color:#1e4141; background:#ffffff80; border-color:#30594159 }
+:root[data-season=classic] .family-cell { --lift:14% }
+:root[data-season=classic] .family-cell:is([data-slot=cat],[data-slot=dog]) { --lift:8% }
+@keyframes pine-open { 0% { opacity:0; transform:translateY(17%) scale(.09) } 60% { opacity:1 } }
+@keyframes pine-close { to { opacity:0; transform:translateY(20%) scale(.22) } }
+@keyframes ff-firelight { 0%,100% { opacity:.53 } 42% { opacity:1 } }
+@keyframes ff-snow { from { transform:translate(0,-56px) } to { transform:translate(16px,90px); opacity:0 } }
+@media (max-width:970px) {
+  .family-person-name { padding:5px 7px; font-size:12px }
+  .family-person-name svg { width:13px; height:13px }
+  .family-hint { max-width:205px }
+}
+@media (hover:none), (max-width:760px), (max-height:540px) {
+  .family-hint { display:none }
+}
+@media (max-width:760px) and (min-height:491px), (max-width:599px) {
+  .family-cast {
+    grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-rows:1.6fr 1fr 1fr;
+    grid-template-areas:"dog . . cat" "uncle grandma mom ola" "dad aunt grandpa add";
+    min-height:380px; padding:0 max(3.2vw,12px) 8px; --unit:min(20vw,9.3dvh);
+  }
+  .family-pine { height:46%;top:0 }
+  .family-cell[data-slot=dog] { grid-area:dog }
+  .family-cell[data-slot=cat] { grid-area:cat }
+  .family-cell[data-slot=uncle] { grid-area:uncle }
+  .family-cell[data-slot=grandma] { grid-area:grandma }
+  .family-cell[data-slot=mom] { grid-area:mom }
+  .family-cell[data-slot=ola] { grid-area:ola }
+  .family-cell[data-slot=dad] { grid-area:dad }
+  .family-cell[data-slot=aunt] { grid-area:aunt }
+  .family-cell[data-slot=grandpa] { grid-area:grandpa }
+  .family-cell[data-slot=add] { grid-area:add }
+  .family-dialog .family-cell { --lift:0%; --size:.98 }
+  .family-dialog .family-cell:is([data-slot=dog],[data-slot=cat]) { --lift:5%; --size:1.04 }
+  .family-dialog .family-cell .family-actor { gap:3px }
+  .family-dialog .family-person-name { font-size:clamp(12px,3.2vw,15px);padding:5px 9px }
+  .family-cell .family-actor::before {
+    height:107%; background:radial-gradient(ellipse 51% 58% at 50% 51%,#ffffff24,transparent); clip-path:none;
+  }
+  .family-cast::before { background:radial-gradient(ellipse 48% 39% at 50% 32%,#ffffff0d,transparent) }
+  :root[data-season=classic] .family-dialog .family-cast {
+    grid-template-areas:"dog dog cat cat" "uncle grandma mom ola" "dad aunt grandpa add";
+    grid-template-rows:1fr 1fr 1fr;
+  }
+  :root[data-season=classic] .family-dialog .family-cell { --lift:0% }
+}
+@media (max-height:680px) and (max-width:599px) {
+  .family-cast { --unit:min(18vw,8.85dvh); min-height:333px; grid-template-rows:1.36fr 1fr 1fr }
+  .family-dialog .family-person-name { font-size:11.5px; padding:4px 7px }
+  .family-pine { height:41% }
+}
+@media (max-height:490px) and (min-width:600px) {
+  .family-cast { min-height:194px; --unit:min(9vw,18dvh); padding-inline:12px }
+  .family-person-name { padding:4px 5px }
+  .family-dialog .family-cell .family-actor { gap:4px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .family-cast *, .family-cast *::after, .family-cast *::before { animation:none;transition:none }
+}

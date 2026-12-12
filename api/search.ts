@@ -54,7 +54,29 @@ const bikes = [
   /\belektryczn|\be bike\b/, /\bdzieciec|\bdla dzieci|\bdla dziecka/, /\bdamsk|\bdla kobiet/, /\bmesk|\bdla mezczyzn/,
 ];
 const anc = /\banc\b|\bredukcj\w* (?:szum|halas)/;
-const petNeeds = [/\bpilk|\bball\b/, /\bsmycz/, /\b(?:przysmak|smaczk|smakolyk)/, /\bzabaw|\bpilk|\bball\b/];
+const petNeeds = [
+  /\b(?:pilk|pilek|pilecz|balls?\b)/, /\bmysz(?:k|ek|y|\b)/, /\bwed(?:k|ek)/,
+  /\bsmycz/, /\b(?:przysmak|smaczk|smakolyk|przekask)/, /\bdrapak/, /\blegowisk/, /\bkuwet/, /\bkarm[aye]\b/,
+];
+const toy = /\b(?:zabaw|toys?\b)/;
+const species = {
+  cats: /\b(?:kot(?:a|em|y|u|ow|om|ami|ach|ek|k[aioue]|kow|kom|kiem|ce|ecz\w+)?|koci(?:e|a|at\w*|ak\w*|ar\w*|c\w*|ch|ego|ej)?|kocur\w*|cats?|kittens?|katzen?)\b/,
+  pets: /\b(?:pies|ps(?:a|y|u|ow|om|em|ami|ach)|pies(?:ek|k\w+)|psi(?:ak\w*|e|a|ch|ego|ej|ar\w*)?|szczen\w+|dogs?|puppy|puppies|hund(?:e|es)?)\b/,
+};
+type Pet = keyof typeof species;
+export function petInterests(input: string): Pet[] {
+  const text = normalize(input);
+  return (Object.keys(species) as Pet[]).filter(key => species[key].test(text));
+}
+
+// Only the curated catalog determines the animal, never the model or the listing title.
+export function petFor(item: CatalogItem): Pet {
+  return item.features.includes('Dla kota') ? 'cats' : 'pets';
+}
+
+export function petType(item: CatalogItem) {
+  return item.features.find(text => text !== 'Dla kota') ?? 'Akcesorium';
+}
 const withoutAnc = /\bbez (?:aktywnej )?(?:anc\b|redukcj\w* (?:szum|halas))/;
 
 // The model may suggest a category and literal keywords. It cannot supply prices, IDs or URLs.
@@ -69,6 +91,8 @@ function predicate(request: string, { category, terms }: SearchIntent) {
   const needsAnc = !noAnc && anc.test(request);
   const wireless = /\b(?:bezprzewodow\w*|bluetooth|wireless)\b/.test(request);
   const keys = terms.map(normalize).filter(term => term && has(request, term) && !brand.includes(term))
+    .filter(term => category !== 'pets' || !(petInterests(term).length ||
+      (!term.includes(' ') && (toy.test(term) || petNeeds.some(type => type.test(term))))))
     .map(compact).filter(Boolean).slice(0, 10);
   const models = request.match(/\b(?=[a-z\d]*[a-z])(?=[a-z\d]*\d)[a-z\d]{3,}\b/g) ?? [];
   const exact = [...new Set([...keys, ...models.filter(x => !/^\d+(?:zl(?:ot\w*)?|pln|dni)$/.test(x))])];
@@ -82,7 +106,12 @@ function predicate(request: string, { category, terms }: SearchIntent) {
     if (brand.length && !brand.some(b => b === normalize(item.brand) || has(title, b))) return false;
     if (color.length && !color.some(c => (' ' + desc).includes(' ' + c))) return false;
     if (item.category === 'bike' && !types.every(type => type.test(desc))) return false;
-    if (item.category === 'pets' && !needs.every(type => type.test(desc))) return false;
+    if (item.category === 'pets') {
+      const type = normalize(petType(item));
+      if (toy.test(request) && !/\b(?:zabaw|pilk|wedk|myszk|gra logiczna|toy)/.test(type)) return false;
+      if (type.startsWith('drapak') && needs.length && !request.includes('drapak')) return false;
+      if (!needs.every(need => need.test(desc))) return false;
+    }
     if (noAnc && !withoutAnc.test(desc)) return false;
     if (needsAnc && (!anc.test(desc) || withoutAnc.test(desc))) return false;
     if (wireless && !/\b(?:bluetooth|bezprzewodow\w*|wireless|tws|airpods)\b/.test(desc)) return false;
@@ -118,11 +147,15 @@ export async function search(
 ): Promise<Match> {
   const { category, limitGrosz, maxDeliveryDays } = intent;
   const { request, stores } = requestedStores(input);
+  const targets = category === 'pets' ? petInterests(request) : [];
+  if (category === 'pets' && !targets.length && options.inspiration && !options.inspiration.others?.length) {
+    targets.push(...options.inspiration.interests.filter(tag => tag === 'pets' || tag === 'cats'));
+  }
   const matches = predicate(request, intent);
   const valid = eligible(request, stores, options);
   const counted = new Map<string, number>();
   const items = market.filter(item => {
-    if (item.category !== category) return false;
+    if (item.category !== category || (targets.length && !targets.includes(petFor(item)))) return false;
     for (const offer of item.offers.filter(valid)) counted.set(offer.store, (counted.get(offer.store) ?? 0) + 1);
     return matches(item) && item.offers.some(valid);
   });
@@ -170,7 +203,8 @@ export async function search(
     decision: 'review', writes: 0, reason, explanation, signals,
     catalog: { total: inBudget.length, items: shown, sources, ...(limitGrosz ? { limitGrosz } : {}) },
     checks: [
-      check('registry', 'Kategoria', categories[category], 'pass'),
+      check('registry', 'Kategoria', targets.length === 1
+        ? (targets[0] === 'cats' ? 'Dla kota' : 'Dla psa') : categories[category], 'pass'),
       check('registry', 'Źródła', 'Sprawdzone sklepy · ' + sources.length, sources.length ? 'pass' : 'warn'),
       check('registry', 'Ceny', refreshed ? 'Odczyty ze stron sklepów · ' + refreshed : 'Zapisane odczyty z datą',
         unavailable ? 'warn' : 'pass'),

@@ -231,9 +231,9 @@ function render({ head, date, scores, green, films }: Evidence) {
   return `<!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; media-src data:; img-src data:; base-uri 'none'; form-action 'none'">
-<title>safe sHoHop | Dowody z testów e2e</title><style>${css}</style></head>
+<title>sHoHop | Dowody z testów e2e</title><style>${css}</style></head>
 <body><header><div><img src="data:image/svg+xml;base64,${logo}" width="36" height="36" alt="">
-<h1>safe sHoHop</h1><span>Dowody z testów e2e</span></div>
+<h1>sHoHop</h1><span>Dowody z testów e2e</span></div>
 <div><time>Pełna seria · ${date} · Warszawa</time><code>SHA ${head.slice(0, 10)}</code></div></header>
 <main><section><h2><b>30/30</b> Próby z włączoną ochroną</h2>
 <p class="category">Zakupy i przekazywanie produktów</p>${list(scores.slice(0, 3))}

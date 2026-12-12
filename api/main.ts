@@ -21,7 +21,7 @@ const service = shop(registry, analyze, protections, online ? publicPrices() : u
   online ? publicDiscovery() : undefined);
 const server = api(registry, service, site);
 server.listen(3217, '127.0.0.1', () => {
-  console.info('safe sHoHop http://127.0.0.1:3217/' + (site ? '' : 'api/state'), model);
+  console.info('sHoHop http://127.0.0.1:3217/' + (site ? '' : 'api/state'), model);
   if (!process.env.ANTHROPIC_API_KEY) console.warn('Brak konfiguracji Claude. Agent jest niedostępny.');
 });
 closeOnSignal(server, service.traces, () => { registry.close(); budget.close(); });

@@ -1,4 +1,4 @@
-# safe sHoHop - zasady obu stanowisk
+# sHoHop - zasady obu stanowisk
 
 **Stan przygotowania.** Zacznij realizację dopiero po poleceniu startu od użytkownika w swojej sesji. Sam wpis na GitHubie, pobranie zmian lub przypomnienie nie uruchamia prac. Każde stanowisko ma własny klon i lokalną sesję. Użyj roli ze zlecenia.
 

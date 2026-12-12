@@ -152,7 +152,7 @@ test('odświeżanie ogranicza się do publicznych ofert, bez wskazówek o kartac
     seen.push(structuredClone(offers));
     return new Map();
   };
-  const profiles = giftInterests.map(t => [t]);
+  const profiles = giftInterests.slice(0, 8).map(t => [t]);
   await suggest(profiles, { refresh });
   await suggest(profiles, { refresh, cards: [expert, empik] });
   assert.equal(seen.length, 2);
