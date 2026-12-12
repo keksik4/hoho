@@ -1,197 +1,172 @@
+import { useRef, useState } from 'react'
+import type { CSSProperties, PointerEvent, ReactNode } from 'react'
+import type { Decision } from '../../shared/contract.ts'
+import type { Stop } from './logic.ts'
+import type { Phase } from './useOperation.ts'
+import { still } from './glass/controls.tsx'
+import { burst } from './motion.ts'
+import { Skyline, Stage, Tent, Tree, Wheel } from './art/Festival.tsx'
+import { Fan } from './art/People.tsx'
+import { Kiosk, Meeting, Tram } from './art/Street.tsx'
+import { Balloon, Cloud, Lights, Poster, Sparkle, Sun } from './art/Sky.tsx'
 import './panorama.css'
 
-const ink = '#152c50'
-const sun = '#ffd046'
-const blue = '#4789f9'
-const red = '#ff765d'
-const cream = '#fff9df'
 const sequence = (n: number) => Array.from({ length: n }, (_, i) => i)
+const ink = '#12264a'
+const gold = '#ffdb46'
+const cream = '#fff9e8'
+const positions = { buy: 0, transfer: 1, verify: 2 }
 
-function Tree({ x, y, scale = 1, color = '#8ed691' }: { x: number; y: number; scale?: number; color?: string }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      <path d="M-5 0v-52H5V0" fill="#ad725c" />
-      <path fill={color} d="M-27-50C-45-57-40-83-24-87C-23-119 23-116 23-89C43-85 45-61 31-54C28-32-14-29-27-50Z" />
-      <path fill="#213765" opacity=".16" stroke="none" d="M-31-54Q14-45 26-87Q45-75 29-54Q25-39 4-39Q-20-39-31-54" />
-      <path d="M0-19v-50m0 22-13-14m13 7 12-14" fill="none" />
-      <path d="M-15-88q3-12 15-12M-26-74l1-2" stroke="#fff9" strokeWidth="5" />
-    </g>
-  )
-}
-
-function Wheel() {
-  return (
-    <g transform="translate(255 144)" strokeWidth="2.8">
-      <path d="M-46 99-2 0H2L46 99H34L0 19-34 99Z" fill="#fff3d4" />
-      <g className="wheel">
-        <circle r="92" fill="none" strokeWidth="5" />
-        <circle r="79" fill="none" />
-        {sequence(14).map(i => (
-          <g key={i} transform={`rotate(${i * 360 / 14})`}>
-            <path d="M0 0V-95L34-72-40-83" fill="none" opacity=".65" strokeWidth="1.8" />
-            <g transform={`translate(0 -93) rotate(${-i * 360 / 14})`}>
-              <g className="gondola">
-                <path d="M-10 5V-5Q0-13 10-5V5" fill="#f3f5fe" />
-                <path d="M-13 2H13L9 14H-9Z" fill={[red, sun, blue][i % 3]} />
-              </g>
-            </g>
-          </g>
-        ))}
-        <circle r="19" fill={sun} />
-        <circle r="7" fill={cream} />
-      </g>
-    </g>
-  )
-}
-
-function Stage() {
-  return (
-    <g transform="translate(720 250)">
-      <path d="M-278-6H278L268 4H-268Z" fill="#374c81" />
-      {[-1, 1].map(side => (
-        <g key={side} transform={`scale(${side} 1)`}>
-          <path d="M192-152H253V-11H192Z" fill="#3c5891" />
-          <path d="M200-144H245V-18H200Z" fill="#ff856f" />
-          <path d="M223-112L207-76H220L216-51L238-89H225L233-112Z" fill={sun} strokeWidth="3" />
-          <path d="M217-152V-211" fill="none" />
-          <path d="M217-210Q234-220 249-213T289-214Q281-201 267-196L280-183Q265-179 247-185T217-179Z" fill={side < 0 ? sun : blue} />
-          <circle cy="-212" cx="217" r="4" fill={cream} />
-        </g>
-      ))}
-      <path d="M-195-6V-178Q0-279 195-178V-6Z" fill="#3f5c99" />
-      <path d="M-173-6V-159Q0-250 173-159V-6Z" fill="url(#led)" />
-      <path d="M-195-174Q0-274 195-174V-150Q0-249-195-150Z" fill={sun} />
-      {sequence(19).map(i => <circle key={i} cx={(i-9)*20} cy={-211+(i-9)**2*.52} r="4.3" fill={cream} strokeWidth="2" />)}
-      {[-1, 1].map(side => (
-        <g key={side} transform={`scale(${side} 1)`}>
-          {sequence(4).map(i => <path key={i} d={`M173 ${-151+i*34}l21 17-21 17`} fill="#91abde" strokeWidth="2.5"/>)}
-          <path className="beam" d="M117-166 127-165 62-6H-48Z" fill="#7ef3fa" stroke="none" />
-          <path className="beam other" d="M69-174H78L169-45V-10H98Z" fill="#fff4a8" stroke="none" />
-          <path d="M115-168l20 7-5 14-21-7Z" fill="#8feaf9" />
-          <path d="M61-182l18-5 6 14-18 5Z" fill={cream} />
-          <path d="M133-10v-92h37v92Z" fill="#293d65" />
-          {[-80, -35].map(y => (
-            <g key={y}>
-              <circle cx="151" cy={y} r="13" fill="#798cd1" />
-              <circle cx="151" cy={y} r="6" fill={ink} />
-            </g>
-          ))}
-        </g>
-      ))}
-      <g transform="rotate(-6)">
-        <path d="M-104-105l-13-2M101-119l13-8M-92-64l-12 9M92-70l18 1" stroke="#ffa4c3" strokeWidth="5" />
-        <text className="neon" y="-109" textAnchor="middle" fill={cream}>NEON</text>
-        <text className="neon" y="-57" textAnchor="middle" fill={sun}>PARK</text>
-      </g>
-      <g strokeWidth="2.5">
-        <circle className="bounce" cy="-36" r="12" fill="#ffbb82"/>
-        <path d="M-12-36q8-2 13-9 5 7 12 6Q10-52 0-51T-12-36" fill={ink}/>
-        <path d="M-24-20-43-42m67 22 17-23" stroke={cream} strokeWidth="8"/>
-        <path d="M-19-9Q-19-29 0-29T19-9Z" fill={sun} />
-        <rect x="-47" y="-20" width="94" height="14" fill={blue}/>
-      </g>
-      <rect x="-206" y="-10" width="412" height="12" fill="#6b87bc"/>
-      <g strokeWidth="2">
-        {sequence(31).map(i => (
-          <g key={i} transform={`translate(${(i-15) * 13},${1+i%3*3})`}>
-            <g className="fan" style={{ animationDelay: -i*.23 + 's' }}>
-              {i%3 === 1 && <path d="M-5-4-11-18m16 14 9-21" fill="none" strokeWidth="4" />}
-              <circle cy={-11} r={6} fill={ink}/>
-              <path d="M-9 3Q-9-8 0-8T9 3Z" fill={[blue, sun, red, '#8365ce', cream][i%5]}/>
-            </g>
-          </g>
-        ))}
-      </g>
-    </g>
-  )
-}
-
-function Tent({ x, color }: { x: number; color: string }) {
-  return (
-    <g transform={`translate(${x} 241)`}>
-      <path d="M-60-6V-68H60V-6Z" fill={cream} />
-      <path d="M-48-18V-72H48V-18Z" fill="#4579a2"/>
-      <path d="M-70-65Q-13-88 0-115Q13-88 70-65Z" fill={color} />
-      <path d="M-29-65Q-5-90 0-115Q7-94 32-65Z" fill={cream} />
-      <path d="M0-114v-32l32 10L0-127Z" fill={color} />
-      {sequence(7).map(i => <path key={i} d={`M${-70+i*20}-65h20v7a10 10 0 0 1-20 0Z`} fill={i%2 ? cream : color}/>)}
-      <rect x="-64" y="-24" width="128" height="22" fill={color} />
-    </g>
-  )
-}
-
-function Skyline() {
-  return (
-    <g stroke="#648db8" fill="#a3cfea" strokeWidth={2}>
-      {sequence(52).map(i => {
-        const height = 41 + ((i*357)%79)
-        return (
-          <g key={i} transform={`translate(${i*53-610} ${232-height})`}>
-            <rect width="61" height={height} rx="2" />
-            <rect x="7" y="-6" width="37" height="6" />
-            <path d="M8 13h8m8 0h8m8 0h8M8 27h8m8 0h8m8 0h8M8 41h8m8 0h8m8 0h8"
-              stroke="#d7eff8" strokeWidth="6"/>
-          </g>
-        )
-      })}
-    </g>
-  )
-}
-
-function Sky() {
+function Street() {
   return (
     <>
-      <g className="clouds" stroke="#6da4d7" strokeWidth="2.5" fill="#fffdf3">
-        {[[-15,98,1.3],[408,50,.72],[1020,87,1.33],[1372,48,.94]].map(([x,y,k],i) =>
-          <g key={i} transform={`translate(${x} ${y}) scale(${k})`}>
-            <path d="M-100 0Q-93-14-70-13Q-57-35-30-28C-18-69 45-61 47-18Q75-30 87 0Z"/>
-            <path d="M-71 8h90m9 0h27"/>
-          </g>
-        )}
-      </g>
-      <g transform="translate(1165 43)">
-        <g className="sun" stroke="#f8a237" strokeWidth="5">
-          {sequence(12).map(i => <path key={i} d="M0-48v-9" transform={`rotate(${i*30})`}/>)}
-          <circle r="36" fill="#ffdc51" />
-          <path d="M-25-7q4-14 20-18" fill="none" stroke={cream} />
-        </g>
-      </g>
-      <path d="M328 43q12 0 15 10 6-10 17-9m4-15q9 0 12 7 7-8 14-6m598 8q9 0 12 7 7-8 14-6"
-        strokeWidth="4" fill="none" />
+      <path d="M-1800 544H5100V1550H-1800Z" fill="#ffcf97" />
+      <path d="M-1800 562H5100V607H-1800Z" fill="#91aecb" />
+      <path d="M-1800 579H5100M-1800 593H5100" />
+      <path d="M-1800 603H5100V627H-1800Z" fill="#ffb982" />
+      <path d="M-1800 604H5100V619H-1800Z" fill="#fff3cd" />
+      <path d="M-1800 703H5100M-1800 805H5100M-1800 681H5100" stroke="#ce81644d" strokeWidth="4" />
+      <path d="M-1800 647H5100M-1760 739H5100" stroke={cream} strokeWidth="6" strokeDasharray="35 20 9 154"/>
+      <path d="M-1800 613H5100" stroke="#df8966" strokeDasharray="12 124" strokeWidth="9" />
+      <path d="M-1800 583H5100" stroke="#33466c" strokeWidth="11" strokeDasharray="6 28" strokeLinecap="butt" />
+      <path d="M-1800 620H5100V840H-1800Z" fill="url(#dust)" opacity=".34" stroke="none"/>
+      {sequence(26).map(i => <path key={i} d={`M${-830+i*167} 625l-36 56m15 22-69 102`}
+        fill="none" stroke="#ce816455" strokeWidth="4"/>)}
     </>
   )
 }
 
-export function Panorama() {
+function Shrub({ x, y, flip = false }: { x: number; y: number; flip?: boolean }) {
   return (
-    <div className="panorama" aria-hidden="true">
-      <svg viewBox="0 0 1440 300" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round">
-        <defs>
-          <linearGradient id="led" x2="0" y2="1">
-            <stop stopColor="#38397f" />
-            <stop offset="1" stopColor="#9752cc" />
-          </linearGradient>
-        </defs>
-        <Sky />
-        <Skyline />
-        <Wheel />
-        <path d="M-1700 220H-10Q160 198 477 226T992 224T1455 221H3200V271H-1700Z" fill="#bce080" />
-        <Tree x={35} y={238} scale={1.4} />
-        <Tree x={120} y={248} scale={.8} color="#ffbe58" />
-        <Tree x={368} y={242} scale={1.1} />
-        <Tree x={432} y={245} scale={.8} color="#b4e470" />
-        <Tree x={1005} y={242} scale={1.1} color="#b4e470" />
-        <Tree x={1047} y={248} scale={.73} />
-        <Tree x={1412} y={237} scale={1.24} color="#ffa95e" />
-        <Tent x={1162} color={red} />
-        <Tent x={1306} color={sun} />
-        <path d="M-1700 237H3200V305H-1700Z" fill="#ffe5ae" />
-        <path d="M-1700 262H3200V284H-1700Z" fill="#93b3cc" />
-        <path d="M-1700 272H3200M-1700 278H3200" strokeWidth="2" />
-        <path d="M-1700 287H3200V304H-1700" stroke="none" fill="#f6bf8e" />
-        <path d="M-1700 297H3200" strokeWidth="3" strokeDasharray="37 14 8 122" stroke="#fff2c7" />
-        <Stage />
-      </svg>
+    <g transform={`translate(${x} ${y}) scale(${flip?-1:1} 1)`} strokeWidth="5">
+      <path d="M-200 122V-88Q-196-149-125-142Q-75-220-2-180Q39-163 34-115Q125-114 117-35Q194-51 199 31L220 122Z" fill="#4ab891" />
+      <path d="M-200 123V-33Q-156-105-87-73Q-51-132 5-94Q44-64 31-31Q84-45 125 23Q190 3 229 108Z" fill="#93d777"/>
+      <path d="M-96-5q16-10 48-3M-34-69q12-19 35 1M-22-167q17-1 24 11M73-77q6 0 11 8" stroke="#d4f1a6" strokeWidth="9" fill="none"/>
+      {[[-3,-39],[56,20],[-90,-112],[76,-13]].map(([a,b],i) =>
+        <g key={i} transform={`translate(${a} ${b}) rotate(${i*35})`} strokeWidth="2.8">
+          <path d="M0-6q10-19 17-7 6 8-8 12 22 3 11 14-7 5-15-6-4 18-14 11-7-6 2-14-19 3-14-8 2-9 13-4-7-17 4-16 7 0 4 18" fill={i%2?'#ff8b89':cream}/>
+          <circle r="7" fill={gold}/>
+        </g>)}
+    </g>
+  )
+}
+
+function Backdrop() {
+  return (
+    <g>
+      <g className="far">
+        <g className="clouds">
+          <Cloud x={55} y={296} scale={1.4} /><Cloud x={840} y={247} scale={1.14} />
+          <Cloud x={-302} y={412} scale={1.85} /><Cloud x={1270} y={341} scale={1.48} />
+          <Cloud x={1943} y={252} scale={1.6} /><Cloud x={2406} y={381} scale={1.16} />
+        </g>
+        <path d="M-1100 528Q-415 212 354 452T1537 421T2562 471T4146 398V559H-1100Z" fill="#8bcce5" stroke="none"/>
+        <g transform="translate(-250 123) scale(1.7)" opacity=".9"><Skyline /></g>
+        <g transform="translate(600 412) scale(1.4)"><Wheel /></g>
+        <g transform="translate(1600 241) scale(.9)"><Balloon /></g>
+        <path d="M-1200 510Q40 463 620 502T1712 502T2700 492T4390 503V573H-1200Z" fill="#98d682" />
+        <path d="M-1200 544Q40 502 620 538T1712 520T2700 536T4390 522V582H-1200Z" fill="#c6e990" strokeWidth="2.5"/>
+        <g transform="translate(413 286) scale(.98)"><Tent x={340} color="#ff8465" /></g>
+        {sequence(23).map(i => <Tree key={i} x={i*164-480} y={539} scale={1.02+i%4*.32}
+          color={['#8fd395','#ffc563','#a7dd6d','#78c69a'][i%4]}/>)}
+      </g>
+      <Street />
+    </g>
+  )
+}
+
+function SkyShow() {
+  return (
+    <>
+      <g className="sun-position">
+        <g transform="translate(108 154) rotate(-8)"><Sun /></g>
+      </g>
+      <g className="stars">
+        {sequence(29).map(i=><Sparkle key={i} x={(i*371)%1290-120} y={(i*137)%439} size={.31+i%4*.13} color={i%2?gold:cream}/>)}
+        <path d="M146 47Q78 116 171 136A58 58 0 1 1 146 47" fill="#ffea91"/>
+      </g>
+      <g className="near">
+        <g className="station at-booth" transform="translate(49 10) scale(.92)"><Poster /></g>
+        <g className="station at-stop" transform="translate(1480 50)">
+          <g transform="translate(-245 164) scale(1.38)"><Balloon /></g>
+          <g transform="rotate(-6)">
+            <path d="M-146 108Q-146 72-110 72H246Q281 72 281 108V175Q281 211 246 211H-110Q-146 211-146 175Z" fill={ink} />
+            <rect x="-146" y="61" width="427" height="139" rx="33" fill="#ffebbc" strokeWidth="6"/>
+            <rect x="-127" y="79" width="98" height="103" rx="20" fill="#2455ed" />
+            <text x="-78" y="152" className="number-type" textAnchor="middle" fill={cream} stroke="none">02</text>
+            <text x="12" y="123" className="sign-type" fill={ink} stroke="none">PRZYSTANEK</text>
+            <text x="9" y="160" className="booth-type" fill={ink} stroke="none">Festiwal</text>
+          </g>
+          <Sparkle x={-146} y={10} color={gold} />
+          <Sparkle x={309} y={178} />
+        </g>
+      </g>
+      <Lights />
+    </>
+  )
+}
+
+type Props = { step: Stop; phase?: Phase; decision?: Decision; children?: ReactNode }
+
+export function Panorama({ step, phase, decision, children }: Props) {
+  const stage = useRef<HTMLDivElement>(null)
+  const [ride, setRide] = useState(0)
+  function tilt(e?: PointerEvent) {
+    if (!stage.current || still()) return
+    const node = stage.current
+    const box = node.getBoundingClientRect()
+    node.style.setProperty('--dx', (e ? (e.clientX - box.x) / box.width - .5 : 0) * 21 + 'px')
+    node.style.setProperty('--dy', (e ? (e.clientY - box.y) / box.height - .5 : 0) * 12 + 'px')
+  }
+  return (
+    <div className="world" ref={stage} style={{ '--stop': positions[step] } as CSSProperties}>
+      <div className="sky" />
+      <div className="art" onPointerMove={tilt} onPointerLeave={() => tilt()}>
+        <svg className="landscape" viewBox="0 0 920 840" stroke={ink} strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+          <defs>
+            <linearGradient id="led" x2="0" y2="1">
+              <stop stopColor="#38397f" />
+              <stop offset="1" stopColor="#9752cc" />
+            </linearGradient>
+            <pattern id="dust" width="18" height="18" patternUnits="userSpaceOnUse">
+              <circle r="1.7" fill="#d8824f" stroke="none" cx="4" cy="4" />
+              <circle r="1.7" fill="#d8824f" stroke="none" cx="13" cy="13" />
+            </pattern>
+          </defs>
+          <Backdrop />
+          <g className="near">
+            <g transform="translate(-272 125) scale(1.76)"><Wheel /></g>
+            <g transform="translate(1428 112) scale(1.83)"><Wheel /></g>
+            {[-185,813,1038,1887,2194,2816].map((x,i) => <Tree key={x} x={x} y={552} scale={2+i%3*.25} color={i%2?'#ffae63':'#b0e47d'}/>)}
+            <g className="station at-show" transform="translate(1190 120) scale(1.82)"><Stage /></g>
+          </g>
+          <g className="tram-lane" key={ride}>
+            <g transform="translate(0 582)"><Tram /></g>
+          </g>
+          <g className="near">
+            <g className="station at-booth">
+              <Kiosk phase={phase} decision={decision} />
+              <g transform="translate(264 737) scale(1.13)"><g className="walk-in"><Fan /></g></g>
+            </g>
+            <g className="station at-stop"><Meeting /></g>
+          </g>
+          <g className="night-tint" stroke="none"><rect x="-2000" y="0" width="7000" height="1600" fill="#363783" /></g>
+          <SkyShow />
+          <g className="front">
+            <Shrub x={-70} y={882} />
+            <Shrub x={949} y={878} flip />
+            <Shrub x={2090} y={856} />
+            <Shrub x={3150} y={851} flip />
+          </g>
+        </svg>
+        <button type="button" className="play-scene" aria-label="Wyślij tramwaj na trasę" data-play
+          onClick={event => {
+            const rect = event.currentTarget.getBoundingClientRect()
+            burst(rect.x + rect.width * .5, rect.y + rect.height * .4, 25)
+            setRide(value => value + 1)
+          }} />
+      </div>
+      {children}
     </div>
   )
 }

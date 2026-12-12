@@ -1,0 +1,76 @@
+.busy, .issue, .outcome { padding: 16px; border-radius: 16px; font-weight: 600; animation: appear .38s var(--ease) backwards }
+.busy { background: #e5f3ff }
+.issue { flex-wrap: wrap; background: #ffebe3; color: #81271d; animation: shake .45s var(--ease) }
+.sheet > .issue, .sheet > .busy { padding-block: 36px }
+.issue div { flex: 1 1 190px }
+.issue button { min-height: 44px; padding: 8px 12px; font-size: 15px }
+.spinner { animation: turn 1s linear infinite }
+.outcome { border: 1.5px solid; display: grid; gap: 8px; font-weight: 540; scroll-margin-block: 20px; line-height: 1.32 }
+.outcome h3 svg { animation: flip-in .58s var(--spring) }
+.outcome ul { padding-left: 21px; font-size: 16px }
+.outcome li+li { margin-top: 5px }
+.outcome li { animation: appear .36s var(--ease) backwards }
+.outcome li:nth-child(2) { animation-delay: .08s }
+.outcome li:nth-child(n+3) { animation-delay: .16s }
+.allow { background: #e0f6ea; color: #10513c }
+.review { background: #fff3c3; color: #68460b }
+.deny { background: #ffece5; color: #872416 }
+.neutral { background: #f0f3ff }
+.fine { font-size: 14px; font-weight: 650 }
+.fine b { margin-left: 3px }
+.proof summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 750;
+  min-height: 36px;
+  border-block: 1px solid #293d5d36;
+  list-style: none;
+}
+.proof summary::-webkit-details-marker { display: none }
+.proof svg { transition: transform .3s var(--spring) }
+.proof[open] summary svg { transform: rotate(180deg) }
+.proof summary:hover { text-decoration: underline; text-underline-offset: 3px }
+.checks { margin: 0; display: grid; gap: 4px }
+details .checks { margin-top: 6px }
+.check { border-radius: 9px; background: #e6f4ed; padding: 6px 9px; color: #134a39; animation: appear .24s var(--ease) backwards }
+.check:nth-child(2) { animation-delay: .055s }
+.check:nth-child(n+3) { animation-delay: .11s }
+.check.block { color: #7d1b14; background: #ffdad0 }
+.check.warn { color: #704808; background: #fff0c4 }
+.check dt { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 640 }
+.check dt svg { flex: none }
+.check b { font-size: 12px; margin-left: auto }
+.check dd { margin: 0 0 0 23px; font-size: 16px; font-weight: 780 }
+.check dt, .check dd { overflow-wrap: anywhere }
+dialog {
+  border: 2px solid;
+  box-shadow: 0 6px var(--ink);
+  padding: 24px;
+  width: min(94vw, 510px);
+  border-radius: 24px;
+  color: var(--ink);
+  background: var(--cream);
+}
+dialog[open] { animation: open .43s var(--spring) }
+dialog::backdrop { background: #11254b80; backdrop-filter: blur(7px); animation: fade .26s }
+body:has(dialog[open]) { overflow: hidden }
+dialog > p { margin: 20px 0 }
+.history { list-style: none; padding: 0 }
+.history li { padding: 12px 0; border-top: 1px solid #cedae9; margin-top: 12px }
+.history p { margin: 8px 0 }
+.history time, .history small { color: var(--body); font-size: 14px }
+.history small { display: block; margin-top: 5px }
+.history summary { font-size: 15px; color: var(--blue); font-weight: 680 }
+.history details[open] small { animation: appear .32s var(--ease) }
+.spark, .flyer { position: fixed; display: block; pointer-events: none; z-index: 20 }
+.spark { width: 7px; height: 9px; outline: 1px solid #11254a50 }
+.flyer { width: 80px; height: 70px }
+@keyframes open { from { opacity: 0; transform: translateY(36px) scale(.9) } }
+@keyframes fade { from { opacity: 0 } }
+@keyframes arrive { from { opacity: 0; transform: translateY(76px) rotate(3deg) } }
+@keyframes flip-in { from { opacity: 0; transform: perspective(350px) rotateY(-80deg) rotateZ(-11deg) translateY(8px) } }
+@keyframes appear { from { opacity: 0; transform: translateY(10px) } }
+@keyframes wiggle { 0%,100% { transform: none } 33% { transform: rotate(20deg) } 60% { transform: rotate(-16deg) } }
+@keyframes shake { 24%,64% { transform: translateX(5px) } 44%,84% { transform: translateX(-3px) } }

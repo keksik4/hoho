@@ -40,6 +40,16 @@ test('only supported results with complete evidence and well-formed signals are 
   ]) assert.equal(isResult({ ...result, ...change }), false)
 })
 
+test('decision and history checks use the same validated sources and statuses', () => {
+  const check = { label: 'Zgoda', value: 'Czeka na Ciebie', status: 'warn', source: 'policy' }
+  assert(isResult({ ...result, checks: [check], evidence: { ...event, checks: [check] } }))
+  for (const change of [{ status: 'verified' }, { source: 'unknown' }, { value: {} }, { label: null }]) {
+    const checks = [{ ...check, ...change }]
+    assert(!isResult({ ...result, checks }))
+    assert(!isResult({ ...result, evidence: { ...event, checks } }))
+  }
+})
+
 test('verify sends the verbatim seller quote separately from the request', async t => {
   const intent = { kind: 'verify', offerId: 'suspect', text: ' Möchtest du ein Ticket?\n🎫' } as const
   const body = { message: 'Sprawdź ofertę', intent }
