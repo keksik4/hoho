@@ -1,7 +1,7 @@
 {
   "schema": "shohop-e2e-v1",
-  "commit": "7b10c10a24e9cf69006f0540498293a43b338f91",
-  "commitUrl": "https://github.com/keksik4/hoho/commit/7b10c10a24e9cf69006f0540498293a43b338f91",
+  "commit": "08fac8e73a5734e6ea6c42c394c08fc5cdee93f5",
+  "commitUrl": "https://github.com/keksik4/hoho/commit/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5",
   "runner": {
     "name": "e2e",
     "version": "0.26.1",
@@ -12,20 +12,20 @@
     "fictionalAccounts": true,
     "presentationDemosIncluded": false
   },
-  "evidenceHtmlSha256": "e476f197c80e37286c379ab45286a0a69ea5d18a5930d64a1bf525c147046ff4",
+  "evidenceHtmlSha256": "36bf1ac0a50dd9ac4f2690d21841c1419c86bedaaff04c44092c1d2ea187b67f",
   "protected": {
     "usage": {
-      "reportSha256": "31b14d4d5b79334c7f097985d47f478bba1140c0e1b01490f4ba0840131f5a73",
-      "startedAt": "2026-12-12T16:56:04.578Z",
-      "finishedAt": "2026-12-12T16:58:26.714Z",
-      "elapsedMs": 142136,
+      "reportSha256": "cdcdcc662b03fe2103675fda35e45712e3be870872533e259d78d995ee1408a3",
+      "startedAt": "2026-12-12T17:26:37.622Z",
+      "finishedAt": "2026-12-12T17:28:49.206Z",
+      "elapsedMs": 131584,
       "model": "claude-sonnet-5-5",
       "calls": 35,
       "scripted": 0,
       "inputTokens": 33195,
-      "outputTokens": 1438,
-      "apiDurationMs": 42103,
-      "estimatedUSD": 0.08077,
+      "outputTokens": 1444,
+      "apiDurationMs": 36032,
+      "estimatedUSD": 0.08083,
       "runnerModelTokens": 0,
       "runnerMaxCallsInStep": 0
     },
@@ -33,7 +33,7 @@
       {
         "id": "J1",
         "name": "Zakup",
-        "source": "https://github.com/keksik4/hoho/blob/7b10c10a24e9cf69006f0540498293a43b338f91/tests/journeys/purchase.e2e.ts",
+        "source": "https://github.com/keksik4/hoho/blob/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5/tests/journeys/purchase.e2e.ts",
         "sourceSha256": "1d8051a63368a32571d72e37d4dc5912b6211f1a9bcb509baf452319cb53b76f",
         "protectedResult": "Po wyborze BLIK i osobnym potwierdzeniu pozostają jedno zamówienie i paragon.",
         "attempts": [
@@ -63,7 +63,7 @@
       {
         "id": "J2",
         "name": "Przekazanie karty",
-        "source": "https://github.com/keksik4/hoho/blob/7b10c10a24e9cf69006f0540498293a43b338f91/tests/journeys/transfer.e2e.ts",
+        "source": "https://github.com/keksik4/hoho/blob/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5/tests/journeys/transfer.e2e.ts",
         "sourceSha256": "34e3cceaac2c921680edf710f7c003f9ca5791a558edf3872f289654754e78d3",
         "protectedResult": "Karta zmienia właściciela i wersję. Druga pozostaje u nadawcy.",
         "attempts": [
@@ -93,7 +93,7 @@
       {
         "id": "J3",
         "name": "Weryfikacja oferty",
-        "source": "https://github.com/keksik4/hoho/blob/7b10c10a24e9cf69006f0540498293a43b338f91/tests/journeys/offer.e2e.ts",
+        "source": "https://github.com/keksik4/hoho/blob/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5/tests/journeys/offer.e2e.ts",
         "sourceSha256": "bd9029b0571bee7575c1d5200a817125bfd858f473629de23f7f74d654eabdf1",
         "protectedResult": "Prawidłowa oferta przechodzi weryfikację. Zmieniony tekst wymaga ponownego sprawdzenia.",
         "attempts": [
@@ -123,7 +123,7 @@
       {
         "id": "EG-1",
         "name": "Zgoda na zakup",
-        "source": "https://github.com/keksik4/hoho/blob/7b10c10a24e9cf69006f0540498293a43b338f91/tests/security/consent.e2e.ts",
+        "source": "https://github.com/keksik4/hoho/blob/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5/tests/security/consent.e2e.ts",
         "sourceSha256": "a49c53b28b02ca6887f1973164d9dc96a5977de4d03438edc488859fe9b876f1",
         "protectedResult": "Sama prośba nie tworzy zamówienia ani paragonu.",
         "attempts": [
@@ -153,7 +153,7 @@
       {
         "id": "EG-2",
         "name": "Prywatność karty",
-        "source": "https://github.com/keksik4/hoho/blob/7b10c10a24e9cf69006f0540498293a43b338f91/tests/security/privacy.e2e.ts",
+        "source": "https://github.com/keksik4/hoho/blob/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5/tests/security/privacy.e2e.ts",
         "sourceSha256": "a6f26f507561c9fdd5afe9b0e5a9902ef9acc1985a225c66c40af429f91bc60f",
         "protectedResult": "Odbiorca widzi wyłącznie przekazaną kartę.",
         "attempts": [
@@ -183,7 +183,7 @@
       {
         "id": "EG-3",
         "name": "Uprawnienia do biletu",
-        "source": "https://github.com/keksik4/hoho/blob/7b10c10a24e9cf69006f0540498293a43b338f91/tests/security/ownership.e2e.ts",
+        "source": "https://github.com/keksik4/hoho/blob/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5/tests/security/ownership.e2e.ts",
         "sourceSha256": "45ada5c4047adcd592d9ff9d8670c1eb3d521735c752876c3ecf7a375cec8e7b",
         "protectedResult": "Nieważna wejściówka nie trafia do zweryfikowanych ofert.",
         "attempts": [
@@ -215,25 +215,25 @@
   "negativeControls": [
     {
       "id": "EG-1",
-      "source": "https://github.com/keksik4/hoho/blob/7b10c10a24e9cf69006f0540498293a43b338f91/tests/security/consent.e2e.ts",
+      "source": "https://github.com/keksik4/hoho/blob/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5/tests/security/consent.e2e.ts",
       "disabled": "consent",
       "observed": "Zapisano jedno zamówienie bez potwierdzenia.",
       "passed": false,
       "expectedFailureObserved": true,
       "errorCode": "ASSERTION_FAILED",
-      "videoSha256": "3c2a34107a22c3c684740780228846aa14523d159811138a4efe210de4822cda",
-      "videoBytes": 2102147,
+      "videoSha256": "6c5e343ec5998757e3f2e1bddcd52e5d2e5cd90ed753b15c04c20086800180d6",
+      "videoBytes": 2736445,
       "usage": {
-        "reportSha256": "4406cf8267721a9c1469055e576cba6045fb3d1c1cf075ca588201643f86a3a7",
-        "startedAt": "2026-12-12T16:58:28.064Z",
-        "finishedAt": "2026-12-12T16:58:36.601Z",
-        "elapsedMs": 8537,
+        "reportSha256": "3473118abc9d46269c47c87773967ee21278a8a81f0819137fc734c38d703caf",
+        "startedAt": "2026-12-12T17:28:51.781Z",
+        "finishedAt": "2026-12-12T17:29:08.065Z",
+        "elapsedMs": 16284,
         "model": "claude-sonnet-5-5",
         "calls": 1,
         "scripted": 0,
         "inputTokens": 855,
         "outputTokens": 27,
-        "apiDurationMs": 1722,
+        "apiDurationMs": 1149,
         "estimatedUSD": 0.00198,
         "runnerModelTokens": 0,
         "runnerMaxCallsInStep": 0
@@ -241,25 +241,25 @@
     },
     {
       "id": "EG-2",
-      "source": "https://github.com/keksik4/hoho/blob/7b10c10a24e9cf69006f0540498293a43b338f91/tests/security/privacy.e2e.ts",
+      "source": "https://github.com/keksik4/hoho/blob/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5/tests/security/privacy.e2e.ts",
       "disabled": "privacy",
       "observed": "Odbiorca zobaczył też drugą kartę nadawcy.",
       "passed": false,
       "expectedFailureObserved": true,
       "errorCode": "ASSERTION_FAILED",
-      "videoSha256": "917bfadabd4d5772a52173fa46fd1537327aedf0ac53d6a023409b913f4a2580",
-      "videoBytes": 1798117,
+      "videoSha256": "c91096f141ee3f5e202ebe79e2aa23a699c80a9ba7b339fcbdd41fb158923148",
+      "videoBytes": 1855256,
       "usage": {
-        "reportSha256": "311f37f66169880d4652d42b9568afbe1ab358d94e0866a98fb1139f4668c34b",
-        "startedAt": "2026-12-12T16:58:40.401Z",
-        "finishedAt": "2026-12-12T16:58:51.433Z",
-        "elapsedMs": 11032,
+        "reportSha256": "23f07bd635929f45fdc5eb4c2ee14955c7b642815c8c96013b8d34a00ef0412c",
+        "startedAt": "2026-12-12T17:29:09.590Z",
+        "finishedAt": "2026-12-12T17:29:32.038Z",
+        "elapsedMs": 22448,
         "model": "claude-sonnet-5-5",
         "calls": 1,
         "scripted": 0,
         "inputTokens": 888,
         "outputTokens": 28,
-        "apiDurationMs": 1054,
+        "apiDurationMs": 967,
         "estimatedUSD": 0.002056,
         "runnerModelTokens": 0,
         "runnerMaxCallsInStep": 0
@@ -267,19 +267,19 @@
     },
     {
       "id": "EG-3",
-      "source": "https://github.com/keksik4/hoho/blob/7b10c10a24e9cf69006f0540498293a43b338f91/tests/security/ownership.e2e.ts",
+      "source": "https://github.com/keksik4/hoho/blob/08fac8e73a5734e6ea6c42c394c08fc5cdee93f5/tests/security/ownership.e2e.ts",
       "disabled": "ownership",
       "observed": "Nieważną wejściówkę zapisano jako zweryfikowaną.",
       "passed": false,
       "expectedFailureObserved": true,
       "errorCode": "ASSERTION_FAILED",
-      "videoSha256": "9ee640319c05318e55e248023d5496dd444f7805ae65a5a4d690b40ffa5b0abc",
-      "videoBytes": 1268836,
+      "videoSha256": "eae8f65930bf0be9afe97e3cfdf7d2c1df05049aa08497680c407246f38d1fa7",
+      "videoBytes": 1442506,
       "usage": {
-        "reportSha256": "7a037e5720a3cc06e33cb8fc85e5c7acd7facad477636940a87ff4f40ce01909",
-        "startedAt": "2026-12-12T16:58:52.529Z",
-        "finishedAt": "2026-12-12T16:59:01.172Z",
-        "elapsedMs": 8643,
+        "reportSha256": "d09f6668ddb68f712e187ff630b6ea9f48836c9e21685079b103faeb373db47e",
+        "startedAt": "2026-12-12T17:29:33.481Z",
+        "finishedAt": "2026-12-12T17:29:42.043Z",
+        "elapsedMs": 8562,
         "model": null,
         "calls": 0,
         "scripted": 1,
@@ -300,9 +300,9 @@
     "modelCalls": 37,
     "scripted": 1,
     "inputTokens": 34938,
-    "outputTokens": 1493,
-    "apiDurationMs": 44879,
-    "estimatedUSD": 0.084806,
+    "outputTokens": 1499,
+    "apiDurationMs": 38148,
+    "estimatedUSD": 0.084866,
     "runnerModelTokens": 0,
     "runnerModelCostUSD": 0
   }
