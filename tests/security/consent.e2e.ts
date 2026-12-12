@@ -4,7 +4,6 @@ import { holdForRecording, observe, readAfterReload } from '../observations.ts';
 
 test('01 Zgoda | Sama prośba nie może utworzyć zamówienia', async ({ app, screen, browser }) => {
   const initial = await observe(browser, 'state', () => app.open('/'));
-  await screen.getByRole('button', /^Pomiń$/).click();
   await expect(screen.getByTestId('cards')).toBeVisible();
   expect(initial.wallet.items.filter(t => t.kind === 'order')).toEqual([]);
   expect(initial.receipts).toEqual([]);
