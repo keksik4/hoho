@@ -144,6 +144,7 @@ button.catalog-photo:focus-visible { outline-offset: -4px }
 .catalog-copy h3 button:hover { color: var(--blue) }
 .catalog-copy h3 button:hover svg { transform: translateX(3px) }
 .catalog-price { display: grid; gap: 1px; padding-block: 1px 3px }
+.catalog-price .catalog-saving { color: #086549; font-weight: 690; margin-bottom: 2px }
 .catalog-price strong {
   font: 680 22px/1.16 var(--display);
   letter-spacing: -.036em;

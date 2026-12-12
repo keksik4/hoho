@@ -147,6 +147,14 @@ export function rankForProfile(items: CatalogItem[], profile: Inspiration, reque
     const match = suitable ? fit(item, text, profile) : undefined;
     return { item, match, priority: match?.strength ?? (suitable ? 0 : -1) };
   });
+  // Hide children's variants for adults when suitable alternatives exist.
+  // An explicit model or a request for children's sizes stays selectable.
+  if (profile.ageGroup === 'adult' || profile.ageGroup === 'senior') {
+    const suitable = ranked.filter(row => !/dzieci|najmłodsz|junior|młodzież/i.test([row.item.title, ...row.item.features].join(' ')));
+    if (suitable.length && !/\b(?:dzieci\w*|junior|kids?|child\w*)\b/.test(request)) {
+      ranked.splice(0, ranked.length, ...suitable);
+    }
+  }
   if (!/\bnajtan|\bnajnizsz\w* cen/.test(request)) {
     ranked.sort((a, b) => b.priority - a.priority);
   }

@@ -18,7 +18,7 @@ import { ClientError } from './contracts.ts';
 import { isLiveId } from './market.ts';
 import { productQuery, type WebFinder } from './web-search.ts';
 import type { PublicSearch } from './hosted-search.ts';
-import { findEvents } from './events.ts';
+import { eventsWithListings } from './events.ts';
 import { compareBeforePayment, compareElsewhere } from './comparison.ts';
 import { publicAdvisor } from './advisor.ts';
 
@@ -90,7 +90,7 @@ function forRegistry(registry: Registry, traces: TraceBus, analyze: Analyzer, gu
     traces,
     async events(actor: Session, body: unknown) {
       registry.assertCurrent(actor);
-      const result = await findEvents(body, events);
+      const result = await eventsWithListings(body, events);
       registry.assertCurrent(actor);
       return result;
     },

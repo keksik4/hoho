@@ -7,7 +7,7 @@ import { catalog, initialPrices } from './catalog.ts';
 import { catalogStats, catalogStores, market, PriceBook } from './market.ts';
 import { ClientError, type User } from './contracts.ts';
 import { initialTickets, listings, type Registration } from './tickets.ts';
-import { initialGifts, migrateGiftCards } from './wallet.ts';
+import { giftEdition, initialGifts, migrateGiftCards } from './wallet.ts';
 
 export type Session = { space: string; user: User; digest: string };
 export type Entry = Item & { owner: User };
@@ -177,8 +177,8 @@ export class Registry {
       const token = randomBytes(32).toString('hex');
       const space = randomUUID();
       const session: Session = { space, user: 'max', digest: sessionHash(token) };
-      this.db.prepare('INSERT INTO spaces(id,digest,viewer,created) VALUES(?,?,?,?)')
-        .run(space, session.digest, session.user, Date.now());
+      this.db.prepare('INSERT INTO spaces(id,digest,viewer,created,giftEdition) VALUES(?,?,?,?,?)')
+        .run(space, session.digest, session.user, Date.now(), giftEdition);
       // Keep only the owner keys required by historical foreign keys.
       const owner = this.db.prepare('INSERT INTO wallets VALUES(?,?,0)');
       owner.run(space, 'max');
@@ -361,6 +361,7 @@ export class Registry {
     const id = 'Z' + String(Number(count!.n) + 1).padStart(3, '0');
     const receipt: Receipt = {
       orderId: id, merchant: deal.merchant, title: product.title, totalGrosz: price,
+      ...(deal.coupon ? { coupon: deal.coupon } : {}),
       ...(deal.url && publicSources.get(deal.url) === deal.merchant &&
         product.deals.some(d => d.dealId === deal.dealId && d.url === deal.url) ? { url: deal.url } : {}),
       paidAt: new Date().toISOString(), method, simulated: true, ...(used ? { gift: used } : {}),

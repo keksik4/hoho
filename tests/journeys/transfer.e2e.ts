@@ -48,7 +48,7 @@ test('Przekazanie · Ola dostaje G200 v2, Max zachowuje G050', async ({ app, bro
   const max = await readAfterReload(browser);
   await screen.getByTestId('cards').waitFor();
   await other.waitFor();
-  expect(max.wallet.items).toEqual([retained]);
+  expect(max.wallet.items).toEqual(start.wallet.items.filter(item => item.id !== card.id));
   expect(max.wallet.user).toBe('max');
   expect(max.receipts).toEqual(start.receipts);
   expect(max.events).toEqual([transfer, quote.evidence]);

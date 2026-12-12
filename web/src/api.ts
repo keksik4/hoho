@@ -1,4 +1,5 @@
 import { christmasRequest } from '../../shared/holiday.ts'
+import { simulatedTotal } from '../../shared/shipping.ts'
 import type {
   CatalogItem, CatalogOffer, CatalogSearch, Check, Deal, Evidence, Item, Offer, Product, Proposal, Rating,
   Receipt, Reference, RequestBody, Result, Snapshot,
@@ -39,8 +40,15 @@ function isItem(v: unknown): v is Item {
     && (v.giftPlan === undefined || (v.kind === 'gift' && isChristmasPlan(v.giftPlan) && v.giftPlan.itemId === v.id && v.giftPlan.merchant === v.merchant && v.giftPlan.valueGrosz === v.valueGrosz))
 }
 
+function validCoupon(v: unknown, net?: number) {
+  return v === undefined || (record(v) && v.simulated === true && string(v.code) && /^[A-Z0-9]{3,18}$/.test(v.code) &&
+    amount(v.discountGrosz) && v.discountGrosz > 0 && amount(v.originalGrosz) && v.originalGrosz > v.discountGrosz &&
+    (net === undefined || net === v.originalGrosz - v.discountGrosz))
+}
+
 function isDeal(v: unknown): v is Deal {
   return record(v) && string(v.dealId) && string(v.merchant) && !!v.merchant.trim() && amount(v.baseGrosz)
+    && validCoupon(v.coupon, v.baseGrosz)
     && amount(v.shippingGrosz) && amount(v.totalGrosz) && v.baseGrosz + v.shippingGrosz === v.totalGrosz
     && amount(v.deliveryDays) && v.deliveryDays > 0 && amount(v.version)
     && (v.url === undefined || validUrl(v.url))
@@ -121,6 +129,7 @@ function isReference(v: unknown): v is Reference {
 
 function isListing(v: unknown): v is CatalogOffer {
   return record(v) && validSource(v) && amount(v.priceGrosz) && v.priceGrosz > 0
+    && validCoupon(v.coupon) && (v.coupon === undefined || (record(v.coupon) && v.coupon.originalGrosz === v.priceGrosz))
     && (v.safety === undefined || (isOfferSafety(v.safety) && v.safety.status !== 'blocked'))
     && (v.shippingGrosz === undefined || amount(v.shippingGrosz))
     && (v.rating === undefined || validRating(v.rating))
@@ -132,7 +141,7 @@ function validSuggestion(v: unknown, offers: CatalogOffer[]) {
   // The inspiration request supports one recipient and up to seven additional profiles.
   if (v.personIndex !== undefined && (!amount(v.personIndex) || v.personIndex >= 8)) return false
   return v.gift === undefined || offers.some(offer =>
-    validCredit(v.gift, offer.priceGrosz + (offer.shippingGrosz ?? 0), offer.store))
+    validCredit(v.gift, simulatedTotal(offer), offer.store))
 }
 
 function isCatalogItem(v: unknown): v is CatalogItem {
@@ -154,6 +163,7 @@ function isCatalog(v: unknown): v is CatalogSearch {
 
 function isReceipt(v: unknown): v is Receipt {
   return record(v) && v.simulated === true && string(v.orderId) && !!v.orderId.trim() && string(v.merchant) && string(v.title)
+    && validCoupon(v.coupon)
     && amount(v.totalGrosz) && v.totalGrosz > 0 && validDate(v.paidAt)
     && (v.url === undefined || validUrl(v.url))
     && (v.gift === undefined ? externalMethod(v.method) : validCredit(v.gift, v.totalGrosz, v.merchant)

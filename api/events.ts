@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { cityNames, eventCityMatches, eventDomains, eventLimits, eventTiming, eventWords as words, isEventUrl, type EventSearchResult, type EventSource } from '../shared/events.ts';
 import { containsPrivateData } from './privacy.ts';
+import { savedEventSources } from '../shared/eventSources.ts';
 
 type Search = (query: string, domains: string[]) => Promise<EventSource[]>;
 const fields = z.strictObject({
@@ -90,6 +91,19 @@ function source(row: EventSource, event: string, city: string): EventSource | un
 }
 
 // This is source discovery, independent of the local ticket register and ownership verdict.
+export async function eventsWithListings(input: unknown, search?: Search): Promise<EventSearchResult> {
+  const live = await findEvents(input, search);
+  if (live.status === 'invalid' || live.status === 'dated') return live;
+  const parsed = fields.safeParse(input);
+  if (!parsed.success || /\b(?:odsprzedaz|resale|ticketswap|alebilet|fansale)\b/.test(words(parsed.data.event))) return live;
+  const saved = savedEventSources(parsed.data);
+  if (!saved.length) return live;
+  return {
+    saved: true, sources: saved, status: 'dated',
+    message: 'Zapis z 12.12.2026. Aktualną dostępność sprawdź u wystawcy.',
+  };
+}
+
 export async function findEvents(input: unknown, search?: Search): Promise<EventSearchResult> {
   const parsed = fields.safeParse(input);
   const event = parsed.success && label(parsed.data.event, false);

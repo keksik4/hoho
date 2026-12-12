@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { withCoupon } from './coupons.ts';
 import { z } from 'zod';
 import type { CatalogItem, CatalogOffer, Product } from '../shared/shop.ts';
 import { byOfferPrice, shippingTerms, simulatedTotal } from '../shared/shipping.ts';
@@ -165,7 +166,7 @@ export class PriceBook {
   }
 
   offers(item: CatalogItem): CatalogOffer[] {
-    return item.offers.map(o => ({ ...o, ...this.#seen.get(o.url) }))
+    return item.offers.map(o => withCoupon(item.category, { ...o, ...this.#seen.get(o.url) }))
       .sort((a, b) => byOfferPrice(a, b) || a.priceGrosz - b.priceGrosz || a.store.localeCompare(b.store, 'pl'));
   }
 }
@@ -174,7 +175,8 @@ export function publicProduct(id: string, prices: PriceBook): Product | undefine
   const item = prices.find(id);
   if (!item) return;
   const deals = prices.offers(item).map(o => ({
-    dealId: id + ':' + o.store, merchant: o.store, baseGrosz: o.priceGrosz,
+    dealId: id + ':' + o.store, merchant: o.store, baseGrosz: o.priceGrosz - (o.coupon?.discountGrosz ?? 0),
+    ...(o.coupon ? { coupon: o.coupon } : {}),
     ...shippingTerms(o), totalGrosz: simulatedTotal(o),
     deliveryDays: 2, version: o.priceGrosz,
     ...(o.imageUrl ? { imageUrl: o.imageUrl } : {}), ...(o.rating ? { rating: o.rating } : {}),

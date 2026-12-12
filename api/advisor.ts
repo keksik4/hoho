@@ -4,7 +4,7 @@ import { byOfferPrice, simulatedTotal } from '../shared/shipping.ts';
 import { money } from './checks.ts';
 import type { Analyzer } from './claude.ts';
 import { specificRequest } from './discovery.ts';
-import { findEvents as eventSources } from './events.ts';
+import { eventsWithListings as eventSources } from './events.ts';
 import type { PublicSearch } from './hosted-search.ts';
 import { ideas } from './ideas.ts';
 import { imageOrigins, isLiveId, PriceBook, shops } from './market.ts';
@@ -175,7 +175,8 @@ export function publicAdvisor(analyze: Analyzer, refresh?: Refresh, webFinder?: 
     });
     if (!found.sources.length) return { status, summary: found.message + ' ' + ticketNotice };
     const labels = found.sources.map(s => s.title + ' · ' + new URL(s.url).hostname);
-    return { status: 'ok', sources: found.sources, summary: labels.join('\n') + '\n' + ticketNotice };
+    return { status: 'ok', sources: found.sources, summary: labels.join('\n') + '\n' +
+      (found.saved ? found.message + '\n' : '') + ticketNotice };
   }
 
   return { checkOffer, findGifts, findEvents };

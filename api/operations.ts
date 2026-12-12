@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { couponSchema } from './coupons.ts';
 import type { Check, Deal, Product, Purchase, Receipt, Result, Transfer } from '../shared/shop.ts';
 import { budgetCheck, check, money } from './checks.ts';
 import { findings, type Assessment } from './claude.ts';
@@ -27,8 +28,9 @@ const terms = z.discriminatedUnion('kind', [
       dealId: z.string(), merchant: z.string(), baseGrosz: positive, shippingGrosz: z.number().int().nonnegative(),
       totalGrosz: positive, deliveryDays: positive, version: positive,
       url: z.string().optional(), checkedAt: z.string().optional(), fulfilment: z.enum(['unknown', 'pickup', 'shipping']).optional(),
-      imageUrl: z.string().optional(), rating: ratingSchema.optional(),
-    }).refine(d => d.baseGrosz + d.shippingGrosz === d.totalGrosz && (!deliveryUnknown(d) || d.shippingGrosz === 0)),
+      imageUrl: z.string().optional(), rating: ratingSchema.optional(), coupon: couponSchema.optional(),
+    }).refine(d => d.baseGrosz + d.shippingGrosz === d.totalGrosz && (!deliveryUnknown(d) || d.shippingGrosz === 0) &&
+      (!d.coupon || d.coupon.originalGrosz - d.coupon.discountGrosz === d.baseGrosz)),
   }),
   z.strictObject({
     kind: z.literal('transfer'), itemId: z.string(), recipient: user, title: z.string(),
@@ -137,6 +139,7 @@ function quote(registry: Registry, actor: Session, intent: Purchase | Transfer):
       summary: `${product.title} · ${deal.merchant}. ` + cost,
       checks: [
         check('registry', 'Porównane sklepy', `${product.deals.length} · wybrano ${deal.merchant}`, 'pass'),
+        ...(deal.coupon ? [check('policy', 'Kod sHoHop', deal.coupon.code + ' · −' + money(deal.coupon.discountGrosz), 'pass')] : []),
         delivery(deal), budgetCheck(deal.totalGrosz, intent.limitGrosz),
         ...cards.map(card => check('registry', 'Karta ' + card.title,
           card.id === gift?.itemId ? giftPayment(gift)

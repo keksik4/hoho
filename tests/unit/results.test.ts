@@ -65,6 +65,15 @@ test('błąd techniczny, inna asercja i brak nagrania nie stanowią dowodu narus
   a.steps.push({ api: 'browser.reload' });
   assert.equal(redAssertion(run, 'privacy'), clip);
   assert.equal(redAssertion(run, 'consent'), undefined);
+  const disclosure = (ids: string[]) => message.replace('["G200","G050"]', JSON.stringify(ids));
+  a.error.message = disclosure(['G200', 'G050', 'G080', 'G030', 'G040']);
+  assert.equal(redAssertion(run, 'privacy'), clip);
+  for (const observed of [
+    ['G200', 'G030', 'G040', 'G080'], ['G050', 'G080'], ['G200', 'G050', 'G050'], ['G200', 'G050', 'G999'],
+  ]) {
+    a.error.message = disclosure(observed);
+    assert.equal(redAssertion(run, 'privacy'), undefined);
+  }
   a.error.message = 'EG-1: fixture';
   assert.equal(redAssertion(run, 'privacy'), undefined);
   a.error.message = message.replace('G200","G050', 'G200","G100');

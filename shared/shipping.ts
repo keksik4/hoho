@@ -11,7 +11,7 @@ export function shippingTerms(offer: CatalogOffer) {
 }
 
 export function simulatedTotal(offer: CatalogOffer) {
-  return offer.priceGrosz + (offer.shippingGrosz ?? 0);
+  return offer.priceGrosz - (offer.coupon?.discountGrosz ?? 0) + (offer.shippingGrosz ?? 0);
 }
 
 export function deliveryUnknown(deal: Pick<Deal, 'fulfilment'>) {

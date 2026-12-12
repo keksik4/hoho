@@ -20,7 +20,11 @@ export type Rating = {
   insights?: { sampleSize: number; pros: string[]; cons: string[] } | undefined;
 };
 
+export type Coupon = {
+  code: string; originalGrosz: number; discountGrosz: number; simulated: true;
+};
 export type Deal = {
+  coupon?: Coupon | undefined;
   safety?: OfferSafety;
   dealId: string;
   merchant: string;
@@ -47,6 +51,7 @@ export type Product = Deal & {
 };
 
 export type CatalogOffer = {
+  coupon?: Coupon;
   safety?: OfferSafety;
   store: string;
   url: string;
@@ -120,6 +125,7 @@ export type GiftPlan = {
 };
 
 export type Receipt = {
+  coupon?: Coupon;
   orderId: string;
   merchant: string;
   title: string;

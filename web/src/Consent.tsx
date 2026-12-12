@@ -108,6 +108,11 @@ export function Consent({ snapshot, proposal, operation, guided, story = false }
           <p>{t('Potrzebna jest nowa oferta.', 'Request a new offer.')}</p>
         </div>
       </div>}
+      {!method && !changed && deal?.coupon && <div className="shop-coupon">
+        <span>{t('Kod sHoHop', 'sHoHop code')} · {deal.coupon.code}
+          <small>{t('Rabat w symulacji na produkt za ', 'Test discount on an item priced at ')}{pln(deal.coupon.originalGrosz)}</small>
+        </span><b>−{pln(deal.coupon.discountGrosz)}</b>
+      </div>}
       {!method && !changed && <div className="total row">
         <span>{buy ? (chosen ? t('Do dopłaty', 'Balance due') : t('Razem', 'Total')) + ' · limit ' + pln(intent.limitGrosz) : intent.itemId + ' · v' + proposal.version + ' →'}</span>
         <strong>{buy ? pln(chosen?.dueGrosz ?? deal!.totalGrosz) : names[intent.recipient]}</strong>

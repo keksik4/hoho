@@ -1,6 +1,7 @@
 export type EventQuery = { event: string; city: string };
 export type EventSource = { title: string; url: string };
 export type EventSearchResult = {
+  saved?: boolean;
   sources: EventSource[];
   message: string;
   status?: 'invalid' | 'unavailable' | 'missing' | 'undated' | 'dated';

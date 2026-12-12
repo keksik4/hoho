@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CheckoutMethod } from './checkout.ts'
-import type { CatalogItem, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
+import type { CatalogItem, Receipt, RequestBody, Result, Snapshot } from '../../shared/shop.ts'
 import { api, describeError, latestRequest } from './api.ts'
 import { createGiftSearch, type GiftSlot } from './giftSearch.ts'
 import { matches } from './logic.ts'
@@ -13,6 +13,7 @@ export type Phase = Command['kind']
 export function useOperation(
   snapshot: Snapshot | undefined, update: (next: Snapshot) => void, trace: Trace, notify: (change: WalletChange) => void,
   client: typeof api = api,
+  onPurchase?: (receipt: Receipt) => void,
 ) {
   const [requests] = useState(latestRequest)
   const [slots, setSlots] = useState<GiftSlot[]>([])
@@ -131,6 +132,14 @@ export function useOperation(
       }
       if (answer.proposal && (command.kind !== 'agent' || !matches(answer.proposal, command.body.intent, next, answer.product))) {
         throw new Error('Dane propozycji i rejestru się różnią. Odśwież portfel i poproś o nową propozycję.')
+      }
+      if (onPurchase && command.kind === 'confirm' && answer.decision === 'allow' && answer.evidence.reason === 'PURCHASED') {
+        const paid = answer.receipt
+        const stored = paid && next.receipts?.find(row => row.orderId === paid.orderId && row.paidAt === paid.paidAt &&
+          row.totalGrosz === paid.totalGrosz && row.merchant === paid.merchant && row.method === paid.method)
+        if (!stored) throw new Error('Nie udało się potwierdzić paragonu w historii.')
+        onPurchase(stored)
+        return
       }
       setResult(answer)
     } catch (reason) {

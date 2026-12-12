@@ -13,6 +13,7 @@ import './wallet-panel.css'
 
 type Props = {
   snapshot: Snapshot
+  focusOrderId?: string
   close: () => void
   update: (next: Snapshot) => void
 }
@@ -203,7 +204,7 @@ function OrderDetails({ receipt }: { receipt: Receipt }) {
   )
 }
 
-function Ledger({ snapshot }: Pick<Props, 'snapshot'>) {
+function Ledger({ snapshot, focusOrderId }: Pick<Props, 'snapshot' | 'focusOrderId'>) {
   const [filter, setFilter] = useState('all')
   const filters = { all: t('Wszystkie', 'All'), order: t('Zakupy', 'Purchases'), redeem: t('Aktywacje', 'Activations') }
   const timeFormat = new Intl.DateTimeFormat(t('pl-PL', 'en-GB'), {
@@ -241,7 +242,7 @@ function Ledger({ snapshot }: Pick<Props, 'snapshot'>) {
             const Icon = icons[row.kind]
             return (
               <li key={row.kind + row.id} data-kind={row.kind}>
-                <details>
+                <details data-purchase={row.receipt && row.id === focusOrderId ? 'selected' : undefined}>
                   <summary>
                     <span className="wp-symbol"><Icon size={19} aria-hidden /></span>
                     <span className="wp-caption">
@@ -268,7 +269,7 @@ function Ledger({ snapshot }: Pick<Props, 'snapshot'>) {
   )
 }
 
-function WalletView({ snapshot, close, update }: Props) {
+function WalletView({ snapshot, close, update, focusOrderId }: Props) {
   const [current, setCurrent] = useState(snapshot)
   const { wallet } = current
   const [screen, setStage] = useState<Stage>('home')
@@ -298,8 +299,15 @@ function WalletView({ snapshot, close, update }: Props) {
   }, [])
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0
+    const target = scroller.current?.querySelector<HTMLDetailsElement>('details[data-purchase=selected]')
+    if (target) {
+      target.open = true
+      target.querySelector('summary')?.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      return
+    }
     heading.current?.focus({ preventScroll: true })
-  }, [headingText])
+  }, [headingText, focusOrderId])
 
   function open() {
     request.current = null
@@ -379,7 +387,7 @@ function WalletView({ snapshot, close, update }: Props) {
         {stage === 'home' && (
           <div className="wp-home">
             <GiftCards wallet={wallet} open={open} reveal={id => { select(id); setStage('present') }} />
-            <Ledger snapshot={current} />
+            <Ledger snapshot={current} focusOrderId={focusOrderId} />
           </div>
         )}
         {stage === 'present' && present && <Present plan={present} />}
