@@ -320,7 +320,9 @@ export class Registry {
     return JSON.parse(String(row.operation));
   }
 
-  private spendGift(actor: Session, deal: Deal, input: GiftUse): GiftUse {
+  spendGift(actor: Session, deal: Pick<Deal, 'merchant' | 'totalGrosz'>, input: GiftUse): GiftUse {
+    if (!this.db.isTransaction) throw new Error('Transaction required');
+    this.assertCurrent(actor);
     const invalid = () => new ClientError(409, 'Karta lub oferta się zmieniła. Sprawdź szczegóły ponownie.');
     const gift = giftUseSchema.safeParse(input).data;
     if (!gift) throw invalid();

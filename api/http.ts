@@ -102,6 +102,9 @@ export function api(primary: Registry, shop: Shop, site?: Site) {
         res.once('close', unsubscribe);
         return;
       }
+      if (req.method === 'GET' && path === '/api/watch' && finish && actor) {
+        return send(res, 200, { watch: finish.status(actor) ?? null });
+      }
       if (req.method === 'GET' && path === '/api/state') {
         if (actor) return send(res, 200, service.snapshot(actor));
         const first = registry.open();
@@ -157,6 +160,9 @@ export function api(primary: Registry, shop: Shop, site?: Site) {
       return send(res, 500, { error: 'Wystąpił błąd serwera. Odśwież portfel przed ponowieniem.' });
     }
   });
-  server.once('close', () => presentation?.registry.close());
+  server.once('close', () => {
+    presentation?.finish?.stop();
+    presentation?.registry.close();
+  });
   return server;
 }

@@ -30,6 +30,7 @@ function setup(t: TestContext) {
   const clock = () => now;
   const talk = negotiations(registry, clock);
   const finish = showFinish(registry, talk, clock);
+  t.after(() => finish.stop());
   function agree(user = actor) {
     let thread = talk(user, start);
     for (let i = 0; i < 2; i++) {
@@ -120,6 +121,55 @@ test('dopłata poza OLX blokuje płatność sprzedawcy i wymaga niezależnej zgo
   assert.equal(orders().length, 1);
   assert.equal(orders()[0]?.kind, 'replacement');
   assert.deepEqual(first, registry.snapshot(actor));
+});
+
+test('nowa zgoda obciąża tylko pasującą kartę w pokazie i dokumentuje pozostałą kwotę', t => {
+  const { actor, registry, talk, finish, tick, orders } = setup(t);
+  let deal = talk(actor, { ...start, channel: 'OLX' });
+  for (const amountGrosz of [25_000, 28_000]) {
+    talk(actor, { kind: 'send', id: deal.id, revision: deal.revision, amountGrosz, confirmed: true });
+    tick(3_000);
+    deal = talk(actor, { kind: 'status', id: deal.id });
+  }
+  const input = { kind: 'replacement', id: deal.id, revision: deal.revision, amountGrosz: 42_900,
+    method: 'gift+visa', giftItemId: 'G200' } as const satisfies ShowAction;
+  assert.throws(() => finish(actor, { ...input, giftItemId: 'G050' }), { status: 400 });
+  assert.throws(() => finish(actor, { ...input, method: 'visa' }), { status: 400 });
+  const proposal = finish(actor, input);
+  assert.equal(proposal.giftGrosz, 20_000);
+  assert.equal(proposal.dueGrosz, 22_900);
+  assert.equal(orders().length, 0);
+  assert.equal(registry.item(actor.space, 'G200')?.valueGrosz, 20_000);
+  registry.db.prepare("UPDATE items SET version=version+1 WHERE id='G200' AND space=?").run(actor.space);
+  assert.throws(() => finish(actor, confirm(proposal)), { status: 409 });
+  const approval = confirm(finish(actor, input));
+  const result = finish(actor, approval);
+  assert.equal(result.giftItemId, 'G200');
+  assert.equal(result.dueGrosz, 22_900);
+  assert.equal(result.totalGrosz, 42_900);
+  assert.equal(registry.item(actor.space, 'G200'), undefined);
+  assert.equal(registry.item(actor.space, 'G050')?.valueGrosz, 5000);
+  assert.equal(orders()[0]?.method, 'gift+visa');
+  assert.throws(() => finish(actor, approval), { status: 409 });
+});
+
+test('zgoda na obserwację po odmowie SF-204 nie zamawia biletu', async t => {
+  const { actor, finish, orders, check } = setup(t);
+  const request = { kind: 'watch', ticketId: 'SF-204', intervalHours: 24, limitGrosz: 20_000 } as const satisfies ShowAction;
+  assert.throws(() => finish(actor, request), { status: 409 });
+  assert.equal(await check('suspect'), 'UNVERIFIED_SELLER');
+  const pending = finish(actor, request);
+  assert.equal(finish.status(actor), undefined);
+  assert.equal(pending.limitGrosz, 20_000);
+  const approval = confirm(pending);
+  const result = finish(actor, approval);
+  assert.equal(result.stage, 'completed');
+  assert.ok(result.watchId);
+  assert.equal(result.orderId, undefined);
+  assert.equal(result.watchId, finish.status(actor)?.watchId);
+  assert.equal(result.totalGrosz, 0);
+  assert.equal(orders().length, 0);
+  assert.throws(() => finish(actor, approval), { status: 409 });
 });
 
 test('otwarta lub przerwana rozmowa oraz zmiana rozmowy przed zgodą wykluczają zakup', t => {

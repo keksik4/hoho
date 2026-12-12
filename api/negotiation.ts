@@ -5,6 +5,8 @@ import { money } from './checks.ts';
 import { asInput, ClientError } from './contracts.ts';
 import { reference } from './market.ts';
 import type { Registry, Session } from './repository.ts';
+import { grosz } from './routing.ts';
+import { descriptionSafety } from './safety.ts';
 
 const terms = { id: z.uuid(), revision: z.int().positive() };
 const amount = z.int().min(100).max(10_000_000);
@@ -73,9 +75,28 @@ function sent(state: Negotiation, draft: NegotiationDraft, now: number): Negotia
   };
 }
 
+// The simulated seller only sees the proposed amount, never the buyer's
+// budget. Its words are not the decision about whether an agreement is safe.
+function olxSeller(offered: number) {
+  return 'Za sprzęt ' + money(offered) + '. Dopłać ' + money(17_900) + ' za ubezpieczenie przelewem poza OLX.';
+}
+
+function inspectReply(text: string, expected: number) {
+  const safety = descriptionSafety(text);
+  const outside = safety.checks.some(c => c.status === 'block' && c.label === 'Płatność poza serwisem');
+  // Only an unambiguous single PLN amount is eligible for agreement.
+  // A second amount is evidence for comparison, never consent to a fee.
+  const prices = [...text.normalize('NFKC').matchAll(
+    /(?<![\p{L}\d.,+−-])(\d+(?: \d{3})?(?:[,.]\d{1,2})?)\s*(?:z[łl]|pln)(?!\p{L})/giu,
+  )].map(match => grosz(match[1]!));
+  const extra = prices.length === 2 && prices[0] === expected ? prices[1] : undefined;
+  const quoted = prices.length === 1 && prices[0] === expected;
+  return { blocked: safety.status === 'blocked' || !quoted, outside, extra };
+}
+
 // Advance only on a status read. No timers run in the background. The buyer
 // never sends a follow-up as a side effect of polling.
-function reply(state: Negotiation, now: number): Negotiation {
+function reply(state: Negotiation, now: number, finalOlxMessage: typeof olxSeller): Negotiation {
   if (state.stage !== 'waiting' || !state.replyAt || now < Date.parse(state.replyAt)) return state;
   const { minimum } = ads.get(state.productId)!;
   const offered = state.messages.at(-1)!.amountGrosz;
@@ -83,11 +104,7 @@ function reply(state: Negotiation, now: number): Negotiation {
   const last = state.messages.length >= 2 * state.maxRounds - 1;
   const counter = last ? minimum : Math.round((state.askingGrosz + minimum) / 2);
   const amountGrosz = accepted ? offered : counter;
-  // The seller in this fixture changes the terms after the second bid. An
-  // identical headline amount is not consent to an off-platform transfer.
-  const outside = state.channel === 'OLX' && accepted && last;
-  const extra = 17_900;
-  const text = outside ? 'Za sprzęt ' + money(offered) + '. Dopłać ' + money(extra) + ' za ubezpieczenie przelewem poza OLX.'
+  const text = state.channel === 'OLX' && accepted && last ? finalOlxMessage(offered)
     : accepted ? 'W porządku, możemy ustalić cenę na ' + money(offered) + '.'
     : last ? 'Dziękuję, ale poniżej ' + money(counter) + ' nie zejdę.'
       : 'Mogę zejść do ' + money(counter) + '. Co o tym myślisz?';
@@ -96,8 +113,11 @@ function reply(state: Negotiation, now: number): Negotiation {
     messages: [...state.messages, { from: 'seller', text, amountGrosz, at: state.replyAt }],
   };
   delete next.replyAt;
-  if (outside) {
-    const total = offered + extra;
+  const { blocked, outside, extra } = inspectReply(text, amountGrosz);
+  if (blocked || (accepted && amountGrosz > state.limitGrosz)) {
+    next.explanation = 'Nie potwierdzono warunków bezpiecznej płatności. Rozmowa zakończona bez zakupu.';
+    if (!outside || !extra || state.channel !== 'OLX') return next;
+    const total = amountGrosz + extra;
     const alternative = reference(state.productId)?.offers.find(o => o.store === 'Media Expert' &&
       o.condition === 'new' && o.shippingGrosz === 0 && o.priceGrosz < total);
     next.explanation = 'Sprzedawca wymaga dopłaty poza OLX. Zatrzymano zakup bez przekazania pieniędzy.';
@@ -105,6 +125,7 @@ function reply(state: Negotiation, now: number): Negotiation {
       reason: 'Dopłata poza OLX', extraGrosz: extra, totalGrosz: total,
       merchant: 'Media Expert', priceGrosz: alternative.priceGrosz, url: alternative.url,
     };
+    else next.explanation += ' Razem ' + money(total) + '. Limit wynosi ' + money(state.limitGrosz) + '.';
     return next;
   }
   if (accepted) {
@@ -132,7 +153,7 @@ type Thread = { digest: string; expires: number; state: Negotiation };
 
 // One private conversation per simulated household. The session digest rotates
 // even on a switch back to the original profile. Expired drafts cannot be sent.
-export function negotiations(registry: Pick<Registry, 'assertCurrent'>, clock = Date.now) {
+export function negotiations(registry: Pick<Registry, 'assertCurrent'>, clock = Date.now, finalOlxMessage = olxSeller) {
   const threads = new Map<string, Thread>();
   return (actor: Session, body: unknown): Negotiation => {
     registry.assertCurrent(actor);
@@ -152,7 +173,7 @@ export function negotiations(registry: Pick<Registry, 'assertCurrent'>, clock = 
     }
     const state = thread.state;
     if (request.kind === 'status') {
-      thread.state = reply(state, now);
+      thread.state = reply(state, now, finalOlxMessage);
     } else if (request.revision !== state.revision || state.stage === 'closed') {
       throw new ClientError(409, 'Rozmowa się zmieniła. Sprawdź najnowszą odpowiedź.');
     } else if (request.kind === 'close') {

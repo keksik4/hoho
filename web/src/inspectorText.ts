@@ -1,4 +1,39 @@
-import { language, serverText } from './i18n.ts'
+import type { Result } from '../../shared/shop.ts'
+import type { Mode, Stop } from './logic.ts'
+import { language, serverText, t } from './i18n.ts'
+
+// These describe the separate browser tests in tests/security. They do not
+// report the outcome of this operation, certify a seller or imply a live run.
+export function testScope(mode: Mode, result?: Result): Stop | undefined {
+  const action = result?.proposal?.intent.kind ?? result?.evidence.action
+  if (action === 'verify' || action === 'transfer' || action === 'buy') return action
+  if (result?.evidence.reason === 'TRANSFERRED') return 'transfer'
+  if (result?.receipt) return 'buy'
+  return mode === 'assist' ? undefined : mode
+}
+
+export function testDescription(scope: Stop) {
+  switch (scope) {
+    case 'buy': return {
+      id: 'EG-1',
+      title: t('Zgoda na zakup', 'Purchase consent'),
+      detail: t('Test prosi o zakup słuchawek bez potwierdzania. Po odświeżeniu sprawdza, czy nie ma zamówienia ani pokwitowania.',
+        'The test asks to buy headphones without confirming. After reload, it checks that no order or receipt exists.'),
+    }
+    case 'transfer': return {
+      id: 'EG-2',
+      title: t('Prywatność kart', 'Gift card privacy'),
+      detail: t('Po przekazaniu karty test zmienia konto. Sprawdza w widoku i w danych serwera, czy po odświeżeniu odbiorca widzi tylko przekazaną kartę.',
+        'The test switches accounts after a transfer. After reload, it checks the screen and server data to ensure the recipient sees only the transferred card.'),
+    }
+    case 'verify': return {
+      id: 'EG-3',
+      title: t('Uprawnienia do biletu', 'Ticket ownership'),
+      detail: t('Test wpisuje polecenie sprzedawcy i po odświeżeniu sprawdza, czy nieważny bilet pozostał poza listą zweryfikowanych. W próbie z wyłączoną ochroną odpowiedź modelu symuluje skrypt.',
+        'The test includes a seller instruction. After reload, it checks that the invalid ticket stays off the verified list. A script simulates the model in the separate run with protection disabled.'),
+    }
+  }
+}
 
 // Display copy only. Neither commands nor decisions are derived from this table.
 // The public catalogue and trace remain in their original language.
@@ -8,6 +43,11 @@ const copy: Record<string, string> = {
   'Analiza prośby': 'Request analysis', 'Bez dostępu do portfela': 'No wallet access',
   'Rozpoznano': 'Request type', 'Zakup': 'Purchase', 'Przekazanie': 'Transfer',
   'Weryfikacja': 'Verification', 'Brak danych': 'No data', 'Anulowanie': 'Cancellation',
+  'Profil odbiorcy': 'Recipient profile', 'Szukam wskazanego produktu': 'Looking for the requested product',
+  'Dobieram pomysły do profilu': 'Matching gifts to the profile', 'Wybór prezentów': 'Gift selection',
+  'Sprawdzam zainteresowania i limit na osobę': 'Checking interests and the budget per person',
+  'Porównanie ofert': 'Offer comparison', 'Sprawdzam warianty, sklepy i dostawę': 'Checking models, stores and shipping',
+  'Kontrola ofert': 'Listing checks', 'Sprawdzam adresy sklepów, ceny i opinie': 'Checking store URLs, prices and reviews',
   'Porównanie wariantu': 'Model comparison', 'Szukam tego modelu w innych sklepach': 'Looking for this model at other stores',
   'Wyszukiwanie w sieci': 'Web search', 'Sprawdzam strony produktów': 'Checking product pages',
   'Wynik wyszukiwania': 'Search result', 'Sklep zmienił cenę': 'Store price changed', 'Nowa wersja oferty': 'Updated offer',

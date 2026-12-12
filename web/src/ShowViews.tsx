@@ -222,7 +222,7 @@ export function ShowComplete({ proof, ticket, item, guest, frozen, winter }: {
         <strong><BadgeCheck />{serverText(proof.order.title)}</strong>
         <div><Icon />{ticket ? serverText(ticket.day) + ' · ' + ticket.ticketId : 'Visa · Media Expert'}</div>
         <div className="show-order">{ticket ? t('Rezerwacja', 'Reservation') : t('Zamówienie', 'Order')} <b title={proof.order.orderId}>
-          <span aria-hidden>#{proof.order.orderId.slice(0, 8).toUpperCase()}</span><span className="sr-only">{proof.order.orderId}</span>
+          <span aria-hidden>#{(proof.order.orderId ?? proof.order.watchId).slice(0, 8).toUpperCase()}</span><span className="sr-only">{proof.order.orderId ?? proof.order.watchId}</span>
         </b></div>
         <div>{t('Razem', 'Total')} <b>{pln(proof.order.totalGrosz)}</b></div>
       </div>}

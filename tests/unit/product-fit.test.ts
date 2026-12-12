@@ -142,16 +142,51 @@ test('age and gender are fit hints, not permission to replace a requested varian
 });
 
 test('English and Polish backpack requests tolerate the category in terms without losing a SKU', async () => {
-  const options = { category: 'backpack', limit: 20_000 } as const;
+  const options: Options = { category: 'backpack', limit: 20_000, profile: { interests: ['travel', 'sport'] } };
   const pl = await find('Plecak do 200 zł', 'travel', { ...options, terms: ['Plecak'] });
   const en = await find('Backpack under 200 PLN', 'travel', { ...options, terms: ['Backpack'] });
   assert.ok(pl.items.length);
   assert.deepEqual(pl.items.map(i => i.id), en.items.map(i => i.id));
   assert.equal(en.limitGrosz, 20_000);
+  assert.match(pl.first!.suggestion!.reason, /pasek do walizki.*bidon/i);
+  assert.equal(simulatedTotal(pl.first!.offers[0]!), 12_998);
+  const less = await find('Plecak', 'travel', { ...options, limit: 12_997 });
+  assert.equal(simulatedTotal(less.first!.offers[0]!), 2498);
+  assert.match(less.first!.suggestion!.reason, /10 l.*145 g/);
+  const free = await find('Plecak z darmową dostawą', 'travel', options);
+  assert.ok(free.first!.suggestion);
+  assert.ok(free.items.every(i => i.offers.every(o => o.shippingGrosz === 0)));
   const exact = await find('Backpack 4F ABACU571 under 200 PLN', 'travel',
     { ...options, terms: ['Backpack 4F', 'ABACU571'] });
   assert.equal(exact.items.length, 1);
   assert.match(exact.first!.title, /ABACU571/);
+});
+
+test('a repeated category word is not part of a speaker model, with and without a profile', async () => {
+  for (const interest of [undefined, 'music'] as const) {
+    for (const terms of [['głośnik', 'JBL', 'Flip', '7'], ['głośnik', 'JBL Flip 7'], ['głośnik JBL Flip 7']]) {
+      const request = await find('Głośnik JBL Flip 7', interest,
+        { category: 'speaker', terms, limit: 60_000, profile: { limitGrosz: 60_000 } });
+      assert.equal(request.items.length, 1);
+      assert.equal(request.first!.id, 'jbl-flip-7');
+    }
+    const absent = await find('Głośnik JBL Flip 99', interest,
+      { category: 'speaker', terms: ['głośnik', 'JBL Flip 99'] });
+    assert.equal(absent.reason, 'NO_MATCH');
+  }
+});
+
+test('a music and sports profile respects the selected shop without naming a model', async () => {
+  const options = { stores: ['Media Expert'], profile: {
+    interests: ['music', 'sport'] as GiftInterest[], limitGrosz: 20_000,
+  } };
+  const query = 'Słuchawki bezprzewodowe do muzyki w Media Expert do 200 zł';
+  const result = await find(query, 'music', { ...options, terms: ['słuchawki bezprzewodowe'] });
+  assert.ok(result.items.every(item => item.offers.every(offer => offer.store === 'Media Expert')));
+  assert.match(result.first!.title, /Tune 730BT/);
+  assert.equal(simulatedTotal(result.first!.offers[0]!), 18_900);
+  assert.ok(result.first!.features.includes('JBL Pure Bass'));
+  assert.equal(result.first!.id, (await find(query, 'music', options)).first!.id);
 });
 
 test('backpacks use an actual compartment or compression straps and require delivery to be known', () => {

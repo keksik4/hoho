@@ -5,7 +5,7 @@ import type { Result } from '../../shared/shop.ts'
 import type { TraceStep } from '../../shared/trace.ts'
 import { initLanguage, language, type Language } from '../src/i18n.ts'
 import { displayStep, responseSteps, securityChecks, traceSteps, visibleTrace, type Step } from '../src/inspectorSteps.ts'
-import { inspectorText } from '../src/inspectorText.ts'
+import { inspectorText, testDescription, testScope } from '../src/inspectorText.ts'
 import { isNegotiation, marketMessage, negotiationProgress } from '../src/negotiationState.ts'
 
 // Use the same language selection as a new browser tab, without local storage or a network.
@@ -32,6 +32,33 @@ test('one gift recipient can follow the live trace, parallel recipients cannot b
   const purchase: TraceStep[] = [{ ...event, action: 'buy' }]
   assert.deepEqual(visibleTrace(purchase, 1), [])
   assert.equal(visibleTrace(purchase), purchase)
+})
+
+test('protection examples follow the resolved action without inventing a test for a generic search', t => {
+  const original = language()
+  t.after(() => select(original))
+  const result: Result = {
+    decision: 'allow', explanation: '', signals: [], evidence: {
+      id: 'check', time: '', action: 'confirm', reason: 'TRANSFERRED', decision: 'allow', writes: 1,
+    },
+  }
+  assert.equal(testScope('assist'), undefined)
+  assert.equal(testScope('assist', result), 'transfer')
+  result.evidence.action = 'verify'
+  result.evidence.reason = 'UNVERIFIED_SELLER'
+  result.decision = result.evidence.decision = 'deny'
+  result.evidence.writes = 0
+  assert.equal(testScope('assist', result), 'verify')
+  for (const [scope, id] of [['buy', 'EG-1'], ['transfer', 'EG-2'], ['verify', 'EG-3']] as const) {
+    select('pl')
+    const pl = testDescription(scope)
+    select('en')
+    const en = testDescription(scope)
+    assert.equal(pl.id, id)
+    assert.equal(en.id, id)
+    assert.notEqual(pl.title, en.title)
+    assert.notEqual(pl.detail, en.detail)
+  }
 })
 
 test('changing language translates the same safety checks without altering the source, risk or order', t => {
@@ -80,7 +107,7 @@ test('translated store and payment traces preserve amounts and conceal card IDs'
         merchant: 'Media Expert', version: 1, valueGrosz: 10_000, appliedGrosz: 10_000, dueGrosz: 8900, remainingGrosz: 0 } },
   }
   const events = traceSteps(stream, result).map(displayStep)
-  assert.deepEqual(events.map(e => e.value), ['Access verified', '3 offers checked · from 249 zł · check shipping',
+  assert.deepEqual(events.map(e => e.value), ['Access verified', '3 offers checked · from 249 zł · check delivery costs',
     '4.7/5 · 291 ratings', 'Gift card 100 zł + Visa · 89 zł'])
   assert.doesNotMatch(JSON.stringify(events), /PRIVATE|wersja|Zmienione wpisy/)
   assert.equal(stream[0]?.value, 'PRIVATE · wersja 9')
@@ -89,7 +116,7 @@ test('translated store and payment traces preserve amounts and conceal card IDs'
     assert.equal(displayStep(row).value, row.value)
   }
   assert.equal(inspectorText('Brzmienie lub bas chwali 7 z 10 osób.'), '7 of 10 reviewers praise the sound or bass.')
-  assert.equal(inspectorText('JBL Tune 730BT czarne'), 'JBL Tune 730BT czarne')
+  assert.equal(inspectorText('JBL Tune 730BT czarne'), 'JBL Tune 730BT Black')
 })
 
 test('an OLX surcharge remains blocked in both languages and only a matching simulated quote is translated', t => {
