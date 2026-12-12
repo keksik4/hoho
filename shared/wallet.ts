@@ -24,8 +24,8 @@ export type WalletEntry = {
 );
 
 export const giftExamples: { code: string; title: string; valueGrosz: number }[] = [
-  { code: 'DEMO-KINO', title: 'Karta do kina', valueGrosz: 2_500 },
-  { code: 'DEMO-KSIAZKI', title: 'Karta do księgarni', valueGrosz: 7_500 },
-  { code: 'DEMO-MUZYKA', title: 'Karta muzyczna', valueGrosz: 10_000 },
-  { code: 'DEMO-SPORT', title: 'Karta sportowa', valueGrosz: 15_000 },
+  { code: 'KINO-5M2V', title: 'Karta do kina', valueGrosz: 2_500 },
+  { code: 'CZYTAJ-7K4P', title: 'Karta do księgarni', valueGrosz: 7_500 },
+  { code: 'DZWIEK-4H8N', title: 'Karta muzyczna', valueGrosz: 10_000 },
+  { code: 'SPORT-9B3R', title: 'Karta sportowa', valueGrosz: 15_000 },
 ];

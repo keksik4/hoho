@@ -21,7 +21,7 @@ function details(input: WalletAction) {
     return { title: 'Doładowanie portfela', method: input.method, amountGrosz: input.amountGrosz, giftHash: null };
   }
   const gift = giftExamples.find(item => item.code === input.code);
-  if (!gift) throw new ClientError(400, 'Nie rozpoznano karty. Użyj jednego z kodów demonstracyjnych.');
+  if (!gift) throw new ClientError(400, 'Nie rozpoznano karty. Sprawdź kod lub wybierz go z listy.');
   return {
     title: gift.title, method: 'gift' as const, amountGrosz: gift.valueGrosz, giftHash: hash('sha256', gift.code),
   };
@@ -37,7 +37,7 @@ export function updateWallet(
     if (parsed.error.issues.some(issue => issue.path[0] === 'amountGrosz')) {
       throw new ClientError(400, 'Wpisz kwotę od 1 do 10 000 zł z dokładnością do grosza.');
     }
-    throw new ClientError(400, 'Sprawdź dane i potwierdź operację w portfelu. Używaj tylko danych demo.');
+    throw new ClientError(400, 'Sprawdź dane i potwierdź operację w portfelu.');
   }
   const input = parsed.data;
   if (input.user !== actor.user) throw new ClientError(409, 'Konto się zmieniło. Otwórz ponownie portfel.');
@@ -58,7 +58,7 @@ export function updateWallet(
     let itemId: string | null = null;
     if (giftHash !== null) {
       if (db.prepare('SELECT 1 FROM wallet_entries WHERE space=? AND giftHash=?').get(actor.space, giftHash)) {
-        throw new ClientError(409, 'Kartę już aktywowano. Wybierz inny kod demonstracyjny.');
+        throw new ClientError(409, 'Kartę już aktywowano. Wybierz inny kod.');
       }
       const last = db.prepare(`SELECT max(CAST(substr(id,2) AS INTEGER)) AS number
         FROM items WHERE space=? AND kind='gift'`).get(actor.space);
