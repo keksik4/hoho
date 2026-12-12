@@ -77,6 +77,7 @@ export type Snapshot = {
   approvedOfferIds?: string[];
   receipts?: Receipt[];
   catalogStats?: { products: number; offers: number; stores: number };
+  catalogStores?: string[];
 };
 
 export type Purchase = { kind: 'buy'; productId: string; limitGrosz: number; maxDeliveryDays?: number | undefined };
