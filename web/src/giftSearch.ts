@@ -1,8 +1,10 @@
-import type { CatalogItem, CatalogSearch, GiftInterest, Item, RequestBody, Result } from '../../shared/shop.ts'
+import type { CatalogItem, CatalogSearch, Item, RequestBody, Result } from '../../shared/shop.ts'
 import { simulatedTotal } from '../../shared/shipping.ts'
 import { api, describeError } from './api.ts'
 import { validCredit } from './checkout.ts'
 import { inspirationRequest } from './presentation.ts'
+import type { GiftPreferences } from './giftProfile.ts'
+import { familyNames } from './familyLabels.ts'
 
 export type GiftSlot = {
   status: 'loading' | 'ready' | 'empty' | 'error'
@@ -66,16 +68,16 @@ export function familyCatalogs(slots: GiftSlot[], cards: Item[]) {
   })
 }
 
-type Recipient = { interests: GiftInterest[]; description?: string; name?: string }
+type Recipient = GiftPreferences & { name?: string; person?: string }
 const words = (value: string) => value.toLowerCase().replaceAll('ł', 'l').normalize('NFD')
   .replace(/\p{M}/gu, '').replace(/[^\p{L}\d]+/gu, ' ').trim()
 
 export function mentionsRecipient(product: string, people: Recipient[]) {
   const phrase = ' ' + words(product) + ' '
-  return people.some(person => {
-    const name = words(person.name ?? '')
+  return people.some(person => familyNames(person).some(alias => {
+    const name = words(alias)
     return name && phrase.includes(' ' + name + ' ')
-  })
+  }))
 }
 
 // An explicit product must come from the separate gift field. An empty field
@@ -86,7 +88,7 @@ export function giftRequests(people: Recipient[], limitGrosz?: number, product?:
   if (product !== undefined && (!query || query.length > 2000 || mentionsRecipient(query, people))) return
   const requests: RequestBody[] = []
   for (const person of people) {
-    const next = inspirationRequest([person], limitGrosz)
+    const next = inspirationRequest([person], limitGrosz, query ? 'product' : 'ideas')
     if (!next) return
     requests.push(query ? { ...next, message: query } : next)
   }

@@ -7,9 +7,13 @@ const roles: Record<string, [string, string]> = {
 }
 
 // Localise only the original role. Nicknames and custom profiles are literal user input.
-export function familyName({ person, name }: { person: string; name: string }) {
-  const label = roles[person]
-  return label && label[0] === name ? t(...label) : name
+export function familyNames({ person, name }: { person?: string; name?: string }): [string, string] {
+  const label = person && Object.hasOwn(roles, person) ? roles[person] : undefined
+  return label && label[0] === name ? label : [name ?? '', name ?? '']
+}
+
+export function familyName(guest: { person: string; name: string }) {
+  return t(...familyNames(guest))
 }
 
 const focusEnglish: Record<keyof typeof focusLabels, string> = {

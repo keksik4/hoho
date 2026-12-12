@@ -1,6 +1,6 @@
 import { christmasRequest } from '../../shared/holiday.ts'
-import type { GiftInterest, CatalogSearch, RequestBody, Snapshot } from '../../shared/shop.ts'
-import { giftProfile } from './giftProfile.ts'
+import type { Inspiration, CatalogSearch, RequestBody, Snapshot } from '../../shared/shop.ts'
+import { audience, giftProfile, type GiftPreferences } from './giftProfile.ts'
 import type { Stop } from './logic.ts'
 import { promptDuration, pln } from './logic.ts'
 
@@ -13,21 +13,22 @@ export function giftPrompt(itemId: string, value: number, recipient: 'ola' | 'ma
   return 'Przekaż kartę ' + itemId + ' o wartości ' + pln(value) + (recipient === 'ola' ? ' Oli.' : ' Maxowi.')
 }
 
-// Deliberately project local profiles onto whitelisted tags only. Never copy a name,
-// avatar or free-text draft to the server when someone asks for gift suggestions.
-export function inspirationRequest(people: { interests: GiftInterest[]; description?: string }[], limitGrosz?: number): RequestBody | undefined {
+// A mode applies to one anonymous search. Existing multi-profile requests
+// carry only topic IDs, never a shared age or gender for different people.
+export function inspirationRequest(people: GiftPreferences[], limitGrosz?: number, mode?: Inspiration['mode']): RequestBody | undefined {
   if (!limitGrosz || !Number.isSafeInteger(limitGrosz) || limitGrosz < 1 || limitGrosz > 10_000_000 ||
-    !people.length || people.length > 8) return
+    !people.length || people.length > 8 || (mode && people.length !== 1)) return
   const profiles = people.map(giftProfile)
-  const tags = profiles.map(p => p.interests)
+  const tags = profiles.map(p => mode && p.general ? [] : p.interests)
   const focus = profiles.map(p => p.focus)
-  if (tags.some(list => !list.length || list.length > 4)) return
+  if (tags.some(list => (!mode && !list.length) || list.length > 4)) return
   const [interests, ...others] = tags
   if (!interests) return
   return {
     message: 'Znajdź pomysł na prezent do ' + pln(limitGrosz) + ' na osobę.',
     intent: { kind: 'assist', inspiration: { interests, limitGrosz, ...(others.length ? { others } : {}),
-      ...(focus.some(f => f.length) ? { focus } : {}) } },
+      ...(focus.some(f => f.length) ? { focus } : {}),
+      ...(mode ? { mode, ...audience(people[0]!) } : {}) } },
   }
 }
 

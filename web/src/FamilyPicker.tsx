@@ -2,25 +2,20 @@ import { t } from './i18n.ts'
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, BookOpen, Cat, Check, Cpu, Gamepad2, Heart, House, Music2, PawPrint, Pencil, Plane, Plus, Sparkles, Trash2, Trophy } from 'lucide-react'
-import { giftInterests, type GiftInterest } from '../../shared/shop.ts'
+import { giftInterests } from '../../shared/shop.ts'
 import { FamilyPortrait, type PortraitId } from './FamilyPortrait.tsx'
 import { FamilyFigure } from './FamilyFigure.tsx'
 import { FamilyPine } from './FamilyPine.tsx'
-import { giftProfile } from './giftProfile.ts'
+import { genders, giftProfile, type GiftPreferences } from './giftProfile.ts'
 import { clearProductHistory, forgetProducts, recentProducts } from './giftHistory.ts'
 import { familyName, focusName } from './familyLabels.ts'
 import './family-picker.css'
 import './family-scene.css'
 
-const genders = ['Kobieta', 'Mężczyzna', 'Inna'] as const
-export type GiftPerson = {
+export type GiftPerson = GiftPreferences & {
   id: string
   name: string
   person: PortraitId
-  interests: GiftInterest[]
-  description?: string
-  age?: number
-  gender?: typeof genders[number]
 }
 type Props = {
   selected: GiftPerson[]
@@ -77,15 +72,6 @@ function describe(person: GiftPerson, demo: boolean) {
   return [years, gender && genderName(gender), topics].filter(Boolean).join(' · ')
 }
 
-// Keep optional personal details in the local editor. General suggestions are
-// a search fallback, never saved as interests the person selected.
-function searchProfile(person: GiftPerson): GiftPerson {
-  const { id, person: portrait, name, description, interests } = person
-  return {
-    id, name, person: portrait, description,
-    interests: interests.length || description?.trim() ? interests : ['home', 'gaming', 'music', 'reading'],
-  }
-}
 const maxSelected = 8
 // Per-tab, per-profile only. No local names are sent to merchants or the model.
 const groups = new Map<string, GiftPerson[]>()
@@ -97,7 +83,7 @@ export function FamilyPicker({ selected, onChange, onSuggest, disabled, owner = 
   const [opened, open] = useState(false)
   const [closing, close] = useState(false)
   function done(people?: GiftPerson[], suggest = false) {
-    if (people) (suggest && onSuggest ? onSuggest : onChange)(people.map(searchProfile))
+    if (people) (suggest && onSuggest ? onSuggest : onChange)(people)
     close(false)
     open(false)
     requestAnimationFrame(() => {
@@ -238,7 +224,10 @@ function FamilyScreen({ selected, owner, paused, done, closing, beginClose, anch
           <h2 id={title} tabIndex={-1}>{edit
             ? edit.id ? t('Edytuj profil', 'Edit profile') : t('Dodaj osobę', 'Add person')
             : <>{t('Dla kogo szukasz', 'Who is the')} <em>{t('prezentu?', 'gift for?')}</em></>}</h2>
-          <p>{presentation ? t('Pokaz · wybór osoby i jej zainteresowań', 'Demo · choosing a person and their interests') : edit ? t('Wystarczy imię lub pseudonim. Dane profilu zostają w tej karcie.', 'Just a name or nickname is enough. Profile details stay in this tab.') : t('Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.', 'Choose one or more people to see gift ideas for each of them.')}</p>
+          <p>{presentation ? t('Pokaz · wybór osoby i jej zainteresowań', 'Demo · choosing a person and their interests')
+            : edit ? t('Wystarczy imię. Do wyszukiwarki z profilu trafiają tylko tematy, grupa wiekowa i płeć.',
+              'Just a name is enough. Only interests, age group and gender are shared for search.')
+            : t('Wybierz jedną lub kilka osób. Każda dostanie własne propozycje.', 'Choose one or more people to see gift ideas for each of them.')}</p>
         </div>
         <span className="family-total" aria-live="polite"><Heart aria-hidden fill={ids.length ? 'currentColor' : 'none'} />{ids.length} / {maxSelected}</span>
       </header>

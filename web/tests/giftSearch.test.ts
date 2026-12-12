@@ -110,11 +110,12 @@ test('when both searches suggest the same two cards, each recipient sees one', (
 
 test('one anonymous payload per person, including repeated interests and an exact budget', () => {
   assert.equal(requests.length, people.length)
-  assert.deepEqual(requests[0]?.intent, { kind: 'assist', inspiration: { interests: ['reading', 'home'], limitGrosz: 19999 } })
+  assert.deepEqual(requests[0]?.intent, { kind: 'assist', inspiration: { mode: 'ideas', interests: ['reading', 'home'], limitGrosz: 19999 } })
   assert.deepEqual(requests[1], requests[2])
   assert.notEqual(requests[1], requests[2])
   assert.doesNotMatch(JSON.stringify(requests), /others|local-id|Moja babcia|grandma|Tata|Kuzyn/)
-  assert.equal(giftRequests([{ interests: ['home'] }, { interests: [] }], 1), undefined)
+  assert.deepEqual(giftRequests([{ interests: ['home'] }, { interests: [] }], 1)?.[1]?.intent,
+    { kind: 'assist', inspiration: { mode: 'ideas', interests: [], limitGrosz: 1 } })
   assert.equal(giftRequests([], 1), undefined)
   assert.equal(giftRequests(Array(9).fill(people[0]), 1), undefined)
   assert.equal(giftRequests(people, 0), undefined)
@@ -125,7 +126,13 @@ test('a typed product stays separate from the profile and uses the same anonymou
   const product = 'Słuchawki JBL Tune 730BT'
   const typed = giftRequests(withNotes, 19_999, '  ' + product + ' ')!
   assert.equal(typed.length, people.length)
-  assert.deepEqual(typed, requests.map(r => ({ ...r, message: product })))
+  for (const [index, request] of typed.entries()) {
+    const ideas = requests[index]!.intent
+    assert.equal(ideas.kind, 'assist')
+    assert.deepEqual(request, { message: product, intent: {
+      kind: 'assist', inspiration: { ...ideas.inspiration, mode: 'product' },
+    } })
+  }
   assert.doesNotMatch(JSON.stringify(typed), /notatka|others|local-id|Moja babcia|grandma|Tata|Kuzyn/)
   assert.deepEqual(giftRequests([withNotes[0]!], 19_999, product), typed.slice(0, 1))
   assert.equal(giftRequests(Array(8).fill(people[0]), 100, product)?.length, 8)
